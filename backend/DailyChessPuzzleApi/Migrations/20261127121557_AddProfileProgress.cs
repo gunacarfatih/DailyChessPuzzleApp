@@ -1,4 +1,5 @@
-﻿using System;
+﻿
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -66,10 +67,10 @@ namespace DailyChessPuzzleApi.Migrations
                 INSERT INTO "ProfileProgress" ("UserId", "PuzzleAttemptId", "Kind", "Xp", "DifficultyBonus", "WrongMoves", "UsedHint", "PlayedOn", "CreatedAtUtc")
                 SELECT a."UserId", a."Id",
                        CASE WHEN b."Id" IS NULL THEN 'daily' ELSE 'bonus' END,
-                       100 + CASE WHEN p."Rating" >= 2000 THEN 50 WHEN p."Rating" >= 1400 THEN 25 ELSE 0 END
+                       100 + CASE WHEN p."Rating" > 2000 THEN 50 WHEN p."Rating" > 1000 THEN 25 ELSE 0 END
                            + CASE WHEN a."WrongMoves" = 0 THEN 25 ELSE 0 END
                            + CASE WHEN NOT a."UsedHint" THEN 25 ELSE 0 END,
-                       CASE WHEN p."Rating" >= 2000 THEN 50 WHEN p."Rating" >= 1400 THEN 25 ELSE 0 END,
+                       CASE WHEN p."Rating" > 2000 THEN 50 WHEN p."Rating" > 1000 THEN 25 ELSE 0 END,
                        a."WrongMoves", a."UsedHint", a."PlayedOn", a."SubmittedAtUtc"
                 FROM "PuzzleAttempts" a
                 JOIN "Puzzles" p ON p."Id" = a."PuzzleId"

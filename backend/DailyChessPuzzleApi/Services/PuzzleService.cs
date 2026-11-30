@@ -1767,15 +1767,6 @@ namespace DailyChessPuzzleApi.Services
             };
         }
 
-        private static string GetDifficulty(int rating)
-        {
-            if (rating <= 1000)
-                return "Kolay";
-
-            if (rating <= 2000)
-                return "Orta";
-
-            return "Zor";
-        }
+        private static string GetDifficulty(int rating) => PuzzleDifficulty.NameFor(rating);
     }
 }

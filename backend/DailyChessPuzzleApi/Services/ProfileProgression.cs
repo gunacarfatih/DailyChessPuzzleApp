@@ -35,7 +35,7 @@ public static class ProfileProgression
         new("xp_2500", "Tecrübe", "2500 XP kazan.", m=>m.Xp, 2500),
         new("xp_10000", "Kıdemli", "10000 XP kazan.", m=>m.Xp, 10000),
         new("xp_50000", "Efsane", "50000 XP kazan.", m=>m.Xp, 50000),
-        new("hard_1", "Zorlu Mücadele", "2000+ rating bulmacayı çöz.", m=>m.Hard, 1),
+        new("hard_1", "Zorlu Mücadele", "2001 ve üzeri rating bulmacayı çöz.", m=>m.Hard, 1),
         new("hard_10", "Zorluk Tanımaz", "10 zor bulmaca çöz.", m=>m.Hard, 10),
         new("hard_50", "Usta Taktikçi", "50 zor bulmaca çöz.", m=>m.Hard, 50),
         new("no_hint_25", "Kendi Sezgine Güven", "25 bulmacayı ipucusuz çöz.", m=>m.NoHint, 25),
@@ -45,15 +45,20 @@ public static class ProfileProgression
         new("streak_60", "Tahtanın Daimîsi", "60 günlük seri yap.", m=>m.BestStreak, 60),
     };
 
-    public static int DifficultyBonus(int rating) => rating >= 2000 ? 50 : rating >= 1400 ? 25 : 0;
+    public static int DifficultyBonus(int rating) => PuzzleDifficulty.XpBonusFor(rating);
     public static int AwardXp(int difficultyBonus, int wrongMoves, bool usedHint) =>
         100 + difficultyBonus + (wrongMoves == 0 ? 25 : 0) + (!usedHint ? 25 : 0);
 
     public static int LevelFor(int xp) => Math.Max(1, (int)Math.Sqrt(Math.Max(0, xp) / 100d) + 1);
     public static string RankFor(int level) => level switch
     {
-        >= 50 => "Grandmaster", >= 35 => "Master", >= 25 => "Diamond",
-        >= 15 => "Platinum", >= 8 => "Gold", >= 4 => "Silver", _ => "Bronze"
+        >= 50 => "Grandmaster",
+        >= 35 => "Master",
+        >= 25 => "Diamond",
+        >= 15 => "Platinum",
+        >= 8 => "Gold",
+        >= 4 => "Silver",
+        _ => "Bronze"
     };
 
     public static async Task AwardAsync(ApplicationDbContext db, int userId, PuzzleAttempt attempt,
@@ -61,9 +66,14 @@ public static class ProfileProgression
     {
         db.ProfileProgress.Add(new ProfileProgress
         {
-            UserId = userId, PuzzleAttemptId = attempt.Id, Kind = kind,
-            Xp = AwardXp(difficultyBonus, wrongMoves, usedHint), DifficultyBonus = difficultyBonus,
-            WrongMoves = wrongMoves, UsedHint = usedHint, PlayedOn = attempt.PlayedOn,
+            UserId = userId,
+            PuzzleAttemptId = attempt.Id,
+            Kind = kind,
+            Xp = AwardXp(difficultyBonus, wrongMoves, usedHint),
+            DifficultyBonus = difficultyBonus,
+            WrongMoves = wrongMoves,
+            UsedHint = usedHint,
+            PlayedOn = attempt.PlayedOn,
             CreatedAtUtc = attempt.SubmittedAtUtc
         });
         await db.SaveChangesAsync(ct);
@@ -91,16 +101,36 @@ public static class ProfileProgression
         var metrics = new Metrics(daily.Length, bonus.Length, perfect, best, xp, hard, noHint, noWrong);
         var achievements = Catalog.Select(a => {
             var value = a.Current(metrics);
-            return new { id = a.Id, title = a.Title, description = a.Description,
-                unlocked = value >= a.Goal, progress = Math.Min(value, a.Goal), goal = a.Goal };
+            return new
+            {
+                id = a.Id,
+                title = a.Title,
+                description = a.Description,
+                unlocked = value >= a.Goal,
+                progress = Math.Min(value, a.Goal),
+                goal = a.Goal
+            };
         }).ToArray();
         var level = LevelFor(xp);
-        return new { xp, level, rank = RankFor(level),
-            currentStreak = current, bestStreak = best, solved, dailySolved = daily.Length,
-            bonusSolved = bonus.Length, perfect, noHint, noWrong, hardSolved = hard,
+        return new
+        {
+            xp,
+            level,
+            rank = RankFor(level),
+            currentStreak = current,
+            bestStreak = best,
+            solved,
+            dailySolved = daily.Length,
+            bonusSolved = bonus.Length,
+            perfect,
+            noHint,
+            noWrong,
+            hardSolved = hard,
             averageSeconds = solved == 0 ? 0 : (int)Math.Round(rows.Average(x => x.PuzzleAttempt.Seconds)),
             averageWrongMoves = solved == 0 ? 0 : Math.Round(rows.Average(x => x.WrongMoves), 1),
             levelProgress = (xp - (level - 1) * (level - 1) * 100) / (double)(level * level * 100 - (level - 1) * (level - 1) * 100),
-            achievements, achievementCount = Catalog.Length };
+            achievements,
+            achievementCount = Catalog.Length
+        };
     }
 }
