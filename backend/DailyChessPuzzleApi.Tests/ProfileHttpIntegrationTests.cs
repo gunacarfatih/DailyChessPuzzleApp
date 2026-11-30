@@ -118,6 +118,7 @@ public sealed class ProfileHttpIntegrationTests
         var profile = await GetAsync(client, user, "/api/profile");
         AssertStats(profile, 375, 2, 1, 1, 1, 0.7);
         Assert.Equal(1, Number(profile, "bestStreak"));
+        Assert.Equal(1, Number(profile, "currentStreak"));
         var after = Catalog(profile);
         await AssertUnlocksAsync(db, user, after, "bonus_1", "first_solve", "hard_1", "perfect_1");
         foreach (var id in new[] { "first_solve", "perfect_1" })
@@ -147,7 +148,9 @@ public sealed class ProfileHttpIntegrationTests
             await context.SaveChangesAsync();
         }
         var profile = await GetAsync(client, user, "/api/profile");
-        AssertEmptyProfile(profile);
+        AssertStats(profile, 0, 1, 0, 0, 0, 0);
+        Assert.Equal(1, Number(profile, "currentStreak"));
+        Assert.Equal(1, Number(profile, "bestStreak"));
         var after = Catalog(profile);
         await AssertUnlocksAsync(db, user, after, "first_solve", "perfect_1");
         foreach (var id in new[] { "first_solve", "perfect_1" })

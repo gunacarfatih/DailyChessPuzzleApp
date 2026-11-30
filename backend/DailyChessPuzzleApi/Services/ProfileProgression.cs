@@ -1,4 +1,5 @@
 
+using System.Data;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models;
 using Microsoft.EntityFrameworkCore;
@@ -141,76 +142,12 @@ public static class ProfileProgression
     };
 
     // ---------------------------------------------------------
-    // STREAK
-    // ---------------------------------------------------------
-
-    private static DateOnly[] GetDailyDates(
-        IEnumerable<ProfileProgress> rows)
-    {
-        return rows
-            .Where(x => x.Kind == "daily")
-            .Select(x => x.PlayedOn)
-            .Distinct()
-            .Order()
-            .ToArray();
-    }
-
-    private static int CalculateBestStreak(
-        IReadOnlyList<DateOnly> dates)
-    {
-        var best = 0;
-        var run = 0;
-        DateOnly? prior = null;
-
-        foreach (var date in dates)
-        {
-            run = prior.HasValue &&
-                  date.DayNumber - prior.Value.DayNumber == 1
-                ? run + 1
-                : 1;
-
-            best = Math.Max(best, run);
-            prior = date;
-        }
-
-        return best;
-    }
-
-    private static int CalculateCurrentStreak(
-        IReadOnlyList<DateOnly> dates,
-        DateOnly today)
-    {
-        if (dates.Count == 0)
-            return 0;
-
-        if (dates[^1].DayNumber < today.DayNumber - 1)
-            return 0;
-
-        var current = 1;
-
-        for (var i = dates.Count - 2; i >= 0; i--)
-        {
-            if (dates[i + 1].DayNumber - dates[i].DayNumber != 1)
-                break;
-
-            current++;
-        }
-
-        return current;
-    }
-
-    private static int CalculateMilestoneXp(int bestStreak)
-    {
-        return (bestStreak >= 7 ? 100 : 0)
-             + (bestStreak >= 30 ? 500 : 0);
-    }
-
-    // ---------------------------------------------------------
     // SHARED PROFILE METRICS
     // ---------------------------------------------------------
 
     private static Metrics CalculateMetrics(
-        IReadOnlyCollection<ProfileProgress> rows)
+        IReadOnlyCollection<ProfileProgress> rows,
+        UserStreak? streak)
     {
         var daily = rows.Count(x => x.Kind == "daily");
         var bonus = rows.Count(x => x.Kind == "bonus");
@@ -227,11 +164,11 @@ public static class ProfileProgression
         var noWrong = rows.Count(
             x => x.WrongMoves == 0);
 
-        var dates = GetDailyDates(rows);
-        var bestStreak = CalculateBestStreak(dates);
+        var bestStreak =
+            UserStreakService.GetBestStreak(streak);
 
         var xp = rows.Sum(x => x.Xp)
-                 + CalculateMilestoneXp(bestStreak);
+                 + UserStreakService.GetRewardXp(streak);
 
         return new Metrics(
             daily,
@@ -302,7 +239,10 @@ public static class ProfileProgression
             UserId = userId,
             PuzzleAttemptId = attempt.Id,
             Kind = kind,
-            Xp = AwardXp(difficultyBonus, wrongMoves, usedHint),
+            Xp = AwardXp(
+                difficultyBonus,
+                wrongMoves,
+                usedHint),
             DifficultyBonus = difficultyBonus,
             WrongMoves = wrongMoves,
             UsedHint = usedHint,
@@ -312,6 +252,18 @@ public static class ProfileProgression
 
         await db.SaveChangesAsync(ct);
 
+        // Only daily puzzle completions affect streaks.
+        if (kind == "daily")
+        {
+            await UserStreakService.UpdateAsync(
+                db,
+                userId,
+                attempt.SubmittedAtUtc,
+                ct);
+        }
+
+        // Streak rewards must be persisted before
+        // evaluating XP and streak achievements.
         await UnlockAchievementsAsync(
             db,
             userId,
@@ -334,7 +286,13 @@ public static class ProfileProgression
             .Where(x => x.UserId == userId)
             .ToListAsync(ct);
 
-        var metrics = CalculateMetrics(rows);
+        var streak = await db.UserStreaks
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.UserId == userId,
+                ct);
+
+        var metrics = CalculateMetrics(rows, streak);
 
         var existingIds = await db.UserAchievements
             .AsNoTracking()
@@ -374,6 +332,14 @@ public static class ProfileProgression
         int userId,
         CancellationToken ct)
     {
+        // Read all profile data from the same database
+        // snapshot to prevent inconsistent responses
+        // during concurrent puzzle completions.
+        await using var transaction =
+            await db.Database.BeginTransactionAsync(
+                IsolationLevel.RepeatableRead,
+                ct);
+
         var rows = await db.ProfileProgress
             .AsNoTracking()
             .Include(x => x.PuzzleAttempt)
@@ -388,15 +354,26 @@ public static class ProfileProgression
                 x => x.UnlockedAtUtc,
                 ct);
 
-        var metrics = CalculateMetrics(rows);
+        var streak = await db.UserStreaks
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                x => x.UserId == userId,
+                ct);
 
-        var dates = GetDailyDates(rows);
+        // All database reads are complete.
+        // Release the transaction before calculating
+        // the response in memory.
+        await transaction.CommitAsync(ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var metrics = CalculateMetrics(rows, streak);
 
-        var currentStreak = CalculateCurrentStreak(
-            dates,
-            today);
+        var today = DateOnly.FromDateTime(
+            DateTime.UtcNow);
+
+        var currentStreak =
+            UserStreakService.GetCurrentStreak(
+                streak,
+                today);
 
         var xp = metrics.Xp;
         var level = LevelFor(xp);
@@ -406,9 +383,10 @@ public static class ProfileProgression
         {
             var value = a.Current(metrics);
 
-            var unlocked = unlockedAchievements.TryGetValue(
-                a.Id,
-                out var unlockedAtUtc);
+            var unlocked =
+                unlockedAchievements.TryGetValue(
+                    a.Id,
+                    out var unlockedAtUtc);
 
             return new
             {
@@ -447,12 +425,14 @@ public static class ProfileProgression
             averageSeconds = solved == 0
                 ? 0
                 : (int)Math.Round(
-                    rows.Average(x => x.PuzzleAttempt.Seconds)),
+                    rows.Average(
+                        x => x.PuzzleAttempt.Seconds)),
 
             averageWrongMoves = solved == 0
                 ? 0
                 : Math.Round(
-                    rows.Average(x => x.WrongMoves), 1),
+                    rows.Average(
+                        x => x.WrongMoves), 1),
 
             levelProgress = LevelProgressFor(xp),
 

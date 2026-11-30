@@ -406,6 +406,13 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(user.Id, progress.UserId);
         Assert.Equal("daily", progress.Kind);
         Assert.Equal(175, progress.Xp);
+        var streak = await verificationContext.UserStreaks.SingleAsync();
+        Assert.Equal(user.Id, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(progress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
 
         var attempt = await verificationContext.PuzzleAttempts
             .AsNoTracking()
@@ -712,6 +719,13 @@ public sealed class PostgresPuzzleServiceTests
             progress.Where(x => x.Kind == "bonus"));
 
         Assert.Equal(175, dailyProgress.Xp);
+        var streak = await context.UserStreaks.SingleAsync();
+        Assert.Equal(userId, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(dailyProgress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
         Assert.Equal(200, bonusProgress.Xp);
         Assert.Equal(375, progress.Sum(x => x.Xp));
 
@@ -1624,6 +1638,13 @@ public sealed class PostgresPuzzleServiceTests
 
         Assert.Equal("daily", progress.Kind);
         Assert.Equal(175, progress.Xp);
+        var streak = await context.UserStreaks.SingleAsync();
+        Assert.Equal(userId, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(progress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
 
         Assert.All(achievements, achievement =>
         {
@@ -1766,6 +1787,7 @@ public sealed class PostgresPuzzleServiceTests
                 .ToListAsync());
 
         Assert.Null(attempt.UserId);
+        Assert.Empty(await verificationContext.UserStreaks.ToListAsync());
 
         Assert.Empty(
             await verificationContext.ProfileProgress
@@ -1874,6 +1896,13 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(attempt.Id, progress.PuzzleAttemptId);
         Assert.Equal("daily", progress.Kind);
         Assert.Equal(175, progress.Xp);
+        var streak = await verificationContext.UserStreaks.SingleAsync();
+        Assert.Equal(userId, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(progress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
     }
 
     [PostgresFact]
@@ -2170,6 +2199,7 @@ public sealed class PostgresPuzzleServiceTests
 
             Assert.Empty(
                 await context.ProfileProgress.ToListAsync());
+            Assert.Empty(await context.UserStreaks.ToListAsync());
 
             Assert.Empty(
                 await context.UserAchievements.ToListAsync());
@@ -2637,6 +2667,178 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Single(
             achievements.Where(
                 x => x.AchievementId == "perfect_1"));
+    }
+
+
+    [PostgresFact]
+    public async Task Daily_completion_awards_seven_day_reward_at_first_threshold()
+    {
+        await VerifyFirstStreakRewardAsync(7, 100);
+    }
+
+    [PostgresFact]
+    public async Task Daily_completion_awards_thirty_day_reward_at_first_threshold()
+    {
+        await VerifyFirstStreakRewardAsync(30, 600);
+    }
+
+    private static async Task VerifyFirstStreakRewardAsync(int threshold, int expectedReward)
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var userId = await SeedConcurrencyScenarioAsync(database);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await SeedHistoricalStreakAsync(database, userId,
+            today.AddDays(1 - threshold), threshold - 1);
+        DateTime? originalSeven;
+        await using (var context = database.CreateContext())
+        {
+            var before = await context.UserStreaks.AsNoTracking().SingleAsync();
+            Assert.Equal(threshold - 1, before.BestStreak);
+            Assert.Equal(threshold == 7 ? 0 : 100, UserStreakService.GetRewardXp(before));
+            originalSeven = before.SevenDayRewardedAtUtc;
+            Assert.Null(before.ThirtyDayRewardedAtUtc);
+        }
+        await CompleteRegisteredDailyPuzzleAsync(database, userId);
+        await using var verification = database.CreateContext();
+        var streak = await verification.UserStreaks.AsNoTracking().SingleAsync();
+        var progress = await verification.ProfileProgress.AsNoTracking()
+            .SingleAsync(x => x.UserId == userId && x.PlayedOn == today);
+        Assert.Equal(threshold, streak.CurrentStreak);
+        Assert.Equal(threshold, streak.BestStreak);
+        Assert.Equal(expectedReward, UserStreakService.GetRewardXp(streak));
+        if (threshold == 7)
+        {
+            Assert.Equal(progress.CreatedAtUtc, streak.SevenDayRewardedAtUtc);
+            Assert.Null(streak.ThirtyDayRewardedAtUtc);
+        }
+        else
+        {
+            Assert.Equal(originalSeven, streak.SevenDayRewardedAtUtc);
+            Assert.Equal(progress.CreatedAtUtc, streak.ThirtyDayRewardedAtUtc);
+        }
+    }
+
+
+    [PostgresFact]
+    public async Task Seven_day_reward_is_awarded_once_across_separate_streaks()
+    {
+        await VerifyStreakRewardAsync(7, 100);
+    }
+
+    [PostgresFact]
+    public async Task Thirty_day_reward_is_awarded_once_across_separate_streaks()
+    {
+        await VerifyStreakRewardAsync(30, 600);
+    }
+
+    private static async Task VerifyStreakRewardAsync(int threshold, int rewardXp)
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var userId = await SeedConcurrencyScenarioAsync(database);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // First streak ends before the second streak begins, leaving a gap.
+        var firstEnd = today.AddDays(-threshold - 2);
+        await SeedHistoricalStreakAsync(database, userId,
+            firstEnd.AddDays(1 - threshold), threshold);
+
+        DateTime? sevenReward;
+        DateTime? thirtyReward;
+        await using (var context = database.CreateContext())
+        {
+            var streak = await context.UserStreaks.AsNoTracking()
+                .SingleAsync(x => x.UserId == userId);
+            Assert.Equal(threshold, streak.BestStreak);
+            Assert.Equal(0, UserStreakService.GetCurrentStreak(streak, today));
+            Assert.Equal(rewardXp, UserStreakService.GetRewardXp(streak));
+            sevenReward = streak.SevenDayRewardedAtUtc;
+            thirtyReward = streak.ThirtyDayRewardedAtUtc;
+            Assert.NotNull(sevenReward);
+            if (threshold == 30)
+                Assert.NotNull(thirtyReward);
+            else
+                Assert.Null(thirtyReward);
+        }
+
+        await SeedHistoricalStreakAsync(database, userId,
+            today.AddDays(1 - threshold), threshold - 1);
+
+        await using (var context = database.CreateContext())
+        {
+            var streak = await context.UserStreaks.AsNoTracking()
+                .SingleAsync(x => x.UserId == userId);
+            Assert.Equal(threshold - 1, UserStreakService.GetCurrentStreak(streak, today));
+            Assert.Equal(rewardXp, UserStreakService.GetRewardXp(streak));
+            Assert.Equal(sevenReward, streak.SevenDayRewardedAtUtc);
+            Assert.Equal(thirtyReward, streak.ThirtyDayRewardedAtUtc);
+        }
+
+        // Complete the second streak through the actual daily puzzle flow.
+        await CompleteRegisteredDailyPuzzleAsync(database, userId);
+        // A fresh session on the same day must not award XP again.
+        await CompleteRegisteredDailyPuzzleAsync(database, userId);
+
+        await using var verification = database.CreateContext();
+        var finalStreak = await verification.UserStreaks.AsNoTracking()
+            .SingleAsync(x => x.UserId == userId);
+        Assert.Equal(threshold, finalStreak.CurrentStreak);
+        Assert.Equal(threshold, finalStreak.BestStreak);
+        Assert.Equal(today, finalStreak.LastSolvedOn);
+        Assert.Equal(sevenReward, finalStreak.SevenDayRewardedAtUtc);
+        Assert.Equal(thirtyReward, finalStreak.ThirtyDayRewardedAtUtc);
+        Assert.Equal(rewardXp, UserStreakService.GetRewardXp(finalStreak));
+
+        var rows = await verification.ProfileProgress.AsNoTracking()
+            .Where(x => x.UserId == userId).ToListAsync();
+        Assert.Equal(threshold * 2, rows.Count);
+        Assert.Single(rows, x => x.PlayedOn == today);
+        Assert.Equal(threshold * 2 * 175, rows.Sum(x => x.Xp));
+    }
+
+    private static async Task SeedHistoricalStreakAsync(
+        PostgresTestDatabase database, int userId, DateOnly start, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var day = start.AddDays(i);
+            var completedAt = day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
+            await using var context = database.CreateContext();
+            await using var transaction = await context.Database.BeginTransactionAsync();
+            // Match the production lock order before updating profile state.
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"""SELECT "Id" FROM "Users" WHERE "Id" = {userId} FOR UPDATE""");
+            var puzzle = CreatePuzzle($"streak-history-{day:yyyyMMdd}", 1200);
+            context.Puzzles.Add(puzzle);
+            await context.SaveChangesAsync();
+            var attempt = new PuzzleAttempt
+            {
+                UserId = userId,
+                PuzzleId = puzzle.Id,
+                PlayedOn = day,
+                SubmittedAtUtc = completedAt,
+                Seconds = 10,
+                WrongMoves = 0,
+                UsedHint = false,
+                Score = 500m
+            };
+            context.PuzzleAttempts.Add(attempt);
+            await context.SaveChangesAsync();
+            context.ProfileProgress.Add(new ProfileProgress
+            {
+                UserId = userId,
+                PuzzleAttemptId = attempt.Id,
+                Kind = "daily",
+                Xp = 175,
+                DifficultyBonus = 25,
+                WrongMoves = 0,
+                UsedHint = false,
+                PlayedOn = day,
+                CreatedAtUtc = completedAt
+            });
+            await context.SaveChangesAsync();
+            await UserStreakService.UpdateAsync(context, userId, completedAt, CancellationToken.None);
+            await transaction.CommitAsync();
+        }
     }
 
     // ---------------------------------------------------------

@@ -11,6 +11,7 @@ public sealed class ProfileAchievementMigrationTests
     private const string BeforeProfile = "20261127080216_ScoringSessionTiming";
     private const string Profile = "20261127121557_AddProfileProgress";
     private const string Achievements = "20261130071007_AddUserAchievements";
+    private const string Streaks = "20261130075738_AddUserStreaks";
     private static readonly DateTime Epoch = new(2024, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
     [PostgresFact]
@@ -166,6 +167,34 @@ public sealed class ProfileAchievementMigrationTests
         var achievement = await context.UserAchievements.SingleAsync(x => x.UserId == user && x.AchievementId == "xp_2500");
         Assert.Equal(Epoch.AddDays(11), achievement.UnlockedAtUtc);
         Assert.Equal(2400, await context.ProfileProgress.SumAsync(x => x.Xp));
+    }
+
+    [PostgresFact]
+    public async Task Streak_migration_backfills_first_rewards_and_latest_run()
+    {
+        await using var db = await PostgresTestDatabase.CreateMigratedAsync(BeforeProfile);
+        var user = await AddUser(db, "streak-rewards");
+        var other = await AddUser(db, "bonus-only");
+        for (var i = 0; i < 30; i++)
+            await AddAttempt(db, user, 1000, i, i);
+        for (var i = 40; i < 47; i++)
+            await AddAttempt(db, user, 1000, i, i);
+        await AddAttempt(db, other, 1000, 0, 0, bonus: true);
+        await AddAttempt(db, null, 1000, 0, 0);
+        await db.MigrateAsync(Achievements);
+        await db.MigrateAsync(Streaks);
+        await using var context = db.CreateContext();
+        var streak = await context.UserStreaks.AsNoTracking().SingleAsync();
+        Assert.Equal(user, streak.UserId);
+        Assert.Equal(7, streak.CurrentStreak);
+        Assert.Equal(30, streak.BestStreak);
+        Assert.Equal(DateOnly.FromDateTime(Epoch.AddDays(46)), streak.LastSolvedOn);
+        Assert.Equal(Epoch.AddDays(6), streak.SevenDayRewardedAtUtc);
+        Assert.Equal(Epoch.AddDays(29), streak.ThirtyDayRewardedAtUtc);
+        await db.MigrateAsync(Streaks);
+        var repeated = await context.UserStreaks.AsNoTracking().SingleAsync();
+        Assert.Equal(streak.SevenDayRewardedAtUtc, repeated.SevenDayRewardedAtUtc);
+        Assert.Equal(streak.ThirtyDayRewardedAtUtc, repeated.ThirtyDayRewardedAtUtc);
     }
 
     private static async Task<int> AddUser(PostgresTestDatabase db, string name)

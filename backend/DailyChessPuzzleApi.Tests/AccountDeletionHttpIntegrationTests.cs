@@ -396,6 +396,8 @@ public sealed class AccountDeletionHttpIntegrationTests
             Assert.False(await context.Users.AnyAsync(x => x.Id == login.UserId));
             Assert.False(await context.ProfileProgress.AnyAsync(x => x.UserId == login.UserId));
             Assert.False(await context.UserAchievements.AnyAsync(x => x.UserId == login.UserId));
+            Assert.False(await context.UserStreaks.AnyAsync(x => x.UserId == login.UserId));
+            Assert.Equal(other.UserId, (await context.UserStreaks.SingleAsync()).UserId);
             Assert.False(await context.PuzzleAttempts.AnyAsync(x => x.UserId == login.UserId));
             Assert.True(await context.Users.AnyAsync(x => x.Id == other.UserId));
             Assert.Single(await context.ProfileProgress.ToListAsync());
@@ -675,6 +677,7 @@ public sealed class AccountDeletionHttpIntegrationTests
         Assert.Empty(await context.PuzzleAttempts.ToListAsync());
         Assert.Empty(await context.ProfileProgress.ToListAsync());
         Assert.Empty(await context.UserAchievements.ToListAsync());
+        Assert.Empty(await context.UserStreaks.ToListAsync());
         Assert.False(await context.LeaderboardScores.AnyAsync(x => x.UserId == userId || x.ClientId == identity));
         Assert.False(await context.LeaderboardCacheOutboxes.AnyAsync(x => x.UserId == userId || (x.ClientId == identity && x.PuzzleAttemptId != null)));
         Assert.False(await context.LeaderboardCacheOutboxDeliveries.AnyAsync(x => x.TargetUserId == userId || (x.TargetClientId == identity && !x.IsRemoval)));
