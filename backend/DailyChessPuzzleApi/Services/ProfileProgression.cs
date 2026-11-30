@@ -1,4 +1,3 @@
-
 using System.Data;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models;
@@ -17,6 +16,17 @@ public static class ProfileProgression
         int Hard,
         int NoHint,
         int NoWrong);
+
+    private sealed record ProfileStatistics(
+        int Daily,
+        int Bonus,
+        int Perfect,
+        int BaseXp,
+        int Hard,
+        int NoHint,
+        int NoWrong,
+        double AverageSeconds,
+        double AverageWrongMoves);
 
     private sealed record Achievement(
         string Id,
@@ -145,40 +155,44 @@ public static class ProfileProgression
     // SHARED PROFILE METRICS
     // ---------------------------------------------------------
 
+    private static async Task<ProfileStatistics> LoadStatisticsAsync(
+        ApplicationDbContext db,
+        int userId,
+        CancellationToken ct)
+    {
+        var statistics = await db.ProfileProgress
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .GroupBy(x => x.UserId)
+            .Select(group => new ProfileStatistics(
+                group.Count(x => x.Kind == "daily"),
+                group.Count(x => x.Kind == "bonus"),
+                group.Count(x => x.WrongMoves == 0 && !x.UsedHint),
+                group.Sum(x => x.Xp),
+                group.Count(x => x.DifficultyBonus == 50),
+                group.Count(x => !x.UsedHint),
+                group.Count(x => x.WrongMoves == 0),
+                group.Average(x => (double)x.PuzzleAttempt.Seconds),
+                group.Average(x => (double)x.WrongMoves)))
+            .SingleOrDefaultAsync(ct);
+
+        return statistics ?? new ProfileStatistics(
+            0, 0, 0, 0, 0, 0, 0, 0, 0);
+    }
+
     private static Metrics CalculateMetrics(
-        IReadOnlyCollection<ProfileProgress> rows,
+        ProfileStatistics statistics,
         UserStreak? streak)
     {
-        var daily = rows.Count(x => x.Kind == "daily");
-        var bonus = rows.Count(x => x.Kind == "bonus");
-
-        var perfect = rows.Count(
-            x => x.WrongMoves == 0 && !x.UsedHint);
-
-        var hard = rows.Count(
-            x => x.DifficultyBonus == 50);
-
-        var noHint = rows.Count(
-            x => !x.UsedHint);
-
-        var noWrong = rows.Count(
-            x => x.WrongMoves == 0);
-
-        var bestStreak =
-            UserStreakService.GetBestStreak(streak);
-
-        var xp = rows.Sum(x => x.Xp)
-                 + UserStreakService.GetRewardXp(streak);
-
         return new Metrics(
-            daily,
-            bonus,
-            perfect,
-            bestStreak,
-            xp,
-            hard,
-            noHint,
-            noWrong);
+            Daily: statistics.Daily,
+            Bonus: statistics.Bonus,
+            Perfect: statistics.Perfect,
+            BestStreak: UserStreakService.GetBestStreak(streak),
+            Xp: checked(statistics.BaseXp + UserStreakService.GetRewardXp(streak)),
+            Hard: statistics.Hard,
+            NoHint: statistics.NoHint,
+            NoWrong: statistics.NoWrong);
     }
 
     // ---------------------------------------------------------
@@ -239,10 +253,7 @@ public static class ProfileProgression
             UserId = userId,
             PuzzleAttemptId = attempt.Id,
             Kind = kind,
-            Xp = AwardXp(
-                difficultyBonus,
-                wrongMoves,
-                usedHint),
+            Xp = AwardXp(difficultyBonus, wrongMoves, usedHint),
             DifficultyBonus = difficultyBonus,
             WrongMoves = wrongMoves,
             UsedHint = usedHint,
@@ -252,22 +263,23 @@ public static class ProfileProgression
 
         await db.SaveChangesAsync(ct);
 
-        // Only daily puzzle completions affect streaks.
+        UserStreak? updatedStreak = null;
+
         if (kind == "daily")
         {
-            await UserStreakService.UpdateAsync(
+            updatedStreak = await UserStreakService.UpdateAsync(
                 db,
                 userId,
+                attempt.PlayedOn,
                 attempt.SubmittedAtUtc,
                 ct);
         }
 
-        // Streak rewards must be persisted before
-        // evaluating XP and streak achievements.
         await UnlockAchievementsAsync(
             db,
             userId,
             attempt.SubmittedAtUtc,
+            updatedStreak,
             ct);
     }
 
@@ -279,21 +291,9 @@ public static class ProfileProgression
         ApplicationDbContext db,
         int userId,
         DateTime unlockedAtUtc,
+        UserStreak? updatedStreak,
         CancellationToken ct)
     {
-        var rows = await db.ProfileProgress
-            .AsNoTracking()
-            .Where(x => x.UserId == userId)
-            .ToListAsync(ct);
-
-        var streak = await db.UserStreaks
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                x => x.UserId == userId,
-                ct);
-
-        var metrics = CalculateMetrics(rows, streak);
-
         var existingIds = await db.UserAchievements
             .AsNoTracking()
             .Where(x => x.UserId == userId)
@@ -302,6 +302,17 @@ public static class ProfileProgression
 
         var unlockedIds = existingIds.ToHashSet(
             StringComparer.Ordinal);
+
+        if (Catalog.All(a => unlockedIds.Contains(a.Id)))
+            return;
+
+        var statistics = await LoadStatisticsAsync(db, userId, ct);
+
+        var streak = updatedStreak ?? await db.UserStreaks
+            .AsNoTracking()
+            .SingleOrDefaultAsync(x => x.UserId == userId, ct);
+
+        var metrics = CalculateMetrics(statistics, streak);
 
         var newAchievements = Catalog
             .Where(a =>
@@ -332,19 +343,11 @@ public static class ProfileProgression
         int userId,
         CancellationToken ct)
     {
-        // Read all profile data from the same database
-        // snapshot to prevent inconsistent responses
-        // during concurrent puzzle completions.
         await using var transaction =
             await db.Database.BeginTransactionAsync(
-                IsolationLevel.RepeatableRead,
-                ct);
+                IsolationLevel.RepeatableRead, ct);
 
-        var rows = await db.ProfileProgress
-            .AsNoTracking()
-            .Include(x => x.PuzzleAttempt)
-            .Where(x => x.UserId == userId)
-            .ToListAsync(ct);
+        var statistics = await LoadStatisticsAsync(db, userId, ct);
 
         var unlockedAchievements = await db.UserAchievements
             .AsNoTracking()
@@ -356,24 +359,17 @@ public static class ProfileProgression
 
         var streak = await db.UserStreaks
             .AsNoTracking()
-            .SingleOrDefaultAsync(
-                x => x.UserId == userId,
-                ct);
+            .SingleOrDefaultAsync(x => x.UserId == userId, ct);
 
-        // All database reads are complete.
-        // Release the transaction before calculating
-        // the response in memory.
         await transaction.CommitAsync(ct);
 
-        var metrics = CalculateMetrics(rows, streak);
+        var metrics = CalculateMetrics(statistics, streak);
 
-        var today = DateOnly.FromDateTime(
-            DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var currentStreak =
-            UserStreakService.GetCurrentStreak(
-                streak,
-                today);
+        var currentStreak = UserStreakService.GetCurrentStreak(
+            streak,
+            today);
 
         var xp = metrics.Xp;
         var level = LevelFor(xp);
@@ -383,10 +379,9 @@ public static class ProfileProgression
         {
             var value = a.Current(metrics);
 
-            var unlocked =
-                unlockedAchievements.TryGetValue(
-                    a.Id,
-                    out var unlockedAtUtc);
+            var unlocked = unlockedAchievements.TryGetValue(
+                a.Id,
+                out var unlockedAtUtc);
 
             return new
             {
@@ -425,14 +420,12 @@ public static class ProfileProgression
             averageSeconds = solved == 0
                 ? 0
                 : (int)Math.Round(
-                    rows.Average(
-                        x => x.PuzzleAttempt.Seconds)),
+                    statistics.AverageSeconds),
 
             averageWrongMoves = solved == 0
                 ? 0
                 : Math.Round(
-                    rows.Average(
-                        x => x.WrongMoves), 1),
+                    statistics.AverageWrongMoves, 1),
 
             levelProgress = LevelProgressFor(xp),
 

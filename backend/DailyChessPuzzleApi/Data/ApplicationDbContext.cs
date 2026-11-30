@@ -486,6 +486,17 @@
                         .IsUnique()
                         .HasFilter("\"UserId\" IS NOT NULL");
 
+                        // Profil geçmişinde kullanıcı bazlı filtreleme ve
+                        // kararlı tarih sıralamasını hızlandırır.
+                        entity.HasIndex(x => new
+                        {
+                            x.UserId,
+                            x.SubmittedAtUtc,
+                            x.Id
+                        })
+                        .IsDescending(false, true, true)
+                        .HasFilter("\"UserId\" IS NOT NULL");
+
                         entity.HasIndex(x => x.PlayedOn);
 
                         entity.HasIndex(x => new

@@ -62,21 +62,107 @@ namespace DailyChessPuzzleApi.Migrations
                 columns: new[] { "UserId", "PuzzleAttemptId" },
                 unique: true);
 
-            // Preserve progression and history for attempts completed before this feature.
+            // Preserve historical progression while awarding XP
+            // only for the first completed attempt per user, day and kind.
             migrationBuilder.Sql("""
-                INSERT INTO "ProfileProgress" ("UserId", "PuzzleAttemptId", "Kind", "Xp", "DifficultyBonus", "WrongMoves", "UsedHint", "PlayedOn", "CreatedAtUtc")
-                SELECT a."UserId", a."Id",
-                       CASE WHEN b."Id" IS NULL THEN 'daily' ELSE 'bonus' END,
-                       100 + CASE WHEN p."Rating" > 2000 THEN 50 WHEN p."Rating" > 1000 THEN 25 ELSE 0 END
-                           + CASE WHEN a."WrongMoves" = 0 THEN 25 ELSE 0 END
-                           + CASE WHEN NOT a."UsedHint" THEN 25 ELSE 0 END,
-                       CASE WHEN p."Rating" > 2000 THEN 50 WHEN p."Rating" > 1000 THEN 25 ELSE 0 END,
-                       a."WrongMoves", a."UsedHint", a."PlayedOn", a."SubmittedAtUtc"
-                FROM "PuzzleAttempts" a
-                JOIN "Puzzles" p ON p."Id" = a."PuzzleId"
-                LEFT JOIN "BonusPuzzleAssignments" b ON b."PuzzleAttemptId" = a."Id"
-                WHERE a."UserId" IS NOT NULL
-                ON CONFLICT ("UserId", "PuzzleAttemptId") DO NOTHING;
+                WITH historical_attempts AS
+                (
+                    SELECT
+                        a."UserId",
+                        a."Id" AS "PuzzleAttemptId",
+
+                        CASE
+                            WHEN EXISTS
+                            (
+                                SELECT 1
+                                FROM "BonusPuzzleAssignments" b
+                                WHERE b."PuzzleAttemptId" = a."Id"
+                            )
+                            THEN 'bonus'
+                            ELSE 'daily'
+                        END AS "Kind",
+
+                        CASE
+                            WHEN p."Rating" > 2000 THEN 50
+                            WHEN p."Rating" > 1000 THEN 25
+                            ELSE 0
+                        END AS "DifficultyBonus",
+
+                        a."WrongMoves",
+                        a."UsedHint",
+                        a."PlayedOn",
+                        a."SubmittedAtUtc" AS "CreatedAtUtc"
+
+                    FROM "PuzzleAttempts" a
+
+                    INNER JOIN "Puzzles" p
+                        ON p."Id" = a."PuzzleId"
+
+                    WHERE a."UserId" IS NOT NULL
+                ),
+
+                ranked_attempts AS
+                (
+                    SELECT
+                        h.*,
+
+                        ROW_NUMBER() OVER
+                        (
+                            PARTITION BY
+                                h."UserId",
+                                h."PlayedOn",
+                                h."Kind"
+
+                            ORDER BY
+                                h."CreatedAtUtc",
+                                h."PuzzleAttemptId"
+
+                        ) AS attempt_number
+
+                    FROM historical_attempts h
+                )
+
+                INSERT INTO "ProfileProgress"
+                (
+                    "UserId",
+                    "PuzzleAttemptId",
+                    "Kind",
+                    "Xp",
+                    "DifficultyBonus",
+                    "WrongMoves",
+                    "UsedHint",
+                    "PlayedOn",
+                    "CreatedAtUtc"
+                )
+
+                SELECT
+                    "UserId",
+                    "PuzzleAttemptId",
+                    "Kind",
+
+                    100
+                        + "DifficultyBonus"
+                        + CASE
+                            WHEN "WrongMoves" = 0 THEN 25
+                            ELSE 0
+                          END
+                        + CASE
+                            WHEN NOT "UsedHint" THEN 25
+                            ELSE 0
+                          END,
+
+                    "DifficultyBonus",
+                    "WrongMoves",
+                    "UsedHint",
+                    "PlayedOn",
+                    "CreatedAtUtc"
+
+                FROM ranked_attempts
+
+                WHERE attempt_number = 1
+
+                ON CONFLICT ("UserId", "PuzzleAttemptId")
+                DO NOTHING;
                 """);
         }
 

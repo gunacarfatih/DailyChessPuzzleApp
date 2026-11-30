@@ -1,5 +1,4 @@
-﻿
-using DailyChessPuzzleApi.Data;
+﻿using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,9 +6,41 @@ namespace DailyChessPuzzleApi.Services;
 
 public static class UserStreakService
 {
-    public static async Task<UserStreak> UpdateAsync(
+    // Full recalculation for historical data and existing callers.
+    public static Task<UserStreak> UpdateAsync(
         ApplicationDbContext db,
         int userId,
+        DateTime completedAtUtc,
+        CancellationToken ct)
+    {
+        return UpdateCoreAsync(
+            db,
+            userId,
+            playedOn: null,
+            completedAtUtc,
+            ct);
+    }
+
+    // Incremental update for a newly persisted daily completion.
+    public static Task<UserStreak> UpdateAsync(
+        ApplicationDbContext db,
+        int userId,
+        DateOnly playedOn,
+        DateTime completedAtUtc,
+        CancellationToken ct)
+    {
+        return UpdateCoreAsync(
+            db,
+            userId,
+            playedOn,
+            completedAtUtc,
+            ct);
+    }
+
+    private static async Task<UserStreak> UpdateCoreAsync(
+        ApplicationDbContext db,
+        int userId,
+        DateOnly? playedOn,
         DateTime completedAtUtc,
         CancellationToken ct)
     {
@@ -32,44 +63,144 @@ public static class UserStreakService
         // The caller must hold the user row lock.
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var rows = await db.ProfileProgress
-            .AsNoTracking()
-            .Where(x =>
-                x.UserId == userId &&
-                x.Kind == "daily" &&
-                x.PlayedOn <= today)
-            .ToListAsync(ct);
-
-        var result = StreakCalculator.Calculate(
-            rows,
-            today);
-
         var streak = await db.UserStreaks
             .SingleOrDefaultAsync(
                 x => x.UserId == userId,
                 ct);
 
-        if (streak == null)
-        {
-            streak = new UserStreak
-            {
-                UserId = userId
-            };
+        var updatedIncrementally = false;
 
-            db.UserStreaks.Add(streak);
+        if (streak is not null && playedOn.HasValue)
+        {
+            updatedIncrementally =
+                await TryApplyIncrementalUpdateAsync(
+                    db,
+                    userId,
+                    streak,
+                    playedOn.Value,
+                    today,
+                    ct);
         }
 
-        streak.LastSolvedOn = result.LastSolvedOn;
+        if (!updatedIncrementally)
+        {
+            var rows = await db.ProfileProgress
+                .AsNoTracking()
+                .Where(x =>
+                    x.UserId == userId &&
+                    x.Kind == "daily" &&
+                    x.PlayedOn <= today)
+                .ToListAsync(ct);
 
-        // Store the latest streak even if it has expired.
-        // Its active value is calculated when reading.
-        streak.CurrentStreak = result.LatestStreak;
+            var result = StreakCalculator.Calculate(
+                rows,
+                today);
 
-        // Previously achieved records must be preserved.
+            if (streak is null)
+            {
+                streak = new UserStreak
+                {
+                    UserId = userId
+                };
+
+                db.UserStreaks.Add(streak);
+            }
+
+            streak.LastSolvedOn = result.LastSolvedOn;
+            streak.CurrentStreak = result.LatestStreak;
+
+            streak.BestStreak = Math.Max(
+                streak.BestStreak,
+                result.BestStreak);
+        }
+
+        var updatedStreak = streak
+            ?? throw new InvalidOperationException(
+                "Streak state could not be initialized.");
+
+        ApplyMilestoneRewards(
+            updatedStreak,
+            completedAtUtc);
+
+        updatedStreak.UpdatedAtUtc = DateTime.UtcNow;
+
+        await db.SaveChangesAsync(ct);
+
+        return updatedStreak;
+    }
+
+    private static async Task<bool> TryApplyIncrementalUpdateAsync(
+        ApplicationDbContext db,
+        int userId,
+        UserStreak streak,
+        DateOnly playedOn,
+        DateOnly today,
+        CancellationToken ct)
+    {
+        // Only today's completion is eligible for incremental updates.
+        if (playedOn != today)
+            return false;
+
+        // Missing or inconsistent state requires recalculation.
+        if (!streak.LastSolvedOn.HasValue ||
+            streak.CurrentStreak <= 0 ||
+            streak.BestStreak < streak.CurrentStreak)
+        {
+            return false;
+        }
+
+        var lastSolvedOn = streak.LastSolvedOn.Value;
+
+        if (lastSolvedOn > today)
+            return false;
+
+        if (playedOn < lastSolvedOn)
+            return false;
+
+        var elapsedDays =
+            playedOn.DayNumber -
+            lastSolvedOn.DayNumber;
+
+        // Reprocessing the same date must not increase the streak.
+        if (elapsedDays == 0)
+            return true;
+
+        // Previously excluded future-dated records may now
+        // fall between the stored streak and today's completion.
+        if (elapsedDays > 1)
+        {
+            var hasUnprocessedDailyRecords =
+                await db.ProfileProgress
+                    .AsNoTracking()
+                    .AnyAsync(
+                        x =>
+                            x.UserId == userId &&
+                            x.Kind == "daily" &&
+                            x.PlayedOn > lastSolvedOn &&
+                            x.PlayedOn < playedOn,
+                        ct);
+
+            if (hasUnprocessedDailyRecords)
+                return false;
+        }
+
+        streak.CurrentStreak = elapsedDays == 1
+            ? checked(streak.CurrentStreak + 1)
+            : 1;
+
+        streak.LastSolvedOn = playedOn;
+
         streak.BestStreak = Math.Max(
             streak.BestStreak,
-            result.BestStreak);
+            streak.CurrentStreak);
 
+        return true;
+    }
+
+    private static void ApplyMilestoneRewards(
+        UserStreak streak,
+        DateTime completedAtUtc)
+    {
         var rewardedAtUtc = completedAtUtc;
 
         if (streak.SevenDayRewardedAtUtc.HasValue &&
@@ -90,12 +221,6 @@ public static class UserStreakService
         {
             streak.ThirtyDayRewardedAtUtc = rewardedAtUtc;
         }
-
-        streak.UpdatedAtUtc = DateTime.UtcNow;
-
-        await db.SaveChangesAsync(ct);
-
-        return streak;
     }
 
     public static int GetCurrentStreak(

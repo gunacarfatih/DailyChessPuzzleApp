@@ -479,6 +479,10 @@ namespace DailyChessPuzzleApi.Migrations
                         .IsUnique()
                         .HasFilter("\"UserId\" IS NOT NULL");
 
+                    b.HasIndex("UserId", "SubmittedAtUtc", "Id")
+                        .IsDescending(false, true, true)
+                        .HasFilter("\"UserId\" IS NOT NULL");
+
                     b.ToTable("PuzzleAttempts");
                 });
 

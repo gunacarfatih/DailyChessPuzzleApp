@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -128,8 +128,8 @@ public sealed class ProfileHttpIntegrationTests
         var history = await GetAsync(client, user, "/api/profile/history");
         Assert.Equal(2, Number(history, "total"));
         var items = history.GetProperty("items").EnumerateArray().ToArray();
-        Assert.Equal(175, Number(Assert.Single(items.Where(x => x.GetProperty("kind").GetString() == "daily")), "xp"));
-        Assert.Equal(200, Number(Assert.Single(items.Where(x => x.GetProperty("kind").GetString() == "bonus")), "xp"));
+        Assert.Equal(175, Number(Assert.Single(items, x => x.GetProperty("kind").GetString() == "daily"), "xp"));
+        Assert.Equal(200, Number(Assert.Single(items, x => x.GetProperty("kind").GetString() == "bonus"), "xp"));
     }
 
     [PostgresFact]

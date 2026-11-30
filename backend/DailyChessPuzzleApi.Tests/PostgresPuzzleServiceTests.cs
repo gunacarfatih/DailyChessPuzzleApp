@@ -713,10 +713,10 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(2, progress.Count);
 
         var dailyProgress = Assert.Single(
-            progress.Where(x => x.Kind == "daily"));
+            progress, x => x.Kind == "daily");
 
         var bonusProgress = Assert.Single(
-            progress.Where(x => x.Kind == "bonus"));
+            progress, x => x.Kind == "bonus");
 
         Assert.Equal(175, dailyProgress.Xp);
         var streak = await context.UserStreaks.SingleAsync();
@@ -1721,10 +1721,10 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(2, progress.Count);
 
         var daily = Assert.Single(
-            progress.Where(x => x.Kind == "daily"));
+            progress, x => x.Kind == "daily");
 
         var bonusProgress = Assert.Single(
-            progress.Where(x => x.Kind == "bonus"));
+            progress, x => x.Kind == "bonus");
 
         Assert.Equal(175, daily.Xp);
         Assert.Equal(200, bonusProgress.Xp);
@@ -2006,10 +2006,10 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(2, progress.Count);
 
         var dailyProgress = Assert.Single(
-            progress.Where(x => x.Kind == "daily"));
+            progress, x => x.Kind == "daily");
 
         var bonusProgress = Assert.Single(
-            progress.Where(x => x.Kind == "bonus"));
+            progress, x => x.Kind == "bonus");
 
         Assert.Equal(175, dailyProgress.Xp);
         Assert.Equal(200, bonusProgress.Xp);
@@ -2493,7 +2493,7 @@ public sealed class PostgresPuzzleServiceTests
         Assert.NotNull(finalAssignment.PuzzleAttemptId);
 
         var bonusProgress = Assert.Single(
-            finalProgress.Where(x => x.Kind == "bonus"));
+            finalProgress, x => x.Kind == "bonus");
 
         Assert.Equal(200, bonusProgress.Xp);
 
@@ -2657,16 +2657,14 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(2, achievements.Count);
 
         var firstSolve = Assert.Single(
-            achievements.Where(
-                x => x.AchievementId == "first_solve"));
+            achievements, x => x.AchievementId == "first_solve");
 
         Assert.Equal(
             originalUnlockedAtUtc,
             firstSolve.UnlockedAtUtc);
 
         Assert.Single(
-            achievements.Where(
-                x => x.AchievementId == "perfect_1"));
+            achievements, x => x.AchievementId == "perfect_1");
     }
 
 

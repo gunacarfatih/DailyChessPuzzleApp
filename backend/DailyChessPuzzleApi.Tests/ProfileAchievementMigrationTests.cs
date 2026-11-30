@@ -1,4 +1,4 @@
-﻿using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
@@ -79,7 +79,7 @@ public sealed class ProfileAchievementMigrationTests
         await db.MigrateAsync(Achievements);
         await using var context = db.CreateContext();
         var rows = await context.UserAchievements.ToListAsync();
-        Assert.Equal(Epoch.AddDays(4), Assert.Single(rows.Where(x => x.UserId == user && x.AchievementId == "streak_3")).UnlockedAtUtc);
+        Assert.Equal(Epoch.AddDays(4), Assert.Single(rows, x => x.UserId == user && x.AchievementId == "streak_3").UnlockedAtUtc);
         Assert.Equal(2, rows.Count(x => x.UserId == other));
         Assert.DoesNotContain(rows, x => x.UserId == other && x.AchievementId == "streak_3");
     }

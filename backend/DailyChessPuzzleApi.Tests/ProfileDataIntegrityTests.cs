@@ -1,4 +1,4 @@
-﻿using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
@@ -137,8 +137,8 @@ public sealed class ProfileDataIntegrityTests
             .ToListAsync();
 
         Assert.Equal(2, rows.Count);
-        Assert.Single(rows.Where(x => x.Kind == "daily"));
-        Assert.Single(rows.Where(x => x.Kind == "bonus"));
+        Assert.Single(rows, x => x.Kind == "daily");
+        Assert.Single(rows, x => x.Kind == "bonus");
         Assert.All(rows, x => Assert.Equal(PlayedOn, x.PlayedOn));
     }
 

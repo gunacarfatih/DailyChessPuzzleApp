@@ -82,6 +82,20 @@ class ApiResponse<T> {
       'Oturumunuz sona erdi. Lütfen yeniden giriş yapın.',
       'RATE_LIMIT_EXCEEDED' =>
       'Çok fazla istek gönderdiniz. Biraz sonra tekrar deneyin.',
+      'INVALID_ACCESS_TOKEN' =>
+      'Oturumunuz doğrulanamadı.',
+      'FORBIDDEN' =>
+      'Bu işlemi gerçekleştirmek için yetkiniz bulunmuyor.',
+      'PROFILE_ATTEMPT_NOT_FOUND' =>
+      'Bulmaca geçmişi kaydı bulunamadı.',
+      'RESOURCE_NOT_FOUND' =>
+      'İstenen kayıt bulunamadı.',
+      'VALIDATION_ERROR' =>
+      'Lütfen girdiğiniz bilgileri kontrol edin.',
+      'BAD_REQUEST' =>
+      'Geçersiz istek.',
+      'INTERNAL_SERVER_ERROR' =>
+      'Sunucuda bir hata oluştu. Lütfen daha sonra tekrar deneyin.',
       _ => fallback,
     };
   }

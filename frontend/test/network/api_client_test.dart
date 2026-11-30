@@ -9,6 +9,7 @@ import 'package:daily_chess_puzzle/core/network/api_client.dart';
 import 'package:daily_chess_puzzle/core/storage/auth_storage.dart';
 import 'package:daily_chess_puzzle/features/auth/models/auth_response.dart';
 import 'package:daily_chess_puzzle/providers/auth_provider.dart';
+import 'package:daily_chess_puzzle/core/models/api_response.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.respond);
@@ -169,4 +170,296 @@ void main() {
     expect(requests, 2);
     expect(refreshes, 1);
   });
+
+  group('Profile API response compatibility', () {
+    const errorCodes = <int, String>{
+      400: 'VALIDATION_ERROR',
+      403: 'FORBIDDEN',
+      404: 'PROFILE_ATTEMPT_NOT_FOUND',
+      429: 'RATE_LIMIT_EXCEEDED',
+    };
+
+    const messages = <int, String>{
+      400: 'Lütfen girdiğiniz bilgileri kontrol edin.',
+      403: 'Bu işlemi gerçekleştirmek için yetkiniz bulunmuyor.',
+      404: 'Bulmaca geçmişi kaydı bulunamadı.',
+      429: 'Çok fazla istek gönderdiniz. Biraz sonra tekrar deneyin.',
+    };
+
+    for (final entry in errorCodes.entries) {
+      test(
+        'profile ${entry.key} preserves session without refresh',
+            () async {
+          final generation = storage.sessionGeneration;
+
+          var requests = 0;
+          var expiryNotifications = 0;
+
+          AuthStorage.onSessionExpired = (_) async {
+            expiryNotifications++;
+          };
+
+          adapters(
+                (options) async {
+              requests++;
+
+              expect(
+                options.headers['Authorization'],
+                'Bearer old',
+              );
+
+              return reply(entry.key, {
+                'success': false,
+                'status': entry.key,
+                'errorCode': entry.value,
+                'message': 'Raw server message',
+                'data': null,
+                'errors': entry.key == 400
+                    ? ['Invalid page parameter']
+                    : null,
+                'traceId': 'profile-${entry.key}-trace',
+                'timestamp': '2026-11-30T10:00:00Z',
+              });
+            },
+                (_) async => refreshed(),
+          );
+
+          final path = entry.key == 404
+              ? '/api/profile/watch/999'
+              : '/api/profile/history';
+
+          final result = await ApiClient.dio.get(path);
+
+          expect(result.statusCode, entry.key);
+
+          final response = ApiResponse<Object>.fromJson(
+            result.data as Map<String, dynamic>,
+          );
+
+          expect(response.success, isFalse);
+          expect(response.status, entry.key);
+          expect(response.errorCode, entry.value);
+          expect(response.message, messages[entry.key]);
+          expect(response.data, isNull);
+          expect(
+            response.traceId,
+            'profile-${entry.key}-trace',
+          );
+
+          if (entry.key == 400) {
+            expect(
+              response.errors,
+              ['Invalid page parameter'],
+            );
+          } else {
+            expect(response.errors, isEmpty);
+          }
+
+          expect(requests, 1);
+          expect(refreshes, 0);
+          expect(expiryNotifications, 0);
+          expect(storage.sessionGeneration, generation);
+          expect(await storage.getAccessToken(), 'old');
+          expect(
+            await storage.getRefreshToken(),
+            'refresh-old',
+          );
+          expect(await storage.getUserId(), 1);
+          expect(await storage.isLoggedIn(), isTrue);
+        },
+      );
+    }
+
+    test('profile 500 preserves session and error response', () async {
+      final generation = storage.sessionGeneration;
+
+      var requests = 0;
+      var expiryNotifications = 0;
+
+      AuthStorage.onSessionExpired = (_) async {
+        expiryNotifications++;
+      };
+
+      adapters(
+            (_) async {
+          requests++;
+
+          return reply(500, {
+            'success': false,
+            'status': 500,
+            'errorCode': 'INTERNAL_SERVER_ERROR',
+            'message': 'Unexpected server error',
+            'data': null,
+            'errors': null,
+            'traceId': 'profile-500-trace',
+            'timestamp': '2026-11-30T10:00:00Z',
+          });
+        },
+            (_) async => refreshed(),
+      );
+
+      await expectLater(
+        ApiClient.dio.get('/api/profile'),
+        throwsA(
+          isA<DioException>()
+              .having(
+                (error) => error.type,
+            'type',
+            DioExceptionType.badResponse,
+          )
+              .having(
+                (error) => error.response?.statusCode,
+            'statusCode',
+            500,
+          )
+              .having(
+                (error) => ApiResponse<Object>.fromJson(
+              error.response!.data
+              as Map<String, dynamic>,
+            ).message,
+            'localized message',
+            'Sunucuda bir hata oluştu. '
+                'Lütfen daha sonra tekrar deneyin.',
+          )
+              .having(
+                (error) => ApiResponse<Object>.fromJson(
+              error.response!.data
+              as Map<String, dynamic>,
+            ).traceId,
+            'traceId',
+            'profile-500-trace',
+          ),
+        ),
+      );
+
+      expect(requests, 1);
+      expect(refreshes, 0);
+      expect(expiryNotifications, 0);
+      expect(storage.sessionGeneration, generation);
+      expect(await storage.getAccessToken(), 'old');
+      expect(
+        await storage.getRefreshToken(),
+        'refresh-old',
+      );
+      expect(await storage.getUserId(), 1);
+      expect(await storage.isLoggedIn(), isTrue);
+    });
+
+    test('profile 401 refreshes token and retries successfully', () async {
+      final generation = storage.sessionGeneration;
+
+      var requests = 0;
+
+      adapters(
+            (options) async {
+          requests++;
+
+          if (options.headers['Authorization'] ==
+              'Bearer old') {
+            return reply(401, {
+              'success': false,
+              'status': 401,
+              'errorCode': 'INVALID_ACCESS_TOKEN',
+              'message': 'Invalid access token',
+              'data': null,
+            });
+          }
+
+          expect(
+            options.headers['Authorization'],
+            'Bearer new',
+          );
+
+          return reply(200, {
+            'success': true,
+            'status': 200,
+            'message': 'Success',
+            'data': {
+              'xp': 375,
+              'level': 2,
+              'rank': 'Bronze',
+            },
+            'traceId': 'profile-retry-trace',
+          });
+        },
+            (_) async => refreshed(),
+      );
+
+      final result = await ApiClient.dio.get('/api/profile');
+
+      final response =
+      ApiResponse<Map<String, dynamic>>.fromJson(
+        result.data as Map<String, dynamic>,
+      );
+
+      expect(result.statusCode, 200);
+      expect(response.success, isTrue);
+      expect(response.data?['xp'], 375);
+      expect(response.data?['level'], 2);
+      expect(response.data?['rank'], 'Bronze');
+      expect(response.traceId, 'profile-retry-trace');
+
+      expect(requests, 2);
+      expect(refreshes, 1);
+      expect(storage.sessionGeneration, generation);
+      expect(await storage.getAccessToken(), 'new');
+      expect(
+        await storage.getRefreshToken(),
+        'refresh-new',
+      );
+      expect(await storage.getUserId(), 1);
+      expect(await storage.isLoggedIn(), isTrue);
+    });
+
+    test('refresh 500 preserves existing profile session', () async {
+      final generation = storage.sessionGeneration;
+
+      var requests = 0;
+      var expiryNotifications = 0;
+
+      AuthStorage.onSessionExpired = (_) async {
+        expiryNotifications++;
+      };
+
+      adapters(
+            (_) async {
+          requests++;
+
+          return reply(401, {
+            'success': false,
+            'status': 401,
+            'errorCode': 'INVALID_ACCESS_TOKEN',
+          });
+        },
+            (_) async => reply(500, {
+          'success': false,
+          'status': 500,
+          'errorCode': 'INTERNAL_SERVER_ERROR',
+          'message': 'Temporary server failure',
+        }),
+      );
+
+      await expectLater(
+        ApiClient.dio.get('/api/profile'),
+        throwsA(
+          authError(
+            'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE',
+          ),
+        ),
+      );
+
+      expect(requests, 1);
+      expect(refreshes, 1);
+      expect(expiryNotifications, 0);
+      expect(storage.sessionGeneration, generation);
+      expect(await storage.getAccessToken(), 'old');
+      expect(
+        await storage.getRefreshToken(),
+        'refresh-old',
+      );
+      expect(await storage.getUserId(), 1);
+      expect(await storage.isLoggedIn(), isTrue);
+    });
+  });
+
 }
