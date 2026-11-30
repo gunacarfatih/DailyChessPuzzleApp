@@ -16,10 +16,7 @@ class CountryCodeStorage {
   Future<void> saveCountryCode(String countryCode) async {
     final preferences = await SharedPreferences.getInstance();
 
-    await preferences.setString(
-      _countryCodeKey,
-      countryCode.toUpperCase(),
-    );
+    await preferences.setString(_countryCodeKey, countryCode.toUpperCase());
   }
 
   /// Kayıtlı ülke adını getirir.
@@ -33,10 +30,7 @@ class CountryCodeStorage {
   Future<void> saveCountryName(String countryName) async {
     final preferences = await SharedPreferences.getInstance();
 
-    await preferences.setString(
-      _countryNameKey,
-      countryName,
-    );
+    await preferences.setString(_countryNameKey, countryName);
   }
 
   /// Ülke kodunu ve adını birlikte kaydeder.
@@ -46,15 +40,9 @@ class CountryCodeStorage {
   }) async {
     final preferences = await SharedPreferences.getInstance();
 
-    await preferences.setString(
-      _countryCodeKey,
-      countryCode.toUpperCase(),
-    );
+    await preferences.setString(_countryCodeKey, countryCode.toUpperCase());
 
-    await preferences.setString(
-      _countryNameKey,
-      countryName,
-    );
+    await preferences.setString(_countryNameKey, countryName);
   }
 
   /// Kayıtlı ülke bilgilerini siler.

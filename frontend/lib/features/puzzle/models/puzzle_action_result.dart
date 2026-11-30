@@ -39,7 +39,9 @@ class PuzzleActionResult {
       isCompleted: read('isCompleted') == true,
       isExpired: read('isExpired') == true,
       hintSquare: read('hintSquare')?.toString(),
-      score: double.tryParse('${read('score')}') ?? double.tryParse('${read('totalScore')}'),
+      score:
+          double.tryParse('${read('score')}') ??
+          double.tryParse('${read('totalScore')}'),
     );
   }
 }

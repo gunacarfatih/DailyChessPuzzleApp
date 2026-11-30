@@ -7,17 +7,16 @@ import '../../../core/network/api_client.dart';
 import '../../../core/storage/auth_storage.dart';
 import '../../../core/storage/client_id_storage.dart';
 import '../models/auth_response.dart';
+
 import 'package:flutter/foundation.dart';
 
 class AuthApiService {
   @visibleForTesting
   static HttpClientAdapter Function()? logoutAdapterFactory;
-  AuthApiService({
-    Dio? dio,
-    ClientIdStorage? clientIdStorage,
-  })  : _dio = dio ?? ApiClient.dio,
-        _authStorage = AuthStorage.instance,
-        _clientIdStorage = clientIdStorage ?? ClientIdStorage();
+  AuthApiService({Dio? dio, ClientIdStorage? clientIdStorage})
+    : _dio = dio ?? ApiClient.dio,
+      _authStorage = AuthStorage.instance,
+      _clientIdStorage = clientIdStorage ?? ClientIdStorage();
 
   final Dio _dio;
   final AuthStorage _authStorage;
@@ -50,18 +49,12 @@ class AuthApiService {
   Options _getSessionOptions(int generation) {
     _authStorage.ensureCurrentGeneration(generation);
 
-    return Options(
-      extra: {
-        ApiClient.sessionGenerationKey: generation,
-      },
-    );
+    return Options(extra: {ApiClient.sessionGenerationKey: generation});
   }
 
   // JWT gerektiren isteklerde Authorization başlığı
   // ve ilgili oturum nesli birlikte gönderilir.
-  Future<Options> _getAuthenticatedOptions(
-      int generation,
-      ) async {
+  Future<Options> _getAuthenticatedOptions(int generation) async {
     _authStorage.ensureCurrentGeneration(generation);
 
     final token = await _authStorage.getAccessToken();
@@ -69,18 +62,12 @@ class AuthApiService {
     _authStorage.ensureCurrentGeneration(generation);
 
     if (token == null || token.isEmpty) {
-      throw Exception(
-        'Oturum süresi dolmuş. Lütfen tekrar giriş yap.',
-      );
+      throw Exception('Oturum süresi dolmuş. Lütfen tekrar giriş yap.');
     }
 
     return Options(
-      headers: {
-        'Authorization': 'Bearer $token',
-      },
-      extra: {
-        ApiClient.sessionGenerationKey: generation,
-      },
+      headers: {'Authorization': 'Bearer $token'},
+      extra: {ApiClient.sessionGenerationKey: generation},
     );
   }
 
@@ -104,61 +91,48 @@ class AuthApiService {
       'countryCode': countryCode,
     };
 
-    return _postMap(
-      ApiConstants.registerEndpoint,
-      requestData,
-    );
+    return _postMap(ApiConstants.registerEndpoint, requestData);
   }
-
 
   Future<ApiResponse<Map<String, dynamic>>> verifyEmail({
     required String email,
     required String code,
   }) async {
-    return _postMap(
-      ApiConstants.verifyEmailEndpoint,
-      {
-        'email': email.trim(),
-        'code': code.trim(),
-      },
-      authenticated: true,
-    );
+    return _postMap(ApiConstants.verifyEmailEndpoint, {
+      'email': email.trim(),
+      'code': code.trim(),
+    }, authenticated: true);
   }
 
   Future<ApiResponse<Map<String, dynamic>>> resendVerification({
     required String email,
   }) async {
-    return _postMap(
-      ApiConstants.resendVerificationEndpoint,
-      {
-        'email': email.trim(),
-      },
-      authenticated: true,
-    );
+    return _postMap(ApiConstants.resendVerificationEndpoint, {
+      'email': email.trim(),
+    }, authenticated: true);
   }
 
   Future<ApiResponse<Map<String, dynamic>>> requestPasswordReset({
     required String email,
   }) => _postMap(ApiConstants.requestPasswordResetEndpoint, {
-        'email': email.trim(),
-      });
+    'email': email.trim(),
+  });
 
   Future<ApiResponse<Map<String, dynamic>>> resetPassword({
     required String email,
     required String code,
     required String newPassword,
   }) => _postMap(ApiConstants.resetPasswordEndpoint, {
-        'email': email.trim(),
-        'code': code.trim(),
-        'newPassword': newPassword,
-      });
-
+    'email': email.trim(),
+    'code': code.trim(),
+    'newPassword': newPassword,
+  });
 
   Future<ApiResponse<Map<String, dynamic>>> _postMap(
-      String path,
-      Map<String, dynamic> data, {
-        bool authenticated = false,
-      }) async {
+    String path,
+    Map<String, dynamic> data, {
+    bool authenticated = false,
+  }) async {
     final generation = _authStorage.sessionGeneration;
 
     dynamic responseData;
@@ -170,11 +144,7 @@ class AuthApiService {
 
       _authStorage.ensureCurrentGeneration(generation);
 
-      final response = await _dio.post(
-        path,
-        data: data,
-        options: options,
-      );
+      final response = await _dio.post(path, data: data, options: options);
 
       responseData = response.data;
     } on DioException catch (exception) {
@@ -189,8 +159,7 @@ class AuthApiService {
 
     return ApiResponse<Map<String, dynamic>>.fromJson(
       Map<String, dynamic>.from(responseData as Map),
-      fromJsonT: (json) =>
-      Map<String, dynamic>.from(json as Map),
+      fromJsonT: (json) => Map<String, dynamic>.from(json as Map),
     );
   }
 
@@ -203,17 +172,14 @@ class AuthApiService {
     required String password,
     int? expectedGeneration,
   }) async {
-    final generation = expectedGeneration ??
-        await _authStorage.beginSessionChange();
+    final generation =
+        expectedGeneration ?? await _authStorage.beginSessionChange();
 
     _authStorage.ensureCurrentGeneration(generation);
 
     final response = await _dio.post(
       ApiConstants.loginEndpoint,
-      data: {
-        'email': email.trim(),
-        'password': password,
-      },
+      data: {'email': email.trim(), 'password': password},
       options: _getSessionOptions(generation),
     );
 
@@ -221,9 +187,8 @@ class AuthApiService {
 
     final result = ApiResponse<AuthResponse>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) => AuthResponse.fromJson(
-        Map<String, dynamic>.from(json as Map),
-      ),
+      fromJsonT: (json) =>
+          AuthResponse.fromJson(Map<String, dynamic>.from(json as Map)),
     );
 
     if (result.success && result.data != null) {
@@ -250,8 +215,8 @@ class AuthApiService {
   Future<ApiResponse<AuthResponse>> loginWithGoogle({
     int? expectedGeneration,
   }) async {
-    final generation = expectedGeneration ??
-        await _authStorage.beginSessionChange();
+    final generation =
+        expectedGeneration ?? await _authStorage.beginSessionChange();
 
     _authStorage.ensureCurrentGeneration(generation);
 
@@ -260,14 +225,12 @@ class AuthApiService {
     _authStorage.ensureCurrentGeneration(generation);
 
     // Google hesap seçim ekranını aç.
-    final GoogleSignInAccount account =
-    await _googleSignIn.authenticate();
+    final GoogleSignInAccount account = await _googleSignIn.authenticate();
 
     _authStorage.ensureCurrentGeneration(generation);
 
     // Google ID Token al.
-    final GoogleSignInAuthentication authentication =
-        account.authentication;
+    final GoogleSignInAuthentication authentication = account.authentication;
 
     final String? idToken = authentication.idToken;
 
@@ -283,10 +246,7 @@ class AuthApiService {
     // Google ID Token'ı backend'e gönder.
     final response = await _dio.post(
       _googleLoginEndpoint,
-      data: {
-        'idToken': idToken,
-        'clientId': clientId,
-      },
+      data: {'idToken': idToken, 'clientId': clientId},
       options: _getSessionOptions(generation),
     );
 
@@ -294,9 +254,8 @@ class AuthApiService {
 
     final result = ApiResponse<AuthResponse>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) => AuthResponse.fromJson(
-        Map<String, dynamic>.from(json as Map),
-      ),
+      fromJsonT: (json) =>
+          AuthResponse.fromJson(Map<String, dynamic>.from(json as Map)),
     );
 
     // Google token'ı değil, backend'in ürettiği JWT saklanır.
@@ -333,18 +292,13 @@ class AuthApiService {
       throw Exception('Google ID Token alınamadı.');
     }
 
-    final options = await _getAuthenticatedOptions(
-      generation,
-    );
+    final options = await _getAuthenticatedOptions(generation);
 
     _authStorage.ensureCurrentGeneration(generation);
 
     final response = await _dio.post(
       '/api/auth/link-google',
-      data: {
-        'idToken': idToken,
-        'currentPassword': currentPassword,
-      },
+      data: {'idToken': idToken, 'currentPassword': currentPassword},
       options: options,
     );
 
@@ -352,8 +306,7 @@ class AuthApiService {
 
     return ApiResponse<Map<String, dynamic>>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) =>
-      Map<String, dynamic>.from(json as Map),
+      fromJsonT: (json) => Map<String, dynamic>.from(json as Map),
     );
   }
 
@@ -364,17 +317,13 @@ class AuthApiService {
   }) async {
     final generation = _authStorage.sessionGeneration;
 
-    final options = await _getAuthenticatedOptions(
-      generation,
-    );
+    final options = await _getAuthenticatedOptions(generation);
 
     _authStorage.ensureCurrentGeneration(generation);
 
     final response = await _dio.post(
       _setPasswordEndpoint,
-      data: {
-        'newPassword': newPassword,
-      },
+      data: {'newPassword': newPassword},
       options: options,
     );
 
@@ -382,8 +331,7 @@ class AuthApiService {
 
     final result = ApiResponse<Map<String, dynamic>>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) =>
-      Map<String, dynamic>.from(json as Map),
+      fromJsonT: (json) => Map<String, dynamic>.from(json as Map),
     );
 
     if (result.success) {
@@ -405,18 +353,13 @@ class AuthApiService {
   }) async {
     final generation = _authStorage.sessionGeneration;
 
-    final options = await _getAuthenticatedOptions(
-      generation,
-    );
+    final options = await _getAuthenticatedOptions(generation);
 
     _authStorage.ensureCurrentGeneration(generation);
 
     final response = await _dio.post(
       _changePasswordEndpoint,
-      data: {
-        'currentPassword': currentPassword,
-        'newPassword': newPassword,
-      },
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
       options: options,
     );
 
@@ -424,8 +367,7 @@ class AuthApiService {
 
     final result = ApiResponse<Map<String, dynamic>>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) =>
-      Map<String, dynamic>.from(json as Map),
+      fromJsonT: (json) => Map<String, dynamic>.from(json as Map),
     );
 
     // Backend başarılı parola değişikliğinde refresh
@@ -439,21 +381,17 @@ class AuthApiService {
 
   // Kullanıcının ülke bilgisini günceller.
   Future<ApiResponse<Map<String, dynamic>>> updateCountryCode(
-      String? countryCode,
-      ) async {
+    String? countryCode,
+  ) async {
     final generation = _authStorage.sessionGeneration;
 
-    final options = await _getAuthenticatedOptions(
-      generation,
-    );
+    final options = await _getAuthenticatedOptions(generation);
 
     _authStorage.ensureCurrentGeneration(generation);
 
     final response = await _dio.patch(
       ApiConstants.updateCountryEndpoint,
-      data: {
-        'countryCode': countryCode,
-      },
+      data: {'countryCode': countryCode},
       options: options,
     );
 
@@ -461,8 +399,7 @@ class AuthApiService {
 
     return ApiResponse<Map<String, dynamic>>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) =>
-      Map<String, dynamic>.from(json as Map),
+      fromJsonT: (json) => Map<String, dynamic>.from(json as Map),
     );
   }
 
@@ -496,9 +433,7 @@ class AuthApiService {
     }
 
     // Önce yerel oturumu geçersiz kıl ve temizle.
-    await _authStorage.clearSession(
-      expectedGeneration: generation,
-    );
+    await _authStorage.clearSession(expectedGeneration: generation);
 
     if (_authStorage.isCurrentGeneration(generation + 1)) {
       onLocalSessionCleared?.call();
@@ -535,16 +470,11 @@ class AuthApiService {
 
       final response = await logoutDio.post(
         ApiConstants.logoutEndpoint,
-        data: {
-          'refreshToken': refreshToken,
-        },
+        data: {'refreshToken': refreshToken},
       );
 
-      if (response.statusCode != 200 &&
-          response.statusCode != 401) {
-        throw Exception(
-          'Sunucu oturumu kapatamadı. Yerel oturum kapatıldı.',
-        );
+      if (response.statusCode != 200 && response.statusCode != 401) {
+        throw Exception('Sunucu oturumu kapatamadı. Yerel oturum kapatıldı.');
       }
     } finally {
       logoutDio.close();
@@ -554,7 +484,9 @@ class AuthApiService {
     // burada tekrar clearSession çağrılmaz.
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> deleteAccount({String? currentPassword}) async {
+  Future<ApiResponse<Map<String, dynamic>>> deleteAccount({
+    String? currentPassword,
+  }) async {
     final generation = _authStorage.sessionGeneration;
     final options = await _getAuthenticatedOptions(generation);
     String? googleIdToken;
@@ -563,13 +495,17 @@ class AuthApiService {
       await _googleSignIn.signOut();
       final account = await _googleSignIn.authenticate();
       googleIdToken = account.authentication.idToken;
-      if (googleIdToken == null) throw Exception('Google doğrulaması başarısız.');
+      if (googleIdToken == null) {
+        throw Exception('Google doğrulaması başarısız.');
+      }
     }
     _authStorage.ensureCurrentGeneration(generation);
     final response = await _dio.delete(
       '/api/auth/account',
-      data: {'currentPassword': ?currentPassword,
-        'googleIdToken': ?googleIdToken},
+      data: {
+        'currentPassword': ?currentPassword,
+        'googleIdToken': ?googleIdToken,
+      },
       options: options,
     );
     _authStorage.ensureCurrentGeneration(generation);

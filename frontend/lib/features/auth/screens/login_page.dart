@@ -13,12 +13,9 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final TextEditingController _emailController = TextEditingController();
 
-  final TextEditingController _emailController =
-  TextEditingController();
-
-  final TextEditingController _passwordController =
-  TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
@@ -58,8 +55,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _loginWithGoogle() async {
     try {
-      final response =
-      await context.read<AuthProvider>().loginWithGoogle();
+      final response = await context.read<AuthProvider>().loginWithGoogle();
 
       if (!mounted) return;
 
@@ -67,9 +63,7 @@ class _LoginPageState extends State<LoginPage> {
         _showSuccess('Google ile giriş başarılı. Hoş geldin!');
         Navigator.pop(context, true);
       } else {
-        _showError(
-          response.message ?? 'Google ile giriş yapılamadı.',
-        );
+        _showError(response.message ?? 'Google ile giriş yapılamadı.');
       }
     } catch (e) {
       if (!mounted) return;
@@ -96,39 +90,28 @@ class _LoginPageState extends State<LoginPage> {
 
   void _showSuccess(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.green,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
     );
   }
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
     );
   }
 
   Future<void> _openRegisterPage() async {
     await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const RegisterPage(),
-      ),
+      MaterialPageRoute(builder: (_) => const RegisterPage()),
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthProvider>().isLoading;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Giriş Yap'),
-      ),
+      appBar: AppBar(title: const Text('Giriş Yap')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -138,21 +121,14 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.person,
-                    size: 76,
-                    color: Colors.amber,
-                  ),
+                  const Icon(Icons.person, size: 76, color: Colors.amber),
 
                   const SizedBox(height: 20),
 
                   const Text(
                     'Tekrar Hoş Geldin!',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
                   ),
 
                   const SizedBox(height: 8),
@@ -160,9 +136,7 @@ class _LoginPageState extends State<LoginPage> {
                   Text(
                     'Hesabına giriş yap ve satranç yolculuğuna devam et.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.grey.shade400,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade400),
                   ),
 
                   const SizedBox(height: 32),
@@ -181,9 +155,8 @@ class _LoginPageState extends State<LoginPage> {
                         return 'E-posta adresini gir.';
                       }
 
-                      if (!RegExp(
-                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                      ).hasMatch(value.trim())) {
+                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                          .hasMatch(value.trim())) {
                         return 'Geçerli bir e-posta gir.';
                       }
 
@@ -234,11 +207,11 @@ class _LoginPageState extends State<LoginPage> {
                       onPressed: isLoading
                           ? null
                           : () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const PasswordResetPage(),
-                                ),
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const PasswordResetPage(),
                               ),
+                            ),
                       child: const Text('Şifremi unuttum'),
                     ),
                   ),
@@ -249,16 +222,14 @@ class _LoginPageState extends State<LoginPage> {
                       onPressed: isLoading ? null : _login,
                       child: isLoading
                           ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Text(
-                        'Giriş Yap',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                              'Giriş Yap',
+                              style: TextStyle(fontSize: 16),
+                            ),
                     ),
                   ),
 
@@ -266,27 +237,15 @@ class _LoginPageState extends State<LoginPage> {
 
                   Row(
                     children: [
-                      Expanded(
-                        child: Divider(
-                          color: Colors.grey.shade500,
-                        ),
-                      ),
+                      Expanded(child: Divider(color: Colors.grey.shade500)),
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
                           'veya',
-                          style: TextStyle(
-                            color: Colors.grey.shade500,
-                          ),
+                          style: TextStyle(color: Colors.grey.shade500),
                         ),
                       ),
-                      Expanded(
-                        child: Divider(
-                          color: Colors.grey.shade500,
-                        ),
-                      ),
+                      Expanded(child: Divider(color: Colors.grey.shade500)),
                     ],
                   ),
 
@@ -295,12 +254,8 @@ class _LoginPageState extends State<LoginPage> {
                   SizedBox(
                     height: 52,
                     child: OutlinedButton.icon(
-                      onPressed:
-                      isLoading ? null : _loginWithGoogle,
-                      icon: const Icon(
-                        Icons.g_mobiledata,
-                        size: 30,
-                      ),
+                      onPressed: isLoading ? null : _loginWithGoogle,
+                      icon: const Icon(Icons.g_mobiledata, size: 30),
                       label: const Text(
                         'Google ile Giriş Yap',
                         style: TextStyle(fontSize: 16),
@@ -315,8 +270,7 @@ class _LoginPageState extends State<LoginPage> {
                     children: [
                       const Text('Henüz hesabın yok mu?'),
                       TextButton(
-                        onPressed:
-                        isLoading ? null : _openRegisterPage,
+                        onPressed: isLoading ? null : _openRegisterPage,
                         child: const Text('Kayıt Ol'),
                       ),
                     ],

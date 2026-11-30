@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../../../providers/auth_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
+import '../../../providers/profile_provider.dart';
 
 import '../../../core/storage/client_id_storage.dart';
 import '../models/puzzle.dart';
@@ -46,8 +47,26 @@ class PuzzlePageState extends State<PuzzlePage> {
   // Önceki oturumlardan dönen asenkron cevaplar böylece geçersiz olur.
   int _puzzleGeneration = 0;
 
+  int? _puzzleAuthGeneration;
+  int? _puzzleUserId;
+  bool _puzzleSessionAuthenticated = false;
+
+  void _bindPuzzleSession(AuthProvider authProvider) {
+    _puzzleAuthGeneration = authProvider.sessionGeneration;
+    _puzzleUserId = authProvider.userId;
+    _puzzleSessionAuthenticated = authProvider.isLoggedIn;
+  }
+
   bool _isCurrentGeneration(int generation) {
-    return mounted && generation == _puzzleGeneration;
+    if (!mounted || generation != _puzzleGeneration) {
+      return false;
+    }
+
+    final authProvider = context.read<AuthProvider>();
+
+    return _puzzleAuthGeneration == authProvider.sessionGeneration &&
+        _puzzleUserId == authProvider.userId &&
+        _puzzleSessionAuthenticated == authProvider.isLoggedIn;
   }
 
   // Günlük bulmaca
@@ -118,8 +137,6 @@ class PuzzlePageState extends State<PuzzlePage> {
   int _bonusWrongMoves = 0;
   int _bonusNextMoveIndex = 0;
   double? _bonusScore;
-
-
 
   Side get _playerSide => _startingPosition?.turn ?? Side.white;
 
@@ -222,6 +239,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     _clearWrongMoveHighlight();
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() => _wrongMoveUci = move.uci);
     _wrongMoveTimer = Timer(_wrongMoveDuration, () {
       if (!_isCurrentGeneration(generation)) return;
@@ -242,12 +261,12 @@ class PuzzlePageState extends State<PuzzlePage> {
               if (RegExp(r'^[a-h][1-8]$').hasMatch(square))
                 Positioned(
                   left:
-                  squareSize *
+                      squareSize *
                       (orientation == Side.white
                           ? square.codeUnitAt(0) - 97
                           : 104 - square.codeUnitAt(0)),
                   top:
-                  squareSize *
+                      squareSize *
                       (orientation == Side.white
                           ? 8 - int.parse(square[1])
                           : int.parse(square[1]) - 1),
@@ -366,6 +385,28 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
   }
 
+  Future<void> _refreshProfileSafely({required int generation}) async {
+    if (!_isCurrentGeneration(generation) ||
+        !_isAuthenticated ||
+        !_puzzleSessionAuthenticated ||
+        _puzzleUserId == null) {
+      return;
+    }
+
+    try {
+      final profileProvider = context.read<ProfileProvider>();
+
+      if (!_isCurrentGeneration(generation)) return;
+
+      await profileProvider.refreshAfterPuzzleCompletion();
+    } catch (error, stackTrace) {
+      if (!_isCurrentGeneration(generation)) return;
+
+      _debugLog('Profil güncelleme hatası: $error');
+      _debugLog('$stackTrace');
+    }
+  }
+
   // ------------------------------------------------------------
   // GÜNLÜK BULMACA
   // ------------------------------------------------------------
@@ -373,8 +414,14 @@ class PuzzlePageState extends State<PuzzlePage> {
   Future<void> _loadTodayPuzzle() async {
     if (!mounted) return;
 
-    // Yeni yükleme başlatılır; önceki isteklerin cevapları geçersiz olur.
+    final authProvider = context.read<AuthProvider>();
+
     final generation = ++_puzzleGeneration;
+
+    _bindPuzzleSession(authProvider);
+
+    final initialAuthGeneration = authProvider.sessionGeneration;
+
     _clearWrongMoveHighlight();
 
     _stopTimer();
@@ -440,9 +487,15 @@ class PuzzlePageState extends State<PuzzlePage> {
     });
 
     try {
-      final authProvider = context.read<AuthProvider>();
-
       await authProvider.initialize();
+
+      if (!mounted ||
+          generation != _puzzleGeneration ||
+          initialAuthGeneration != authProvider.sessionGeneration) {
+        return;
+      }
+
+      _bindPuzzleSession(authProvider);
 
       if (!_isCurrentGeneration(generation)) return;
 
@@ -507,6 +560,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
 
     // Best effort only; puzzle start never waits for location or network.
     if (_isAuthenticated) {
@@ -598,10 +653,10 @@ class PuzzlePageState extends State<PuzzlePage> {
       _dailyElapsedAtSync = startedAtUtc == null
           ? 0
           : responseTimeUtc
-          .difference(startedAtUtc)
-          .inSeconds
-          .clamp(0, 86400)
-          .toInt();
+                .difference(startedAtUtc)
+                .inSeconds
+                .clamp(0, 86400)
+                .toInt();
       _elapsedSeconds = _dailyElapsedAtSync;
 
       _wrongMoves = data.wrongMoves;
@@ -663,6 +718,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     _timer?.cancel();
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_isCurrentGeneration(generation) || _isSolved || !_hasStarted) {
@@ -730,6 +787,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
     final expectedMoveIndex = _nextMoveIndex;
 
     setState(() {
@@ -901,6 +960,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() {
       _clearWrongMoveHighlight();
       _isSubmitting = true;
@@ -949,12 +1010,16 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   Future<void> _finishPuzzle(
-      PuzzleActionResult data, {
-        required int generation,
-      }) async {
+    PuzzleActionResult data, {
+    required int generation,
+  }) async {
     if (!_isCurrentGeneration(generation) || _isSolved) return;
 
     _stopTimer();
+
+    if (_isAuthenticated && !_isReplay) {
+      unawaited(_refreshProfileSafely(generation: generation));
+    }
 
     setState(() {
       _showCompletionAnimation = true;
@@ -1023,6 +1088,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() {
       _isBonusLoading = true;
     });
@@ -1081,6 +1148,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
 
     setState(() {
       _isBonusLoading = true;
@@ -1211,6 +1280,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     unawaited(context.read<AuthProvider>().syncCountryFromDevice());
 
     setState(() {
@@ -1324,6 +1395,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     _bonusTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_isCurrentGeneration(generation) ||
           !_isBonusStarted ||
@@ -1361,6 +1434,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
 
     try {
       final response = await _puzzleApiService.getBonusPuzzle();
@@ -1418,6 +1493,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
     final expectedMoveIndex = _bonusNextMoveIndex;
 
     final position = _bonusPosition;
@@ -1602,6 +1679,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() {
       _isBonusLoading = true;
     });
@@ -1626,7 +1705,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         _isBonusLoading = false;
         _bonusHintSquare = hintSquare;
         _bonusFeedback =
-        'İpucu: $_bonusHintSquare karesindeki taşı hareket ettir.';
+            'İpucu: $_bonusHintSquare karesindeki taşı hareket ettir.';
       });
     } catch (error, stackTrace) {
       _debugLog('Bonus ipucu hatası: $error');
@@ -1682,6 +1761,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       unawaited(_refreshLeaderboardSafely(generation: generation));
 
+      unawaited(_refreshProfileSafely(generation: generation));
+
       await Future.delayed(_completionDuration);
 
       if (!_isCurrentGeneration(generation)) return;
@@ -1731,6 +1812,15 @@ class PuzzlePageState extends State<PuzzlePage> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<AuthProvider>();
+
+    if (!_isCurrentGeneration(_puzzleGeneration)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Günün Bulmacası')),
+        body: const Center(child: CircularProgressIndicator(color: _primary)),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -1739,12 +1829,12 @@ class PuzzlePageState extends State<PuzzlePage> {
         ),
         leading: _isBonusMode
             ? IconButton(
-          onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
-              ? null
-              : _returnToDailyPuzzle,
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'Günlük bulmacaya dön',
-        )
+                onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
+                    ? null
+                    : _returnToDailyPuzzle,
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Günlük bulmacaya dön',
+              )
             : null,
         actions: [
           if (!_isBonusMode)
@@ -2031,7 +2121,7 @@ class PuzzlePageState extends State<PuzzlePage> {
                         children: [
                           AbsorbPointer(
                             absorbing:
-                            _isBonusLoading ||
+                                _isBonusLoading ||
                                 _isBonusSubmitting ||
                                 _isBonusCompleted ||
                                 _showBonusCompletionAnimation,
@@ -2101,8 +2191,8 @@ class PuzzlePageState extends State<PuzzlePage> {
                                   Expanded(
                                     child: OutlinedButton.icon(
                                       onPressed:
-                                      _isBonusSubmitting ||
-                                          _showBonusCompletionAnimation
+                                          _isBonusSubmitting ||
+                                              _showBonusCompletionAnimation
                                           ? null
                                           : _returnToDailyPuzzle,
                                       icon: const Icon(Icons.arrow_back),
@@ -2200,8 +2290,8 @@ class PuzzlePageState extends State<PuzzlePage> {
             const SizedBox(height: 12),
             const Text(
               'Bonus bulmacayı çözerek ek puan kazanabilirsin. '
-                  '5 dakikalık süren yalnızca başla butonuna '
-                  'bastığında başlayacak.',
+              '5 dakikalık süren yalnızca başla butonuna '
+              'bastığında başlayacak.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white70,
@@ -2217,13 +2307,13 @@ class PuzzlePageState extends State<PuzzlePage> {
                 onPressed: _isBonusLoading ? null : _beginBonusPuzzle,
                 icon: _isBonusLoading
                     ? const SizedBox(
-                  width: 19,
-                  height: 19,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: _background,
-                  ),
-                )
+                        width: 19,
+                        height: 19,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _background,
+                        ),
+                      )
                     : const Icon(Icons.play_arrow_rounded, size: 27),
                 label: Text(
                   _isBonusLoading ? 'Başlatılıyor...' : 'Bonus Bulmacaya Başla',
@@ -2924,7 +3014,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           Text(
             _isReplay
                 ? 'Bu oturumun puanı ayrıca hesaplandı. '
-                'İlk günlük puanın ve liderlik tablosundaki kaydın korunuyor.'
+                      'İlk günlük puanın ve liderlik tablosundaki kaydın korunuyor.'
                 : 'Günün bulmacasını başarıyla tamamladın.',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 14, color: Colors.white70),
@@ -2974,11 +3064,11 @@ class PuzzlePageState extends State<PuzzlePage> {
       description = 'Bugünkü bonus bulmacanı tamamladın.';
     } else if (alreadyStarted) {
       description =
-      'Bonus denemen başlatıldı. Süre işlemeye devam ediyor. '
+          'Bonus denemen başlatıldı. Süre işlemeye devam ediyor. '
           'Başlatılmış bir deneme yeniden başlatılamaz.';
     } else {
       description =
-      'Hatasız çözümün sayesinde 5 dakikalık bonus bulmaca '
+          'Hatasız çözümün sayesinde 5 dakikalık bonus bulmaca '
           'hakkı kazandın. İstediğin zaman başlatabilirsin.';
     }
 

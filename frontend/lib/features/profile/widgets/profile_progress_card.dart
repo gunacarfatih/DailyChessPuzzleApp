@@ -1,0 +1,338 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../models/profile_summary.dart';
+
+class ProfileProgressCard extends StatelessWidget {
+  final ProfileSummary summary;
+
+  const ProfileProgressCard({super.key, required this.summary});
+
+  static const Color _gold = AppTheme.profileGoldColor;
+  static const Color _background = AppTheme.profileSurfaceColor;
+  static const Color _border = AppTheme.profileBorderColor;
+  static const Color _primaryText = AppTheme.textPrimaryColor;
+  static const Color _secondaryText = AppTheme.textSecondaryColor;
+  static const Color _mutedText = AppTheme.textMutedColor;
+
+  static const Map<String, _RankStyle> _rankStyles = {
+    'bronze': _RankStyle(color: Color(0xFFCD8C52), icon: Icons.shield_outlined),
+    'silver': _RankStyle(
+      color: Color(0xFFC0C0C0),
+      icon: Icons.verified_user_outlined,
+    ),
+    'gold': _RankStyle(color: _gold, icon: Icons.military_tech),
+    'platinum': _RankStyle(
+      color: Color(0xFF8DD8D3),
+      icon: Icons.workspace_premium,
+    ),
+    'diamond': _RankStyle(
+      color: Color(0xFF79C8FF),
+      icon: Icons.diamond_outlined,
+    ),
+    'master': _RankStyle(color: Color(0xFFB794F6), icon: Icons.stars_rounded),
+    'grandmaster': _RankStyle(
+      color: Color(0xFFFF827D),
+      icon: Icons.emoji_events_rounded,
+    ),
+    'legend': _RankStyle(color: Color(0xFFFFD166), icon: Icons.auto_awesome),
+  };
+
+  _RankStyle get _rankStyle {
+    return _rankStyles[summary.rank.trim().toLowerCase()] ??
+        const _RankStyle(color: _gold, icon: Icons.shield_outlined);
+  }
+
+  String _formatXp(int value) {
+    return value.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rankStyle = _rankStyle;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppTheme.spacingLg),
+      decoration: BoxDecoration(
+        color: _background,
+        borderRadius: BorderRadius.circular(AppTheme.largeRadius),
+        border: Border.all(color: rankStyle.color.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader(context, rankStyle),
+
+          const SizedBox(height: AppTheme.spacingLg),
+
+          const Divider(color: _border, height: 1),
+
+          const SizedBox(height: AppTheme.spacingLg),
+
+          _buildLevelProgress(context),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, _RankStyle rankStyle) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+        final compact = constraints.maxWidth < 300 || textScale > 1.3;
+
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _buildRankIcon(rankStyle, compact: true),
+
+                  const SizedBox(width: AppTheme.spacingMd),
+
+                  Expanded(child: _buildRankInformation(rankStyle)),
+                ],
+              ),
+
+              const SizedBox(height: AppTheme.spacingLg),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppTheme.spacingMd),
+                decoration: BoxDecoration(
+                  color: AppTheme.profileTileColor,
+                  borderRadius: BorderRadius.circular(AppTheme.mediumRadius),
+                  border: Border.all(color: _border),
+                ),
+                child: _buildXpInformation(compact: true),
+              ),
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _buildRankIcon(rankStyle),
+
+            const SizedBox(width: AppTheme.spacingMd),
+
+            Expanded(flex: 3, child: _buildRankInformation(rankStyle)),
+
+            const SizedBox(width: AppTheme.spacingSm),
+
+            Flexible(flex: 2, child: _buildXpInformation()),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildRankIcon(_RankStyle rankStyle, {bool compact = false}) {
+    return Container(
+      width: compact ? 52 : 60,
+      height: compact ? 52 : 60,
+      decoration: BoxDecoration(
+        color: rankStyle.color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppTheme.largeRadius),
+        border: Border.all(color: rankStyle.color.withValues(alpha: 0.35)),
+      ),
+      child: ExcludeSemantics(
+        child: Icon(
+          rankStyle.icon,
+          color: rankStyle.color,
+          size: compact ? 28 : 34,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRankInformation(_RankStyle rankStyle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'OYUNCU RÜTBESİ',
+          style: TextStyle(
+            color: _mutedText,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1,
+          ),
+        ),
+
+        const SizedBox(height: AppTheme.spacingXs),
+
+        Text(
+          summary.rank.toUpperCase(),
+          style: TextStyle(
+            color: rankStyle.color,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+
+        const SizedBox(height: AppTheme.spacingXs),
+
+        Text(
+          'Seviye ${summary.level}',
+          style: const TextStyle(color: _secondaryText, fontSize: 13),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildXpInformation({bool compact = false}) {
+    return Semantics(
+      container: true,
+      label: 'Toplam deneyim puanı',
+      value: _formatXp(summary.xp),
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: compact
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.end,
+          children: [
+            if (compact)
+              Text(
+                _formatXp(summary.xp),
+                style: const TextStyle(
+                  color: _gold,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              )
+            else
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _formatXp(summary.xp),
+                  style: const TextStyle(
+                    color: _gold,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+
+            const SizedBox(height: AppTheme.spacingXs),
+
+            Text(
+              'Toplam XP',
+              textAlign: compact ? TextAlign.start : TextAlign.end,
+              style: const TextStyle(color: _mutedText, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLevelProgress(BuildContext context) {
+    final progress = summary.levelProgressRatio;
+    final percentage = summary.levelProgressPercentage;
+
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppTheme.spacingMd,
+            runSpacing: AppTheme.spacingXs,
+            children: [
+              Text(
+                'Seviye ${summary.level}',
+                style: const TextStyle(
+                  color: _primaryText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+
+              Text(
+                'Seviye ${summary.level + 1}',
+                style: const TextStyle(
+                  color: _secondaryText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: AppTheme.spacingMd),
+
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(
+            begin: disableAnimations ? progress : 0.0,
+            end: progress,
+          ),
+          duration: disableAnimations
+              ? Duration.zero
+              : AppTheme.progressAnimation,
+          curve: Curves.easeOutCubic,
+          builder: (context, value, child) {
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(AppTheme.smallRadius),
+              child: LinearProgressIndicator(
+                value: disableAnimations ? progress : value,
+                minHeight: 10,
+                backgroundColor: _border,
+                valueColor: const AlwaysStoppedAnimation<Color>(_gold),
+                semanticsLabel: 'Seviye ilerlemesi',
+                semanticsValue: 'Yüzde $percentage',
+              ),
+            );
+          },
+        ),
+
+        const SizedBox(height: AppTheme.spacingSm),
+
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppTheme.spacingMd,
+            runSpacing: AppTheme.spacingXs,
+            children: [
+              const Text(
+                'Seviye ilerlemesi',
+                style: TextStyle(color: _mutedText, fontSize: 12),
+              ),
+
+              Text(
+                '%$percentage',
+                style: const TextStyle(
+                  color: _gold,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RankStyle {
+  final Color color;
+  final IconData icon;
+
+  const _RankStyle({required this.color, required this.icon});
+}

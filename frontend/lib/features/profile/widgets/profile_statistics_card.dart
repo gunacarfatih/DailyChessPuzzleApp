@@ -1,0 +1,637 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/theme/app_theme.dart';
+
+import '../models/profile_summary.dart';
+
+class ProfileStatisticsCard extends StatelessWidget {
+  final ProfileSummary summary;
+  final double? totalScore;
+  final int? globalRank;
+
+  const ProfileStatisticsCard({
+    super.key,
+    required this.summary,
+    required this.totalScore,
+    required this.globalRank,
+  });
+
+  static const Color _gold = AppTheme.profileGoldColor;
+  static const Color _green = AppTheme.successColor;
+  static const Color _blue = AppTheme.infoColor;
+  static const Color _red = AppTheme.errorColor;
+  static const Color _purple = AppTheme.bonusColor;
+
+  static const Color _background = AppTheme.profileSurfaceColor;
+  static const Color _tileBackground = AppTheme.profileTileColor;
+  static const Color _border = AppTheme.profileBorderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildGeneralPerformance(),
+
+        const SizedBox(height: 12),
+
+        _buildPuzzleStatistics(context),
+
+        const SizedBox(height: 12),
+
+        _buildSolutionQuality(context),
+
+        const SizedBox(height: 12),
+
+        _buildSolutionPerformance(),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // GENERAL PERFORMANCE
+  // ---------------------------------------------------------
+
+  Widget _buildGeneralPerformance() {
+    final scoreText = totalScore == null
+        ? '—'
+        : _formatNumber(totalScore!.round());
+
+    final rankText = globalRank == null || globalRank! <= 0
+        ? '—'
+        : '#${_formatNumber(globalRank!)}';
+
+    return _buildSection(
+      title: 'Genel performans',
+      icon: Icons.emoji_events_rounded,
+      highlighted: true,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _buildMetricTile(
+                label: 'Toplam puan',
+                value: scoreText,
+                icon: Icons.stars_rounded,
+                color: _gold,
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: _buildMetricTile(
+                label: 'Global sıralama',
+                value: rankText,
+                icon: Icons.leaderboard_rounded,
+                color: _gold,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // PUZZLE STATISTICS
+  // ---------------------------------------------------------
+
+  Widget _buildPuzzleStatistics(BuildContext context) {
+    return _buildSection(
+      title: 'Bulmaca istatistikleri',
+      icon: Icons.extension_rounded,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: _tileBackground,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            children: [
+              Text(
+                _formatNumber(summary.solved),
+                style: const TextStyle(
+                  color: _gold,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+
+              const SizedBox(height: 6),
+
+              const Text(
+                'Toplam çözülen bulmaca',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.textSecondaryColor,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        Row(
+          children: [
+            Expanded(
+              child: _buildMetricTile(
+                label: 'Günlük bulmaca',
+                value: _formatNumber(summary.dailySolved),
+                icon: Icons.calendar_month_rounded,
+                color: _gold,
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: _buildMetricTile(
+                label: 'Bonus bulmaca',
+                value: _formatNumber(summary.bonusSolved),
+                icon: Icons.bolt_rounded,
+                color: _purple,
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 18),
+
+        _buildPuzzleDistribution(context),
+      ],
+    );
+  }
+
+  Widget _buildPuzzleDistribution(BuildContext context) {
+    final daily = summary.dailySolved;
+    final bonus = summary.bonusSolved;
+    final total = daily + bonus;
+
+    final dailyRatio = _ratio(daily, total);
+
+    final dailyPercentage = (dailyRatio * 100).round();
+
+    final bonusPercentage = total > 0 ? 100 - dailyPercentage : 0;
+
+    return Column(
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: dailyRatio),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppTheme.progressAnimation,
+          curve: Curves.easeOutCubic,
+          builder: (context, value, child) {
+            return Semantics(
+              label: 'Bulmaca dağılımı',
+              value:
+                  'Günlük yüzde $dailyPercentage, '
+                  'bonus yüzde $bonusPercentage',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+
+                    return Container(
+                      height: 9,
+                      color: total > 0 ? _purple : _border,
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: width * value,
+                        height: 9,
+                        child: const ColoredBox(color: _gold),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            );
+          },
+        ),
+
+        const SizedBox(height: 10),
+
+        Row(
+          children: [
+            Expanded(
+              child: _buildLegendItem(
+                label: 'Günlük %$dailyPercentage',
+                color: _gold,
+              ),
+            ),
+
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _buildLegendItem(
+                  label: 'Bonus %$bonusPercentage',
+                  color: _purple,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLegendItem({required String label, required Color color}) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+
+        const SizedBox(width: 6),
+
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.textSecondaryColor,
+              fontSize: 11,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // SOLUTION QUALITY
+  // ---------------------------------------------------------
+
+  Widget _buildSolutionQuality(BuildContext context) {
+    final total = summary.solved;
+
+    return _buildSection(
+      title: 'Çözüm kalitesi',
+      icon: Icons.track_changes_rounded,
+      children: [
+        _buildQualityMetric(
+          context: context,
+          label: 'Kusursuz çözüm',
+          value: summary.perfect,
+          total: total,
+          icon: Icons.verified_rounded,
+          color: _gold,
+        ),
+
+        const SizedBox(height: 18),
+
+        _buildQualityMetric(
+          context: context,
+          label: 'Hatasız çözüm',
+          value: summary.noWrong,
+          total: total,
+          icon: Icons.check_circle_outline_rounded,
+          color: _green,
+        ),
+
+        const SizedBox(height: 18),
+
+        _buildQualityMetric(
+          context: context,
+          label: 'İpuçsuz çözüm',
+          value: summary.noHint,
+          total: total,
+          icon: Icons.lightbulb_outline_rounded,
+          color: _blue,
+        ),
+
+        const SizedBox(height: 18),
+
+        _buildQualityMetric(
+          context: context,
+          label: 'Zor bulmaca çözümü',
+          value: summary.hardSolved,
+          total: total,
+          icon: Icons.psychology_rounded,
+          color: _red,
+        ),
+
+        const SizedBox(height: 16),
+
+        const Text(
+          'Bir bulmaca birden fazla çözüm '
+          'kalitesi kategorisine dahil olabilir.',
+          style: TextStyle(
+            color: AppTheme.textMutedColor,
+            fontSize: 11,
+            height: 1.5,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQualityMetric({
+    required BuildContext context,
+    required String label,
+    required int value,
+    required int total,
+    required IconData icon,
+    required Color color,
+  }) {
+    final progress = _ratio(value, total);
+    final percentage = (progress * 100).round();
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+
+            const SizedBox(width: 8),
+
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+
+            const SizedBox(width: 8),
+
+            Text(
+              '${_formatNumber(value)} / '
+              '${_formatNumber(total)}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 10),
+
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: progress),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppTheme.progressAnimation,
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedValue, child) {
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: animatedValue,
+                minHeight: 7,
+                color: color,
+                backgroundColor: Colors.white12,
+                semanticsLabel: label,
+                semanticsValue: 'Yüzde $percentage',
+              ),
+            );
+          },
+        ),
+
+        const SizedBox(height: 6),
+
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            '%$percentage',
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // SOLUTION PERFORMANCE
+  // ---------------------------------------------------------
+
+  Widget _buildSolutionPerformance() {
+    final hasSolutions = summary.solved > 0;
+
+    final duration = hasSolutions
+        ? _formatDuration(summary.averageSeconds)
+        : '—';
+
+    final wrongMoves = hasSolutions
+        ? summary.averageWrongMoves.toStringAsFixed(1).replaceAll('.', ',')
+        : '—';
+
+    return _buildSection(
+      title: 'Çözüm performansı',
+      icon: Icons.speed_rounded,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _buildMetricTile(
+                label: 'Ortalama çözüm süresi',
+                value: duration,
+                icon: Icons.timer_outlined,
+                color: _gold,
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              child: _buildMetricTile(
+                label: 'Ortalama yanlış hamle',
+                value: wrongMoves,
+                icon: Icons.cancel_outlined,
+                color: _red,
+              ),
+            ),
+          ],
+        ),
+
+        if (!hasSolutions) ...[
+          const SizedBox(height: 12),
+
+          const Text(
+            'İlk bulmacanı çözdüğünde performans '
+            'istatistiklerin burada görünecek.',
+            style: TextStyle(
+              color: AppTheme.textMutedColor,
+              fontSize: 11,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // SHARED SECTION
+  // ---------------------------------------------------------
+
+  Widget _buildSection({
+    required String title,
+    required IconData icon,
+    required List<Widget> children,
+    bool highlighted = false,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _background,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: highlighted ? _gold.withValues(alpha: 0.35) : _border,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: _gold.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: _gold, size: 22),
+              ),
+
+              const SizedBox(width: 10),
+
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 18),
+
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // SHARED METRIC TILE
+  // ---------------------------------------------------------
+
+  Widget _buildMetricTile({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _tileBackground,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 24),
+
+          const SizedBox(height: 12),
+
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppTheme.textSecondaryColor,
+              fontSize: 11,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // FORMATTING HELPERS
+  // ---------------------------------------------------------
+
+  double _ratio(int value, int total) {
+    if (total <= 0) return 0.0;
+
+    return (value / total).clamp(0.0, 1.0).toDouble();
+  }
+
+  String _formatNumber(int value) {
+    return value.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
+    );
+  }
+
+  String _formatDuration(int seconds) {
+    final safeSeconds = seconds < 0 ? 0 : seconds;
+
+    if (safeSeconds < 60) {
+      return '$safeSeconds sn';
+    }
+
+    final minutes = safeSeconds ~/ 60;
+    final remainingSeconds = safeSeconds % 60;
+
+    if (minutes < 60) {
+      if (remainingSeconds == 0) {
+        return '$minutes dk';
+      }
+
+      return '$minutes dk $remainingSeconds sn';
+    }
+
+    final hours = minutes ~/ 60;
+    final remainingMinutes = minutes % 60;
+
+    if (remainingMinutes == 0) {
+      return '$hours sa';
+    }
+
+    return '$hours sa $remainingMinutes dk';
+  }
+}

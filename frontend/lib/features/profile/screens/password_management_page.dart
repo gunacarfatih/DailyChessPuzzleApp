@@ -1,4 +1,3 @@
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -8,26 +7,20 @@ import '../../../providers/auth_provider.dart';
 class PasswordManagementPage extends StatefulWidget {
   final bool hasPassword;
 
-  const PasswordManagementPage({
-    super.key,
-    required this.hasPassword,
-  });
+  const PasswordManagementPage({super.key, required this.hasPassword});
 
   @override
-  State<PasswordManagementPage> createState() =>
-      _PasswordManagementPageState();
+  State<PasswordManagementPage> createState() => _PasswordManagementPageState();
 }
 
-class _PasswordManagementPageState
-    extends State<PasswordManagementPage> {
+class _PasswordManagementPageState extends State<PasswordManagementPage> {
   final TextEditingController _currentPasswordController =
-  TextEditingController();
+      TextEditingController();
 
-  final TextEditingController _newPasswordController =
-  TextEditingController();
+  final TextEditingController _newPasswordController = TextEditingController();
 
   final TextEditingController _confirmPasswordController =
-  TextEditingController();
+      TextEditingController();
 
   bool _obscureCurrentPassword = true;
   bool _obscureNewPassword = true;
@@ -74,19 +67,15 @@ class _PasswordManagementPageState
 
       final result = widget.hasPassword
           ? await authProvider.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-      )
-          : await authProvider.setPassword(
-        newPassword: newPassword,
-      );
+              currentPassword: currentPassword,
+              newPassword: newPassword,
+            )
+          : await authProvider.setPassword(newPassword: newPassword);
 
       if (!mounted) return;
 
       if (!result.success) {
-        _showMessage(
-          result.message ?? 'Şifre işlemi gerçekleştirilemedi.',
-        );
+        _showMessage(result.message ?? 'Şifre işlemi gerçekleştirilemedi.');
         return;
       }
 
@@ -160,10 +149,7 @@ class _PasswordManagementPageState
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
     );
   }
 
@@ -184,9 +170,7 @@ class _PasswordManagementPageState
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
           onPressed: isLoading ? null : onVisibilityChanged,
-          icon: Icon(
-            obscureText ? Icons.visibility : Icons.visibility_off,
-          ),
+          icon: Icon(obscureText ? Icons.visibility : Icons.visibility_off),
         ),
         filled: true,
         fillColor: const Color(0xFF1B2923),
@@ -206,9 +190,7 @@ class _PasswordManagementPageState
       appBar: AppBar(
         title: Text(
           _pageTitle,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -262,8 +244,7 @@ class _PasswordManagementPageState
                 isLoading: isLoading,
                 onVisibilityChanged: () {
                   setState(() {
-                    _obscureCurrentPassword =
-                    !_obscureCurrentPassword;
+                    _obscureCurrentPassword = !_obscureCurrentPassword;
                   });
                 },
               ),
@@ -291,8 +272,7 @@ class _PasswordManagementPageState
               isLoading: isLoading,
               onVisibilityChanged: () {
                 setState(() {
-                  _obscureConfirmPassword =
-                  !_obscureConfirmPassword;
+                  _obscureConfirmPassword = !_obscureConfirmPassword;
                 });
               },
             ),
@@ -301,10 +281,7 @@ class _PasswordManagementPageState
 
             const Text(
               'Şifren en az 8, en fazla 128 karakter olmalıdır.',
-              style: TextStyle(
-                color: Colors.white54,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
 
             const SizedBox(height: 26),
@@ -315,12 +292,10 @@ class _PasswordManagementPageState
                 onPressed: isLoading ? null : _submit,
                 child: isLoading
                     ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                  ),
-                )
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : Text(_pageTitle),
               ),
             ),

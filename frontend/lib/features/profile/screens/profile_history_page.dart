@@ -1,72 +1,538 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../providers/profile_provider.dart';
+
+import '../models/profile_history_item.dart';
+import '../widgets/profile_history_card.dart';
+import '../widgets/profile_state_widgets.dart';
 import 'profile_watch_page.dart';
 
 class ProfileHistoryPage extends StatefulWidget {
   const ProfileHistoryPage({super.key});
+
   @override
   State<ProfileHistoryPage> createState() => _ProfileHistoryPageState();
 }
 
 class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
+  static const Color _gold = AppTheme.profileGoldColor;
+  static const Color _background = AppTheme.profileBackgroundColor;
+  static const Color _surface = AppTheme.profileSurfaceColor;
+  static const Color _border = AppTheme.profileBorderColor;
+  static const Color _secondaryText = AppTheme.textSecondaryColor;
+  static const Color _mutedText = AppTheme.textMutedColor;
+
+  static const double _paginationThreshold = 300;
+  static const double _maxContentWidth = 760;
+
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => context.read<ProfileProvider>().loadHistory(),
+
+    _scrollController.addListener(_onScroll);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      context.read<ProfileProvider>().loadHistory();
+    });
+  }
+
+  // ---------------------------------------------------------
+  // PAGINATION
+  // ---------------------------------------------------------
+
+  void _onScroll() {
+    if (!mounted || !_scrollController.hasClients) {
+      return;
+    }
+
+    final position = _scrollController.position;
+
+    if (position.extentAfter > _paginationThreshold) {
+      return;
+    }
+
+    final provider = context.read<ProfileProvider>();
+
+    if (!provider.historyLoaded ||
+        provider.historyLoading ||
+        provider.historyLoadingMore ||
+        !provider.hasMoreHistory ||
+        provider.historyError != null) {
+      return;
+    }
+
+    provider.loadMoreHistory();
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted) return;
+
+    await context.read<ProfileProvider>().refreshHistory();
+  }
+
+  Future<void> _retryHistory() async {
+    if (!mounted) return;
+
+    await context.read<ProfileProvider>().retryHistory();
+  }
+
+  Future<void> _loadMore() async {
+    if (!mounted) return;
+
+    await context.read<ProfileProvider>().loadMoreHistory();
+  }
+
+  // ---------------------------------------------------------
+  // DATE FORMATTING
+  // ---------------------------------------------------------
+
+  String _formatNumber(int value) {
+    return value.toString().replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+      (_) => '.',
     );
   }
+
+  // ---------------------------------------------------------
+  // RESPONSIVE LAYOUT
+  // ---------------------------------------------------------
+
+  EdgeInsets _contentPadding(
+    BoxConstraints constraints, {
+    double vertical = AppTheme.spacingMd,
+  }) {
+    final horizontalPadding = constraints.maxWidth >= 600
+        ? AppTheme.spacingXl
+        : AppTheme.spacingMd;
+
+    final extraSpace = constraints.maxWidth - _maxContentWidth;
+
+    final horizontal = extraSpace > horizontalPadding * 2
+        ? extraSpace / 2
+        : horizontalPadding.toDouble();
+
+    return EdgeInsets.symmetric(horizontal: horizontal, vertical: vertical);
+  }
+
+  // ---------------------------------------------------------
+  // UI
+  // ---------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProfileProvider>();
+
+    final history = provider.history;
+
+    final isBusy = provider.historyLoading || provider.historyLoadingMore;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Çözüm Geçmişi')),
-      body: provider.loading && provider.history.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : provider.error != null && provider.history.isEmpty
-          ? Center(child: Text(provider.error!))
-          : ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: provider.history.length,
-              itemBuilder: (context, index) {
-                final item = provider.history[index];
-                final date = DateTime.tryParse(
-                  item['submittedAtUtc']?.toString() ?? '',
-                )?.toLocal();
-                return Card(
-                  color: const Color(0xFF111111),
-                  child: ListTile(
-                    leading: const Icon(
-                      Icons.sports_esports,
-                      color: Color(0xFFD4AF37),
-                    ),
-                    title: Text(
-                      '${item['kind'] == 'bonus' ? 'Bonus' : 'Günlük'} • ${item['rating'] ?? ''} rating',
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                    subtitle: Text(
-                      '${date == null ? '' : '${date.day}.${date.month}.${date.year}'}  •  ${item['seconds']} sn  •  ${item['xp']} XP\n${item['wrongMoves']} hata · ipucu ${item['usedHint'] == true ? 'var' : 'yok'}',
-                      style: const TextStyle(color: Colors.white60),
-                    ),
-                    isThreeLine: true,
-                    trailing: const Icon(
-                      Icons.play_circle_outline,
-                      color: Color(0xFFD4AF37),
-                    ),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => ProfileWatchPage(
-                          attemptId: (item['id'] as num).toInt(),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
+      backgroundColor: _background,
+      appBar: AppBar(
+        backgroundColor: _background,
+        title: const Text('Çözüm Geçmişi'),
+        actions: [
+          IconButton(
+            constraints: const BoxConstraints(
+              minWidth: AppTheme.minimumTouchSize,
+              minHeight: AppTheme.minimumTouchSize,
             ),
+            onPressed: isBusy ? null : _refresh,
+            icon: isBusy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      color: _gold,
+                      strokeWidth: 2,
+                      semanticsLabel: 'Geçmiş yükleniyor',
+                    ),
+                  )
+                : const Icon(Icons.refresh),
+            tooltip: isBusy ? 'Yükleniyor' : 'Yenile',
+          ),
+
+          const SizedBox(width: AppTheme.spacingXs),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return RefreshIndicator(
+              color: _gold,
+              backgroundColor: _surface,
+              onRefresh: _refresh,
+              child: history.isEmpty
+                  ? _buildEmptyHistory(provider, constraints)
+                  : _buildHistoryList(provider, constraints),
+            );
+          },
+        ),
+      ),
     );
+  }
+
+  // ---------------------------------------------------------
+  // HISTORY LIST
+  // ---------------------------------------------------------
+
+  Widget _buildHistoryList(
+    ProfileProvider provider,
+    BoxConstraints constraints,
+  ) {
+    final history = provider.history;
+
+    return ListView.builder(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: _contentPadding(constraints),
+
+      // Header + history items + footer.
+      itemCount: history.length + 2,
+
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return _buildHistoryHeader(provider);
+        }
+
+        if (index == history.length + 1) {
+          return _buildHistoryFooter(provider);
+        }
+
+        final item = history[index - 1];
+
+        return _buildHistoryCard(item);
+      },
+    );
+  }
+
+  // ---------------------------------------------------------
+  // HISTORY HEADER
+  // ---------------------------------------------------------
+
+  Widget _buildHistoryHeader(ProfileProvider provider) {
+    final total = provider.historyTotal;
+    final loaded = provider.history.length;
+
+    final progress = total > 0
+        ? (loaded / total).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppTheme.spacingLg),
+      padding: const EdgeInsets.all(AppTheme.spacingLg),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(AppTheme.largeRadius),
+        border: Border.all(color: _gold.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ExcludeSemantics(
+                child: Icon(Icons.history_rounded, color: _gold, size: 23),
+              ),
+
+              SizedBox(width: AppTheme.spacingSm),
+
+              Expanded(
+                child: Text(
+                  'Toplam çözüm geçmişi',
+                  style: TextStyle(
+                    color: _secondaryText,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: AppTheme.spacingLg),
+
+          _buildHistoryCount(total: total, loaded: loaded),
+
+          const SizedBox(height: AppTheme.spacingMd),
+
+          _buildHistoryProgress(
+            progress: progress,
+            loaded: loaded,
+            total: total,
+          ),
+
+          if (provider.historyLoading) ...[
+            const SizedBox(height: AppTheme.spacingMd),
+
+            const ProfileRefreshNotice(
+              isRefreshing: true,
+              refreshingMessage: 'Çözüm geçmişi yenileniyor...',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryCount({required int total, required int loaded}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+        final compact = constraints.maxWidth < 280 || textScale > 1.3;
+
+        final totalText = Text(
+          _formatNumber(total),
+          semanticsLabel: 'Toplam ${_formatNumber(total)} çözüm kaydı',
+          style: const TextStyle(
+            color: _gold,
+            fontSize: 32,
+            fontWeight: FontWeight.w800,
+          ),
+        );
+
+        final loadedText = Text(
+          '${_formatNumber(loaded)} / '
+          '${_formatNumber(total)} kayıt gösteriliyor',
+          textAlign: compact ? TextAlign.start : TextAlign.end,
+          style: const TextStyle(color: _mutedText, fontSize: 12),
+        );
+
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              totalText,
+
+              const SizedBox(height: AppTheme.spacingXs),
+
+              loadedText,
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Flexible(child: totalText),
+
+            const SizedBox(width: AppTheme.spacingMd),
+
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AppTheme.spacingXs),
+                child: loadedText,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHistoryProgress({
+    required double progress,
+    required int loaded,
+    required int total,
+  }) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(
+        begin: disableAnimations ? progress : 0.0,
+        end: progress,
+      ),
+      duration: disableAnimations ? Duration.zero : AppTheme.progressAnimation,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(AppTheme.smallRadius),
+          child: LinearProgressIndicator(
+            value: disableAnimations ? progress : value,
+            minHeight: 7,
+            color: _gold,
+            backgroundColor: _border,
+            semanticsLabel: 'Yüklenen geçmiş kayıtları',
+            semanticsValue: '$loaded / $total',
+          ),
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------
+  // HISTORY CARD
+  // ---------------------------------------------------------
+
+  Widget _buildHistoryCard(ProfileHistoryItem item) {
+    return ProfileHistoryCard(
+      key: ValueKey(item.id),
+      item: item,
+      onWatch: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ProfileWatchPage(attemptId: item.id),
+          ),
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------
+  // PAGINATION FOOTER
+  // ---------------------------------------------------------
+
+  Widget _buildHistoryFooter(ProfileProvider provider) {
+    if (provider.historyLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: AppTheme.spacingLg),
+        child: ProfileLoadingState(
+          title: 'Sonraki kayıtlar yükleniyor...',
+          compact: true,
+        ),
+      );
+    }
+
+    final error = provider.historyError;
+
+    if (error != null) {
+      final paginationFailed =
+          provider.historyFailureKind == ProfileHistoryFailureKind.pagination;
+
+      final page = provider.failedHistoryPage;
+
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingLg),
+        child: ProfileRefreshNotice(
+          isRefreshing: false,
+          error: error,
+          errorTitle: paginationFailed
+              ? (page == null
+                    ? 'Sonraki sayfa yüklenemedi'
+                    : '$page. sayfa yüklenemedi')
+              : 'Çözüm geçmişi güncellenemedi',
+          onRetry: _retryHistory,
+        ),
+      );
+    }
+
+    if (provider.historyLoading) {
+      return const SizedBox(height: AppTheme.spacingLg);
+    }
+
+    if (provider.hasMoreHistory) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingLg),
+        child: Center(
+          child: OutlinedButton.icon(
+            onPressed: _loadMore,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _gold,
+              minimumSize: const Size(0, AppTheme.minimumTouchSize),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spacingLg,
+                vertical: AppTheme.spacingMd,
+              ),
+              side: BorderSide(color: _gold.withValues(alpha: 0.45)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.mediumRadius),
+              ),
+            ),
+            icon: const Icon(Icons.keyboard_arrow_down),
+            label: const Text('Daha Fazla Yükle', textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
+
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: AppTheme.spacingXl),
+      child: Center(
+        child: Column(
+          children: [
+            ExcludeSemantics(
+              child: Icon(
+                Icons.check_circle_outline_rounded,
+                color: _mutedText,
+                size: 22,
+              ),
+            ),
+
+            SizedBox(height: AppTheme.spacingSm),
+
+            Text(
+              'Tüm çözüm geçmişi gösteriliyor.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _mutedText, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------
+  // EMPTY / ERROR STATE
+  // ---------------------------------------------------------
+
+  Widget _buildEmptyHistory(
+    ProfileProvider provider,
+    BoxConstraints constraints,
+  ) {
+    final error = provider.historyError;
+    final Widget state;
+
+    if (provider.historyLoading) {
+      state = const ProfileLoadingState(title: 'Çözüm geçmişi yükleniyor...');
+    } else if (error != null) {
+      state = ProfileErrorState(
+        title: 'Çözüm geçmişi alınamadı',
+        message: error,
+        onRetry: _retryHistory,
+      );
+    } else if (provider.historyLoaded) {
+      state = const ProfileEmptyState(
+        title: 'Henüz çözüm geçmişi yok',
+        message: 'Bulmacaları çözdükçe kayıtların burada görünecek.',
+        icon: Icons.history,
+      );
+    } else {
+      state = ProfileErrorState(
+        title: 'Çözüm geçmişi henüz yüklenmedi',
+        message: 'Kayıtlarını görmek için geçmişi yükle.',
+        onRetry: _refresh,
+      );
+    }
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: _contentPadding(constraints, vertical: AppTheme.spacingXl),
+      children: [
+        const SizedBox(height: AppTheme.spacingXxl),
+
+        state,
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------
+  // DISPOSE
+  // ---------------------------------------------------------
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+
+    super.dispose();
   }
 }

@@ -19,7 +19,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
-  TextEditingController();
+      TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -34,7 +34,6 @@ class _RegisterPageState extends State<RegisterPage> {
     _confirmPasswordController.dispose();
     super.dispose();
   }
-
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) {
@@ -52,11 +51,10 @@ class _RegisterPageState extends State<RegisterPage> {
 
       if (!mounted) return;
 
-      if (response.success ||
-          response.errorCode == 'EMAIL_DELIVERY_FAILED') {
+      if (response.success || response.errorCode == 'EMAIL_DELIVERY_FAILED') {
         _showInfo(
           'Hesabın oluşturuldu. Giriş yaptıktan sonra '
-              'profil ekranından e-postanı doğrulayabilirsin.',
+          'profil ekranından e-postanı doğrulayabilirsin.',
         );
 
         Navigator.pop(context, true);
@@ -68,7 +66,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
       _showError(
         'Sunucuya bağlanırken bir hata oluştu. '
-            'Lütfen tekrar deneyin.',
+        'Lütfen tekrar deneyin.',
       );
     }
   }
@@ -132,7 +130,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   Text(
                     'Hesabını oluştur ve satranç yolculuğuna '
-                        'kendi hesabınla devam et.',
+                    'kendi hesabınla devam et.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey.shade400),
                   ),
@@ -307,16 +305,14 @@ class _RegisterPageState extends State<RegisterPage> {
                       onPressed: isLoading ? null : _register,
                       child: isLoading
                           ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Text(
-                        'Hesap Oluştur',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                              'Hesap Oluştur',
+                              style: TextStyle(fontSize: 16),
+                            ),
                     ),
                   ),
 
@@ -324,7 +320,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   Text(
                     'Yeni hesabın sıfırdan başlayacak. '
-                        'Misafir oyun geçmişin ve puanların ayrı kalacak.',
+                    'Misafir oyun geçmişin ve puanların ayrı kalacak.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
                   ),

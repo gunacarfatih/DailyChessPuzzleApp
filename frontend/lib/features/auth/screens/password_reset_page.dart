@@ -26,8 +26,8 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
 
   Future<void> _requestCode() async {
     final result = await context.read<AuthProvider>().requestPasswordReset(
-          email: _email.text,
-        );
+      email: _email.text,
+    );
     if (!mounted) return;
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -37,20 +37,24 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
     }
     setState(() => _codeRequested = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Hesap varsa sıfırlama kodu e-postayla gönderildi.')),
+      const SnackBar(
+        content: Text('Hesap varsa sıfırlama kodu e-postayla gönderildi.'),
+      ),
     );
   }
 
   Future<void> _resetPassword() async {
     final result = await context.read<AuthProvider>().resetPassword(
-          email: _email.text,
-          code: _code.text,
-          newPassword: _password.text,
-        );
+      email: _email.text,
+      code: _code.text,
+      newPassword: _password.text,
+    );
     if (!mounted) return;
     if (result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Şifreniz güncellendi. Giriş yapabilirsiniz.')),
+        const SnackBar(
+          content: Text('Şifreniz güncellendi. Giriş yapabilirsiniz.'),
+        ),
       );
       Navigator.pop(context);
     } else {
@@ -80,7 +84,9 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
                 controller: _code,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                decoration: const InputDecoration(labelText: 'E-postadaki 6 haneli kod'),
+                decoration: const InputDecoration(
+                  labelText: 'E-postadaki 6 haneli kod',
+                ),
               ),
               TextField(
                 controller: _password,
@@ -93,9 +99,13 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
               onPressed: isLoading
                   ? null
                   : (_codeRequested ? _resetPassword : _requestCode),
-              child: Text(isLoading
-                  ? 'Bekleyin...'
-                  : (_codeRequested ? 'Şifreyi Güncelle' : 'Sıfırlama Kodu Gönder')),
+              child: Text(
+                isLoading
+                    ? 'Bekleyin...'
+                    : (_codeRequested
+                          ? 'Şifreyi Güncelle'
+                          : 'Sıfırlama Kodu Gönder'),
+              ),
             ),
           ],
         ),

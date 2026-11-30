@@ -36,15 +36,19 @@ class LocationService {
       // Always resolve the current device location. The persisted value is
       // only a UI/cache fallback; using it as the lookup result would prevent
       // the account country from ever following travel to another country.
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled().timeout(_serviceTimeout);
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled()
+          .timeout(_serviceTimeout);
 
       if (!serviceEnabled) return null;
 
       // Konum iznini kontrol et.
-      LocationPermission permission = await Geolocator.checkPermission().timeout(_serviceTimeout);
+      LocationPermission permission = await Geolocator.checkPermission()
+          .timeout(_serviceTimeout);
 
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission().timeout(_permissionTimeout);
+        permission = await Geolocator.requestPermission().timeout(
+          _permissionTimeout,
+        );
       }
 
       if (permission == LocationPermission.denied ||
@@ -61,10 +65,9 @@ class LocationService {
       ).timeout(_positionTimeout);
 
       // Koordinatlardan ülke bilgisini bul.
-      final placemarks = await _geocoding.placemarkFromCoordinates(
-        position.latitude,
-        position.longitude,
-      ).timeout(_geocodingTimeout);
+      final placemarks = await _geocoding
+          .placemarkFromCoordinates(position.latitude, position.longitude)
+          .timeout(_geocodingTimeout);
 
       if (placemarks.isEmpty) return null;
 
@@ -83,8 +86,12 @@ class LocationService {
 
       // Ülke kodunu ve adını cihazda sakla.
       try {
-        await _countryCodeStorage.saveCountryCode(countryCode).timeout(_storageTimeout);
-        await _countryCodeStorage.saveCountryName(countryName).timeout(_storageTimeout);
+        await _countryCodeStorage
+            .saveCountryCode(countryCode)
+            .timeout(_storageTimeout);
+        await _countryCodeStorage
+            .saveCountryName(countryName)
+            .timeout(_storageTimeout);
       } catch (_) {
         // Önbellek hatası geçerli konum sonucunu engellememeli.
       }

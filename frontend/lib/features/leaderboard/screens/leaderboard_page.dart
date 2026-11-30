@@ -55,7 +55,9 @@ class LeaderboardPageState extends State<LeaderboardPage> {
       });
       final country = _countryFor(context.read<AuthProvider>());
       if (country != null && country.isNotEmpty) {
-        await context.read<LeaderboardProvider>().loadLeaderboard(country: country);
+        await context.read<LeaderboardProvider>().loadLeaderboard(
+          country: country,
+        );
       }
     } catch (error) {
       if (kDebugMode) {
@@ -71,9 +73,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
   //
   // forceRefresh true:
   // API üzerinden yeniden veri ister.
-  Future<void> _loadLeaderboard({
-    bool forceRefresh = false,
-  }) async {
+  Future<void> _loadLeaderboard({bool forceRefresh = false}) async {
     if (!mounted) return;
 
     final country = _selectedCountry == 'Global'
@@ -91,9 +91,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
   Future<void> refreshLeaderboard() => _loadLeaderboard();
 
   // API yanıtından seçili dönemin verisini alır.
-  LeaderboardPeriod? _getSelectedLeaderboard(
-      LeaderboardResponse? leaderboard,
-      ) {
+  LeaderboardPeriod? _getSelectedLeaderboard(LeaderboardResponse? leaderboard) {
     if (leaderboard == null) return null;
 
     switch (_selectedPeriod) {
@@ -123,8 +121,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
   @override
   Widget build(BuildContext context) {
     // Provider değişikliklerini dinler.
-    final leaderboardProvider =
-    context.watch<LeaderboardProvider>();
+    final leaderboardProvider = context.watch<LeaderboardProvider>();
 
     // Seçili ülkenin leaderboard anahtarı.
     final auth = context.watch<AuthProvider>();
@@ -140,8 +137,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
     );
 
     // Seçili dönemin verisini belirler.
-    final selectedLeaderboard =
-    _getSelectedLeaderboard(leaderboard);
+    final selectedLeaderboard = _getSelectedLeaderboard(leaderboard);
 
     // Yüklenme ve hata durumlarını Provider'dan alır.
     final isLoading = leaderboardProvider.isLoadingFor(
@@ -159,9 +155,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
       appBar: AppBar(
         title: const Text(
           'Liderlik Tablosu',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: const Color(0xFF17251E),
         foregroundColor: Colors.white,
@@ -170,72 +164,69 @@ class LeaderboardPageState extends State<LeaderboardPage> {
       body: SafeArea(
         child: isLoading && selectedLeaderboard == null
             ? const Center(
-          child: CircularProgressIndicator(
-            color: Color(0xFFB7D7A8),
-          ),
-        )
+                child: CircularProgressIndicator(color: Color(0xFFB7D7A8)),
+              )
             : errorMessage != null && selectedLeaderboard == null
             ? _buildError(errorMessage)
             : selectedLeaderboard == null
             ? _buildEmpty()
             : RefreshIndicator(
-          onRefresh: () => _loadLeaderboard(
-            forceRefresh: true,
-          ),
-          color: const Color(0xFFB7D7A8),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 20),
-              _buildCountrySelector(availableCountry),
-              const SizedBox(height: 16),
-              _buildPeriodSelector(),
-              const SizedBox(height: 24),
+                onRefresh: () => _loadLeaderboard(forceRefresh: true),
+                color: const Color(0xFFB7D7A8),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 20),
+                    _buildCountrySelector(availableCountry),
+                    const SizedBox(height: 16),
+                    _buildPeriodSelector(),
+                    const SizedBox(height: 24),
 
-              if (isLoading)
-                const LinearProgressIndicator(color: Color(0xFFB7D7A8)),
-              if (errorMessage != null)
-                Text(errorMessage, style: const TextStyle(color: Colors.white70)),
-
-              // Sıralama ve kullanıcı verisi yoksa
-              // bilgilendirme mesajı göster.
-              if (selectedLeaderboard.rankings.isEmpty &&
-                  selectedLeaderboard.currentUser == null)
-                const Padding(
-                  padding: EdgeInsets.symmetric(
-                    vertical: 50,
-                  ),
-                  child: Center(
-                    child: Text(
-                      'Henüz sıralama verisi bulunmuyor.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 15,
+                    if (isLoading)
+                      const LinearProgressIndicator(color: Color(0xFFB7D7A8)),
+                    if (errorMessage != null)
+                      Text(
+                        errorMessage,
+                        style: const TextStyle(color: Colors.white70),
                       ),
-                    ),
-                  ),
-                )
-              else ...[
-                // Sıralama listesi doluysa podyumu
-                // ve diğer sıralamaları göster.
-                if (selectedLeaderboard.rankings.isNotEmpty) ...[
-                  _buildPodium(selectedLeaderboard),
-                  const SizedBox(height: 24),
-                  _buildRankingList(selectedLeaderboard),
-                  const SizedBox(height: 16),
-                ],
 
-                // Kullanıcı ilk 10 içerisinde değilse
-                // kendi sıralamasını ayrıca göster.
-                if (selectedLeaderboard.currentUser != null)
-                  _buildCurrentUserCard(selectedLeaderboard),
-              ],
-            ],
-          ),
-        ),
+                    // Sıralama ve kullanıcı verisi yoksa
+                    // bilgilendirme mesajı göster.
+                    if (selectedLeaderboard.rankings.isEmpty &&
+                        selectedLeaderboard.currentUser == null)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 50),
+                        child: Center(
+                          child: Text(
+                            'Henüz sıralama verisi bulunmuyor.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      )
+                    else ...[
+                      // Sıralama listesi doluysa podyumu
+                      // ve diğer sıralamaları göster.
+                      if (selectedLeaderboard.rankings.isNotEmpty) ...[
+                        _buildPodium(selectedLeaderboard),
+                        const SizedBox(height: 24),
+                        _buildRankingList(selectedLeaderboard),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Kullanıcı ilk 10 içerisinde değilse
+                      // kendi sıralamasını ayrıca göster.
+                      if (selectedLeaderboard.currentUser != null)
+                        _buildCurrentUserCard(selectedLeaderboard),
+                    ],
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -278,10 +269,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
       ),
       child: Row(
         children: [
-          _buildCountryButton(
-            label: 'Global',
-            value: 'Global',
-          ),
+          _buildCountryButton(label: 'Global', value: 'Global'),
           if (country != null && country.isNotEmpty)
             _buildCountryButton(
               label: country == _detectedCountryCode
@@ -294,12 +282,11 @@ class LeaderboardPageState extends State<LeaderboardPage> {
     );
   }
 
-  Widget _buildCountryButton({
-    required String label,
-    required String value,
-  }) {
-    final isSelected = _selectedCountry == value ||
-        (value == 'Global' && _countryFor(context.read<AuthProvider>()) == null);
+  Widget _buildCountryButton({required String label, required String value}) {
+    final isSelected =
+        _selectedCountry == value ||
+        (value == 'Global' &&
+            _countryFor(context.read<AuthProvider>()) == null);
 
     return Expanded(
       child: GestureDetector(
@@ -314,25 +301,17 @@ class LeaderboardPageState extends State<LeaderboardPage> {
           _loadLeaderboard();
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: 11,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFF354A39)
-                : Colors.transparent,
+            color: isSelected ? const Color(0xFF354A39) : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
           ),
           child: Text(
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isSelected
-                  ? const Color(0xFFB7D7A8)
-                  : Colors.white70,
-              fontWeight:
-              isSelected ? FontWeight.bold : FontWeight.normal,
+              color: isSelected ? const Color(0xFFB7D7A8) : Colors.white70,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             ),
           ),
         ),
@@ -413,43 +392,30 @@ class LeaderboardPageState extends State<LeaderboardPage> {
         Expanded(
           child: second == null
               ? const SizedBox.shrink()
-              : _buildPodiumItem(
-            second,
-            2,
-            leaderboard.currentUser,
-          ),
+              : _buildPodiumItem(second, 2, leaderboard.currentUser),
         ),
         Expanded(
           child: first == null
               ? const SizedBox.shrink()
-              : _buildPodiumItem(
-            first,
-            1,
-            leaderboard.currentUser,
-          ),
+              : _buildPodiumItem(first, 1, leaderboard.currentUser),
         ),
         Expanded(
           child: third == null
               ? const SizedBox.shrink()
-              : _buildPodiumItem(
-            third,
-            3,
-            leaderboard.currentUser,
-          ),
+              : _buildPodiumItem(third, 3, leaderboard.currentUser),
         ),
       ],
     );
   }
 
   Widget _buildPodiumItem(
-      LeaderboardEntry entry,
-      int position,
-      LeaderboardEntry? currentUser,
-      ) {
+    LeaderboardEntry entry,
+    int position,
+    LeaderboardEntry? currentUser,
+  ) {
     final isFirst = position == 1;
 
-    final isCurrentUser =
-        currentUser?.publicId == entry.publicId;
+    final isCurrentUser = currentUser?.publicId == entry.publicId;
 
     final Color medalColor;
 
@@ -499,9 +465,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
                 style: TextStyle(
                   fontSize: isFirst ? 11 : 10,
                   fontWeight: FontWeight.bold,
-                  color: isCurrentUser
-                      ? const Color(0xFFD6B46A)
-                      : Colors.white,
+                  color: isCurrentUser ? const Color(0xFFD6B46A) : Colors.white,
                 ),
               ),
               if (isCurrentUser)
@@ -520,10 +484,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
         Text(
           '${entry.solvedCount} bulmaca',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 10,
-            color: Colors.white70,
-          ),
+          style: const TextStyle(fontSize: 10, color: Colors.white70),
         ),
         const SizedBox(height: 3),
         Text(
@@ -541,9 +502,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
             color: isCurrentUser
                 ? const Color(0xFF354A39)
                 : const Color(0xFF1B2923),
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(12),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             border: Border.all(
               color: isCurrentUser
                   ? const Color(0xFFD6B46A)
@@ -608,48 +567,38 @@ class LeaderboardPageState extends State<LeaderboardPage> {
         ),
         const SizedBox(height: 12),
         ...entries.map(
-              (entry) => _buildRankingTile(
-            entry,
-            leaderboard.currentUser,
-          ),
+          (entry) => _buildRankingTile(entry, leaderboard.currentUser),
         ),
       ],
     );
   }
 
   Widget _buildRankingTile(
-      LeaderboardEntry entry,
-      LeaderboardEntry? currentUser,
-      ) {
-    final isCurrentUser =
-        currentUser?.publicId == entry.publicId;
+    LeaderboardEntry entry,
+    LeaderboardEntry? currentUser,
+  ) {
+    final isCurrentUser = currentUser?.publicId == entry.publicId;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       decoration: BoxDecoration(
         color: isCurrentUser
             ? const Color(0xFF354A39)
             : const Color(0xFF1B2923),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isCurrentUser
-              ? const Color(0xFFD6B46A)
-              : Colors.white10,
+          color: isCurrentUser ? const Color(0xFFD6B46A) : Colors.white10,
           width: isCurrentUser ? 2 : 1,
         ),
         boxShadow: isCurrentUser
             ? [
-          BoxShadow(
-            color: const Color(0xFFD6B46A)
-                .withValues(alpha: 0.15),
-            blurRadius: 12,
-            spreadRadius: 1,
-          ),
-        ]
+                BoxShadow(
+                  color: const Color(0xFFD6B46A).withValues(alpha: 0.15),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                ),
+              ]
             : [],
       ),
       child: Row(
@@ -722,10 +671,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
                 const SizedBox(height: 4),
                 Text(
                   '${entry.solvedCount} bulmaca çözdü',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Colors.white70,
-                  ),
+                  style: const TextStyle(fontSize: 11, color: Colors.white70),
                 ),
               ],
             ),
@@ -739,11 +685,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
             ),
           ),
           const SizedBox(width: 4),
-          const Icon(
-            Icons.star_rounded,
-            size: 17,
-            color: Color(0xFFD6B46A),
-          ),
+          const Icon(Icons.star_rounded, size: 17, color: Color(0xFFD6B46A)),
         ],
       ),
     );
@@ -759,7 +701,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
     // Kullanıcı zaten ilk 10 sıralama içerisinde bulunuyorsa
     // kişisel sıralama kartını tekrar gösterme.
     final isAlreadyInList = leaderboard.rankings.any(
-          (item) => item.publicId == entry.publicId,
+      (item) => item.publicId == entry.publicId,
     );
 
     if (isAlreadyInList) {
@@ -772,14 +714,10 @@ class LeaderboardPageState extends State<LeaderboardPage> {
       decoration: BoxDecoration(
         color: const Color(0xFF354A39),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFD6B46A),
-          width: 2,
-        ),
+        border: Border.all(color: const Color(0xFFD6B46A), width: 2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFD6B46A)
-                .withValues(alpha: 0.15),
+            color: const Color(0xFFD6B46A).withValues(alpha: 0.15),
             blurRadius: 12,
             spreadRadius: 1,
           ),
@@ -817,10 +755,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
                 const SizedBox(height: 4),
                 Text(
                   '${entry.solvedCount} bulmaca çözdün',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
                 ),
               ],
             ),
@@ -857,34 +792,22 @@ class LeaderboardPageState extends State<LeaderboardPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.error_outline,
-              size: 48,
-              color: Colors.redAccent,
-            ),
+            const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
             const SizedBox(height: 12),
             const Text(
               'Liderlik tablosu yüklenemedi.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-              ),
+              style: TextStyle(color: Colors.white, fontSize: 16),
             ),
             const SizedBox(height: 8),
             Text(
               errorMessage,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: () => _loadLeaderboard(
-                forceRefresh: true,
-              ),
+              onPressed: () => _loadLeaderboard(forceRefresh: true),
               child: const Text('Tekrar Dene'),
             ),
           ],
@@ -897,10 +820,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
     return const Center(
       child: Text(
         'Henüz sıralama verisi bulunmuyor.',
-        style: TextStyle(
-          color: Colors.white70,
-          fontSize: 15,
-        ),
+        style: TextStyle(color: Colors.white70, fontSize: 15),
       ),
     );
   }

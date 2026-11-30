@@ -14,10 +14,10 @@ class AuthProvider extends ChangeNotifier {
     AuthApiService? authApiService,
     LocationService? locationService,
   }) : _authApiService = authApiService ?? AuthApiService(),
-        _countrySyncService = CountrySyncService(
-          countryLookup: (locationService ?? LocationService()).getCountryCode,
-        ),
-        _authStorage = AuthStorage.instance {
+       _countrySyncService = CountrySyncService(
+         countryLookup: (locationService ?? LocationService()).getCountryCode,
+       ),
+       _authStorage = AuthStorage.instance {
     AuthStorage.onSessionExpired = _handleSessionExpired;
   }
 
@@ -58,6 +58,8 @@ class AuthProvider extends ChangeNotifier {
   // Dışarıya açılan değişkenler.
   bool get isLoggedIn => _isLoggedIn;
   bool get isLoading => _isLoading;
+
+  int get sessionGeneration => _authStorage.sessionGeneration;
 
   int? get userId => _userId;
   String? get username => _username;
@@ -263,8 +265,8 @@ class AuthProvider extends ChangeNotifier {
 
   // Normal ve Google giriş işlemlerinin ortak oturum yönetimi.
   Future<ApiResponse<AuthResponse>> _performLogin(
-      Future<ApiResponse<AuthResponse>> Function(int generation) action,
-      ) {
+    Future<ApiResponse<AuthResponse>> Function(int generation) action,
+  ) {
     return _withLoading(() async {
       final generation = await _beginSessionChange();
       try {
@@ -288,8 +290,8 @@ class AuthProvider extends ChangeNotifier {
 
   // Kullanıcının ülke bilgisini günceller.
   Future<ApiResponse<Map<String, dynamic>>> updateCountryCode(
-      String? countryCode,
-      ) async {
+    String? countryCode,
+  ) async {
     final generation = _authStorage.sessionGeneration;
 
     _ensureCurrentSession(generation);
@@ -351,7 +353,6 @@ class AuthProvider extends ChangeNotifier {
     return result;
   }
 
-
   // Ortak loading yönetimi.
   // Bir işlem tamamlandığında diğer işlemler devam ediyorsa
   // loading durumu kapatılmaz.
@@ -384,7 +385,7 @@ class AuthProvider extends ChangeNotifier {
     required String password,
   }) {
     return _performLogin(
-          (generation) => _authApiService.login(
+      (generation) => _authApiService.login(
         email: email,
         password: password,
         expectedGeneration: generation,
@@ -439,8 +440,7 @@ class AuthProvider extends ChangeNotifier {
 
       if (result.success &&
           _isLoggedIn &&
-          _email?.trim().toLowerCase() ==
-              email.trim().toLowerCase()) {
+          _email?.trim().toLowerCase() == email.trim().toLowerCase()) {
         await _authStorage.updateEmailVerified(
           true,
           expectedGeneration: generation,
@@ -456,7 +456,6 @@ class AuthProvider extends ChangeNotifier {
       return result;
     });
   }
-
 
   // E-posta doğrulama kodunu tekrar gönderir.
   Future<ApiResponse<Map<String, dynamic>>> resendVerification({
@@ -475,23 +474,24 @@ class AuthProvider extends ChangeNotifier {
 
   Future<ApiResponse<Map<String, dynamic>>> requestPasswordReset({
     required String email,
-  }) => _withLoading(() =>
-      _authApiService.requestPasswordReset(email: email));
+  }) => _withLoading(() => _authApiService.requestPasswordReset(email: email));
 
   Future<ApiResponse<Map<String, dynamic>>> resetPassword({
     required String email,
     required String code,
     required String newPassword,
-  }) => _withLoading(() => _authApiService.resetPassword(
-        email: email,
-        code: code,
-        newPassword: newPassword,
-      ));
+  }) => _withLoading(
+    () => _authApiService.resetPassword(
+      email: email,
+      code: code,
+      newPassword: newPassword,
+    ),
+  );
 
   // Google ile giriş.
   Future<ApiResponse<AuthResponse>> loginWithGoogle() {
     return _performLogin(
-          (generation) =>
+      (generation) =>
           _authApiService.loginWithGoogle(expectedGeneration: generation),
     );
   }
@@ -583,11 +583,15 @@ class AuthProvider extends ChangeNotifier {
     return operation;
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> deleteAccount({String? currentPassword}) {
+  Future<ApiResponse<Map<String, dynamic>>> deleteAccount({
+    String? currentPassword,
+  }) {
     return _withLoading(() async {
       final generation = _authStorage.sessionGeneration;
       _ensureCurrentSession(generation);
-      final result = await _authApiService.deleteAccount(currentPassword: currentPassword);
+      final result = await _authApiService.deleteAccount(
+        currentPassword: currentPassword,
+      );
       if (result.success) {
         _initializationFuture = null;
         _clearUserData();
@@ -598,9 +602,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _performLogout(
-      int generation, {
-        required bool hasPendingLogin,
-      }) async {
+    int generation, {
+    required bool hasPendingLogin,
+  }) async {
     try {
       await _withLoading(() async {
         _ensureCurrentSession(generation);

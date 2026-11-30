@@ -12,26 +12,22 @@ class Puzzle {
   });
 
   factory Puzzle.fromJson(Map<String, dynamic> json) {
-    final rawPreviousScore =
-        json['previousScore'] ?? json['PreviousScore'];
+    final rawPreviousScore = json['previousScore'] ?? json['PreviousScore'];
 
     double? previousScore;
 
     if (rawPreviousScore is num) {
       previousScore = rawPreviousScore.toDouble();
     } else if (rawPreviousScore != null) {
-      previousScore = double.tryParse(
-        rawPreviousScore.toString(),
-      );
+      previousScore = double.tryParse(rawPreviousScore.toString());
     }
 
     return Puzzle(
       id: ((json['id'] ?? json['Id']) as num).toInt(),
       difficulty:
-      (json['difficulty'] ?? json['Difficulty'])?.toString() ??
+          (json['difficulty'] ?? json['Difficulty'])?.toString() ??
           'Bilinmiyor',
-      isSolved:
-      (json['isSolved'] ?? json['IsSolved']) == true,
+      isSolved: (json['isSolved'] ?? json['IsSolved']) == true,
       previousScore: previousScore,
     );
   }

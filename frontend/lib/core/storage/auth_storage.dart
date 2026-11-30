@@ -1,4 +1,3 @@
-
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../features/auth/models/auth_response.dart';
@@ -37,20 +36,17 @@ class AuthStorage {
   Future<void> _operationQueue = Future<void>.value();
 
   Future<T> _enqueue<T>(Future<T> Function() operation) {
-    final result = _operationQueue.then<T>(
-          (_) => operation(),
-    );
+    final result = _operationQueue.then<T>((_) => operation());
 
     _operationQueue = result.then<void>(
-          (_) {},
+      (_) {},
       onError: (Object error, StackTrace stackTrace) {},
     );
 
     return result;
   }
 
-  static const FlutterSecureStorage _storage =
-  FlutterSecureStorage();
+  static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
   static const String _tokenKey = 'auth_access_token';
   static const String _refreshTokenKey = 'auth_refresh_token';
@@ -78,29 +74,23 @@ class AuthStorage {
     return generation;
   }
 
-// Oturum bilgilerini yalnızca ilgili oturum hâlâ geçerliyse kaydeder.
+  // Oturum bilgilerini yalnızca ilgili oturum hâlâ geçerliyse kaydeder.
   Future<void> saveSession(
-      AuthResponse response, {
-        required int expectedGeneration,
-      }) {
+    AuthResponse response, {
+    required int expectedGeneration,
+  }) {
     return _enqueue(() async {
       ensureCurrentGeneration(expectedGeneration);
 
-      final storedUserId = await _storage.read(
-        key: _userIdKey,
-      );
+      final storedUserId = await _storage.read(key: _userIdKey);
 
       ensureCurrentGeneration(expectedGeneration);
 
-      final storedEmail = await _storage.read(
-        key: _emailKey,
-      );
+      final storedEmail = await _storage.read(key: _emailKey);
 
       ensureCurrentGeneration(expectedGeneration);
 
-      final storedEmailVerified = await _storage.read(
-        key: _emailVerifiedKey,
-      );
+      final storedEmailVerified = await _storage.read(key: _emailVerifiedKey);
 
       ensureCurrentGeneration(expectedGeneration);
 
@@ -108,14 +98,14 @@ class AuthStorage {
       // aynı e-posta adresine ait olduğunu kontrol et.
       final isSameAccount =
           storedUserId == response.userId.toString() &&
-              storedEmail?.trim().toLowerCase() ==
-                  response.email.trim().toLowerCase();
+          storedEmail?.trim().toLowerCase() ==
+              response.email.trim().toLowerCase();
 
       // Eski refresh yanıtının başarılı doğrulamayı
       // geri almasını engelle.
       final emailVerified =
           response.emailVerified ||
-              (isSameAccount && storedEmailVerified == 'true');
+          (isSameAccount && storedEmailVerified == 'true');
 
       final values = <String, String>{
         _tokenKey: response.accessToken,
@@ -140,10 +130,7 @@ class AuthStorage {
         for (final entry in values.entries) {
           ensureCurrentGeneration(expectedGeneration);
 
-          await _storage.write(
-            key: entry.key,
-            value: entry.value,
-          );
+          await _storage.write(key: entry.key, value: entry.value);
         }
 
         ensureCurrentGeneration(expectedGeneration);
@@ -155,7 +142,6 @@ class AuthStorage {
       }
     });
   }
-
 
   // Depolama okumalarını da işlem kuyruğundan geçirir.
   Future<String?> _read(String key) {
@@ -191,8 +177,7 @@ class AuthStorage {
 
     final expiryDate = DateTime.tryParse(expiresAt);
 
-    return expiryDate == null ||
-        !expiryDate.isAfter(DateTime.now().toUtc());
+    return expiryDate == null || !expiryDate.isAfter(DateTime.now().toUtc());
   }
 
   Future<bool> hasStoredAccessToken() async {
@@ -231,19 +216,16 @@ class AuthStorage {
 
   // Ülke bilgisi yalnızca ilgili oturum için güncellenir.
   Future<void> updateCountryCode(
-      String? countryCode, {
-        required int expectedGeneration,
-      }) {
+    String? countryCode, {
+    required int expectedGeneration,
+  }) {
     return _enqueue(() async {
       ensureCurrentGeneration(expectedGeneration);
 
       if (countryCode == null || countryCode.isEmpty) {
         await _storage.delete(key: _countryCodeKey);
       } else {
-        await _storage.write(
-          key: _countryCodeKey,
-          value: countryCode,
-        );
+        await _storage.write(key: _countryCodeKey, value: countryCode);
       }
 
       ensureCurrentGeneration(expectedGeneration);
@@ -258,34 +240,30 @@ class AuthStorage {
 
   // Şifre durumu yalnızca ilgili oturum için güncellenir.
   Future<void> updateHasPassword(
-      bool hasPassword, {
-        required int expectedGeneration,
-      }) {
+    bool hasPassword, {
+    required int expectedGeneration,
+  }) {
     return _enqueue(() async {
       ensureCurrentGeneration(expectedGeneration);
 
-      await _storage.write(
-        key: _hasPasswordKey,
-        value: hasPassword.toString(),
-      );
+      await _storage.write(key: _hasPasswordKey, value: hasPassword.toString());
 
       ensureCurrentGeneration(expectedGeneration);
     });
   }
 
-
-// E-posta doğrulama durumunu güvenli depolamadan okur.
+  // E-posta doğrulama durumunu güvenli depolamadan okur.
   Future<bool> getEmailVerified() async {
     final value = await _read(_emailVerifiedKey);
 
     return value == 'true';
   }
 
-// E-posta doğrulama durumu yalnızca ilgili oturum için güncellenir.
+  // E-posta doğrulama durumu yalnızca ilgili oturum için güncellenir.
   Future<void> updateEmailVerified(
-      bool emailVerified, {
-        required int expectedGeneration,
-      }) {
+    bool emailVerified, {
+    required int expectedGeneration,
+  }) {
     return _enqueue(() async {
       ensureCurrentGeneration(expectedGeneration);
 
@@ -298,11 +276,8 @@ class AuthStorage {
     });
   }
 
-
   // Oturumu geçersiz kılar ve güvenli depolamayı temizler.
-  Future<void> clearSession({
-    required int expectedGeneration,
-  }) async {
+  Future<void> clearSession({required int expectedGeneration}) async {
     ensureCurrentGeneration(expectedGeneration);
 
     final generation = advanceSessionGeneration();
@@ -345,5 +320,4 @@ class AuthStorage {
     await _storage.delete(key: _emailVerifiedKey);
     await _storage.delete(key: _expiresAtKey);
   }
-
 }

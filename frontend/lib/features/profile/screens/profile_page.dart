@@ -5,6 +5,11 @@ import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/profile_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
+import '../widgets/profile_progress_card.dart';
+import '../widgets/profile_achievement_summary_card.dart';
+import '../widgets/profile_streak_card.dart';
+import '../widgets/profile_statistics_card.dart';
+import '../widgets/profile_state_widgets.dart';
 
 import '../../../core/storage/client_id_storage.dart';
 import '../../auth/screens/login_page.dart';
@@ -42,6 +47,8 @@ class ProfilePageState extends State<ProfilePage> {
   int? _userId;
 
   int _profileGeneration = 0;
+  int? _loadedSessionGeneration;
+  bool _sessionReloadScheduled = false;
 
   LeaderboardEntry? get _profileData {
     final auth = context.read<AuthProvider>();
@@ -66,14 +73,31 @@ class ProfilePageState extends State<ProfilePage> {
 
   Future<void> _loadProfile({bool forceRefresh = false}) async {
     if (!mounted) return;
+
     final generation = ++_profileGeneration;
+
     final auth = context.read<AuthProvider>();
     final leaderboard = context.read<LeaderboardProvider>();
+
     try {
       await auth.initialize();
+
+      if (!mounted || generation != _profileGeneration) {
+        return;
+      }
+
+      final sessionGeneration = auth.sessionGeneration;
+
       final clientId = await _clientIdStorage.getClientId();
-      if (!mounted || generation != _profileGeneration) return;
+
+      if (!mounted ||
+          generation != _profileGeneration ||
+          sessionGeneration != auth.sessionGeneration) {
+        return;
+      }
+
       setState(() {
+        _loadedSessionGeneration = sessionGeneration;
         _clientId = clientId;
         _isLoggedIn = auth.isLoggedIn;
         _username = auth.username;
@@ -85,21 +109,32 @@ class ProfilePageState extends State<ProfilePage> {
         _errorMessage = null;
         _isLoading = false;
       });
-      if (auth.isLoggedIn) {
-        context.read<ProfileProvider>().clear();
-        await Future.wait([
-          leaderboard.loadLeaderboard(
-            period: 'alltime',
-            forceRefresh: forceRefresh,
-          ),
-          context.read<ProfileProvider>().refresh(),
-        ]);
-      } else {
-        context.read<ProfileProvider>().clear();
+
+      if (!auth.isLoggedIn || auth.userId == null) {
+        return;
       }
+
+      final profile = context.read<ProfileProvider>();
+
+      await Future.wait<void>([
+        leaderboard.loadLeaderboard(
+          period: 'alltime',
+          forceRefresh: forceRefresh,
+        ),
+        if (forceRefresh)
+          profile.refresh(forceRefresh: true)
+        else
+          profile.loadSummary(),
+      ]);
     } catch (error) {
-      if (!mounted || generation != _profileGeneration) return;
-      if (kDebugMode) debugPrint('Profil yükleme hatası: $error');
+      if (!mounted || generation != _profileGeneration) {
+        return;
+      }
+
+      if (kDebugMode) {
+        debugPrint('Profil yükleme hatası: $error');
+      }
+
       setState(() {
         _errorMessage = 'Profil bilgileri alınırken bir hata oluştu.';
         _isLoading = false;
@@ -429,15 +464,35 @@ class ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<LeaderboardProvider>();
+    final leaderboard = context.watch<LeaderboardProvider>();
+    final profile = context.watch<ProfileProvider>();
     final auth = context.watch<AuthProvider>();
+    final isRefreshing =
+        _isLoading ||
+        _isLoggingOut ||
+        profile.summaryLoading ||
+        leaderboard.isLoadingFor(null, period: 'alltime');
     if (!_isLoading &&
-        (auth.isLoggedIn != _isLoggedIn || auth.userId != _userId)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _loadProfile();
-      });
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        (auth.isLoggedIn != _isLoggedIn ||
+            auth.userId != _userId ||
+            auth.sessionGeneration != _loadedSessionGeneration)) {
+      if (!_sessionReloadScheduled) {
+        _sessionReloadScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _sessionReloadScheduled = false;
+          if (mounted) _loadProfile();
+        });
+      }
+      return const Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(20),
+            child: ProfileLoadingState(title: 'Oturum güncelleniyor...'),
+          ),
+        ),
+      );
     }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -446,10 +501,19 @@ class ProfilePageState extends State<ProfilePage> {
         ),
         actions: [
           IconButton(
-            onPressed: _isLoading
+            onPressed: isRefreshing
                 ? null
                 : () => refreshProfile(forceRefresh: true),
-            icon: const Icon(Icons.refresh),
+            icon: isRefreshing
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFFD4AF37),
+                    ),
+                  )
+                : const Icon(Icons.refresh),
             tooltip: 'Yenile',
           ),
           const SizedBox(width: 8),
@@ -464,7 +528,15 @@ class ProfilePageState extends State<ProfilePage> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: ProfileLoadingState(
+            title: 'Profil yükleniyor...',
+            message: 'Oyuncu bilgilerin hazırlanıyor.',
+          ),
+        ),
+      );
     }
 
     if (_errorMessage != null) {
@@ -515,96 +587,98 @@ class ProfilePageState extends State<ProfilePage> {
 
   Widget _buildProgressCard() {
     final profile = context.watch<ProfileProvider>();
-    if (profile.summary == null && !profile.loading && profile.error == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => profile.refresh());
-    }
-    final data = profile.summary ?? const <String, dynamic>{};
-    final xp = (data['xp'] as num?)?.toInt() ?? 0;
-    final level = (data['level'] as num?)?.toInt() ?? 1;
-    final unlocked = ((data['achievements'] as List?) ?? const [])
-        .where((a) => (a as Map)['unlocked'] == true)
-        .length;
-    final total = (data['achievementCount'] as num?)?.toInt() ?? 30;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101010),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD4AF37)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.workspace_premium, color: Color(0xFFD4AF37)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'SEVİYE $level · ${data['rank'] ?? 'Bronze'}',
-                  style: const TextStyle(
-                    color: Color(0xFFE8C85A),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Text(
-                '$xp XP',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Seri ${data['currentStreak'] ?? 0} gün · En iyi ${data['bestStreak'] ?? 0} gün',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Çözülen ${data['solved'] ?? 0} · Kusursuz ${data['perfect'] ?? 0} · Başarım $unlocked/$total',
-            style: const TextStyle(color: Colors.white70),
-          ),
-          if (profile.loading)
-            const LinearProgressIndicator(
-              color: Color(0xFFD4AF37),
-              backgroundColor: Colors.white12,
+    final data = profile.summary;
+    final error = profile.summaryError;
+    final loading = profile.summaryLoading;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (data == null) ...[
+          if (loading)
+            const ProfileLoadingState(
+              title: 'Oyuncu ilerlemesi yükleniyor...',
+              compact: true,
+            )
+          else
+            ProfileErrorState(
+              title: 'Oyuncu ilerlemesi alınamadı',
+              message: error ?? 'Profil bilgileri henüz yüklenmedi.',
+              compact: true,
+              onRetry: () => profile.refresh(forceRefresh: true),
             ),
-          if (profile.error != null)
-            Text(
-              profile.error!,
-              style: const TextStyle(color: Colors.orangeAccent),
+          const SizedBox(height: 12),
+        ] else ...[
+          if (loading || error != null) ...[
+            ProfileRefreshNotice(
+              isRefreshing: loading,
+              error: error,
+              refreshingMessage: 'Oyuncu ilerlemesi güncelleniyor...',
+              onRetry: () => profile.refresh(forceRefresh: true),
             ),
-          Wrap(
-            spacing: 4,
+            const SizedBox(height: 12),
+          ],
+          ProfileProgressCard(summary: data),
+          const SizedBox(height: 12),
+          ProfileStreakCard(summary: data),
+          const SizedBox(height: 12),
+          ProfileAchievementSummaryCard(
+            summary: data,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ProfileAchievementsPage(),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+        ],
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF171717),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFF353535)),
+          ),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              TextButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const ProfileAchievementsPage(),
-                  ),
+              if (data == null)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const ProfileAchievementsPage(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.military_tech),
+                  label: const Text('Başarımlar'),
                 ),
-                icon: const Icon(Icons.military_tech),
-                label: const Text('Başarımlar'),
-              ),
               TextButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ProfileHistoryPage()),
-                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ProfileHistoryPage(),
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.history),
-                label: const Text('Geçmiş'),
+                label: const Text('Bulmaca Geçmişi'),
               ),
               IconButton(
-                onPressed: profile.refresh,
+                onPressed: loading
+                    ? null
+                    : () => profile.refresh(forceRefresh: true),
                 icon: const Icon(Icons.refresh),
                 tooltip: 'İlerlemeyi yenile',
               ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -900,52 +974,117 @@ class ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildStatistics() {
-    final provider = context.read<LeaderboardProvider>();
-    if (_isLoggedIn &&
-        provider.leaderboardFor(null, period: 'alltime') == null) {
-      final error = provider.errorFor(null, period: 'alltime');
-      if (error != null) {
-        return TextButton(
-          onPressed: () => refreshProfile(forceRefresh: true),
-          child: Text('$error — Tekrar dene'),
-        );
-      }
-      return const Center(child: CircularProgressIndicator());
-    }
-    final totalScore = _profileData?.totalScore ?? 0;
-    final solvedCount = _profileData?.solvedCount ?? 0;
-    final rank = _profileData?.rank;
+    final leaderboard = context.watch<LeaderboardProvider>();
+    final profile = context.watch<ProfileProvider>();
 
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildStatisticCard(
-                icon: Icons.stars_rounded,
-                title: 'Toplam Puan',
-                value: totalScore.round().toString(),
-                color: const Color(0xFFD6B46A),
+    // Misafir kullanıcıların mevcut istatistik görünümü.
+    if (!_isLoggedIn) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatisticCard(
+                  icon: Icons.stars_rounded,
+                  title: 'Toplam Puan',
+                  value: '0',
+                  color: const Color(0xFFD6B46A),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildStatisticCard(
-                icon: Icons.extension_rounded,
-                title: 'Çözülen',
-                value: solvedCount.toString(),
-                color: const Color(0xFFB7D7A8),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: _buildStatisticCard(
+                  icon: Icons.extension_rounded,
+                  title: 'Çözülen',
+                  value: '0',
+                  color: const Color(0xFFB7D7A8),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          _buildStatisticCard(
+            icon: Icons.leaderboard_rounded,
+            title: 'Genel Sıralama',
+            value: 'Henüz yok',
+            color: const Color(0xFF8DB9D9),
+            fullWidth: true,
+          ),
+        ],
+      );
+    }
+
+    // Kayıtlı kullanıcıların profil istatistikleri.
+    final summary = profile.summary;
+
+    final leaderboardData = leaderboard.leaderboardFor(null, period: 'alltime');
+
+    final leaderboardLoading = leaderboard.isLoadingFor(
+      null,
+      period: 'alltime',
+    );
+
+    final leaderboardError = leaderboard.errorFor(null, period: 'alltime');
+
+    final entry = _profileData;
+
+    final double? totalScore = leaderboardData == null
+        ? null
+        : (entry?.totalScore.toDouble() ?? 0.0);
+
+    final int? globalRank = entry?.rank;
+
+    if (summary == null) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          'İstatistikler, profil bilgileri alındığında gösterilecek.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.white54, fontSize: 13, height: 1.5),
         ),
-        const SizedBox(height: 12),
-        _buildStatisticCard(
-          icon: Icons.leaderboard_rounded,
-          title: 'Genel Sıralama',
-          value: rank != null && rank > 0 ? '#$rank' : 'Henüz yok',
-          color: const Color(0xFF8DB9D9),
-          fullWidth: true,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (leaderboardData == null) ...[
+          if (leaderboardLoading)
+            const ProfileLoadingState(
+              title: 'Puan ve sıralama yükleniyor...',
+              compact: true,
+            )
+          else if (leaderboardError != null)
+            ProfileErrorState(
+              title: 'Puan ve sıralama alınamadı',
+              message: leaderboardError,
+              compact: true,
+              onRetry: () => leaderboard.loadLeaderboard(
+                period: 'alltime',
+                forceRefresh: true,
+              ),
+            ),
+          const SizedBox(height: 12),
+        ] else if (leaderboardLoading || leaderboardError != null) ...[
+          ProfileRefreshNotice(
+            isRefreshing: leaderboardLoading,
+            error: leaderboardError,
+            refreshingMessage: 'Puan ve sıralama güncelleniyor...',
+            errorTitle: 'Puan ve sıralama güncellenemedi',
+            onRetry: () => leaderboard.loadLeaderboard(
+              period: 'alltime',
+              forceRefresh: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        ProfileStatisticsCard(
+          summary: summary,
+          totalScore: totalScore,
+          globalRank: globalRank,
         ),
       ],
     );
@@ -1000,6 +1139,24 @@ class ProfilePageState extends State<ProfilePage> {
         ],
       ),
     );
+  }
+
+  String _resolvePlayerStatus() {
+    if (!_isLoggedIn) return 'Misafir oyuncu';
+    final leaderboard = context.watch<LeaderboardProvider>();
+    final data = leaderboard.leaderboardFor(null, period: 'alltime');
+    if (data == null) {
+      if (leaderboard.isLoadingFor(null, period: 'alltime')) {
+        return 'Yükleniyor...';
+      }
+      if (leaderboard.errorFor(null, period: 'alltime') != null) {
+        return 'Bilgi alınamadı';
+      }
+      return 'Henüz yüklenmedi';
+    }
+    return data.allTime.currentUser == null
+        ? 'Henüz puan kaydı yok'
+        : 'Aktif oyuncu';
   }
 
   Widget _buildPlayerInformation() {
@@ -1065,9 +1222,7 @@ class ProfilePageState extends State<ProfilePage> {
           _buildInformationRow(
             icon: Icons.check_circle_outline,
             title: 'Oyuncu durumu',
-            value: _profileData == null
-                ? 'Henüz puan kaydı yok'
-                : 'Aktif oyuncu',
+            value: _resolvePlayerStatus(),
           ),
         ],
       ),
@@ -1135,25 +1290,13 @@ class ProfilePageState extends State<ProfilePage> {
   Widget _buildErrorState() {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
       children: [
-        const SizedBox(height: 140),
-        const Icon(Icons.cloud_off_outlined, size: 52, color: Colors.white54),
-        const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Text(
-            _errorMessage ?? 'Profil bilgileri alınamadı.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Center(
-          child: ElevatedButton.icon(
-            onPressed: _loadProfile,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Tekrar Dene'),
-          ),
+        ProfileErrorState(
+          title: 'Profil yüklenemedi',
+          message: _errorMessage ?? 'Profil bilgileri alınamadı.',
+          onRetry: () => refreshProfile(forceRefresh: true),
+          isRetrying: _isLoading,
         ),
       ],
     );

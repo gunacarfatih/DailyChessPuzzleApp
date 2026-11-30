@@ -19,28 +19,15 @@ class LeaderboardUpdateEvent {
     required this.globalChanged,
   });
 
-  factory LeaderboardUpdateEvent.fromJson(
-      Map<String, dynamic> json,
-      ) {
-    final country = json['countryCode']
-        ?.toString()
-        .trim()
-        .toUpperCase();
+  factory LeaderboardUpdateEvent.fromJson(Map<String, dynamic> json) {
+    final country = json['countryCode']?.toString().trim().toUpperCase();
 
     return LeaderboardUpdateEvent(
-      period: json['period']
-          .toString()
-          .trim()
-          .toLowerCase(),
+      period: json['period'].toString().trim().toLowerCase(),
       periodKey: json['periodKey'].toString(),
-      countryCode:
-      country == null || country.isEmpty
-          ? null
-          : country,
+      countryCode: country == null || country.isEmpty ? null : country,
       globalChanged:
-      json['globalChanged'] == true ||
-          country == null ||
-          country.isEmpty,
+          json['globalChanged'] == true || country == null || country.isEmpty,
     );
   }
 }
@@ -59,29 +46,22 @@ class LeaderboardSignalRService {
     'alltime',
   };
 
-  bool get isConnected =>
-      _connection?.state ==
-          HubConnectionState.Connected;
+  bool get isConnected => _connection?.state == HubConnectionState.Connected;
 
   // Geriye dönük uyumluluk.
   VoidCallback? onLeaderboardUpdated;
 
   // Yeni detaylı bildirim callback'i.
-  ValueChanged<LeaderboardUpdateEvent>?
-  onLeaderboardEvent;
+  ValueChanged<LeaderboardUpdateEvent>? onLeaderboardEvent;
 
   // Bağlantı ve abonelikler yeniden kurulduğunda.
   VoidCallback? onConnectionRestored;
 
-  Future<void> _enqueue(
-      Future<void> Function() operation,
-      ) {
-    final next = _operationQueue.then(
-          (_) => operation(),
-    );
+  Future<void> _enqueue(Future<void> Function() operation) {
+    final next = _operationQueue.then((_) => operation());
 
     _operationQueue = next.then<void>(
-          (_) {},
+      (_) {},
       onError: (Object error, StackTrace stackTrace) {
         _debugLog('SignalR işlem hatası: $error');
         _debugLog(stackTrace);
@@ -101,15 +81,13 @@ class LeaderboardSignalRService {
       return;
     }
 
-    if (_connection?.state ==
-        HubConnectionState.Reconnecting) {
+    if (_connection?.state == HubConnectionState.Reconnecting) {
       return;
     }
 
     await _disconnectInternal();
 
-    final hubUrl =
-        '${ApiConstants.baseUrl}/hubs/leaderboard';
+    final hubUrl = '${ApiConstants.baseUrl}/hubs/leaderboard';
 
     final connection = HubConnectionBuilder()
         .withUrl(hubUrl)
@@ -118,16 +96,13 @@ class LeaderboardSignalRService {
 
     _connection = connection;
 
-    connection.on(
-      'LeaderboardUpdated',
-          (arguments) {
-        if (!identical(_connection, connection)) {
-          return;
-        }
+    connection.on('LeaderboardUpdated', (arguments) {
+      if (!identical(_connection, connection)) {
+        return;
+      }
 
-        _handleLeaderboardUpdated(arguments);
-      },
-    );
+      _handleLeaderboardUpdated(arguments);
+    });
 
     connection.onclose(({error}) {
       if (!identical(_connection, connection)) {
@@ -136,9 +111,7 @@ class LeaderboardSignalRService {
 
       _subscribedCountry = null;
 
-      _debugLog(
-        'SignalR bağlantısı kapandı: $error',
-      );
+      _debugLog('SignalR bağlantısı kapandı: $error');
     });
 
     connection.onreconnected(({connectionId}) {
@@ -146,9 +119,7 @@ class LeaderboardSignalRService {
         return;
       }
 
-      _debugLog(
-        'SignalR yeniden bağlandı: $connectionId',
-      );
+      _debugLog('SignalR yeniden bağlandı: $connectionId');
 
       unawaited(
         _enqueue(() async {
@@ -163,9 +134,7 @@ class LeaderboardSignalRService {
 
             onConnectionRestored?.call();
           } catch (error, stackTrace) {
-            _debugLog(
-              'SignalR abonelik yenileme hatası: $error',
-            );
+            _debugLog('SignalR abonelik yenileme hatası: $error');
 
             _debugLog(stackTrace);
           }
@@ -178,13 +147,9 @@ class LeaderboardSignalRService {
 
       await _joinAllLeaderboards(connection);
 
-      _debugLog(
-        'SignalR bağlantısı ve abonelikleri başarılı.',
-      );
+      _debugLog('SignalR bağlantısı ve abonelikleri başarılı.');
     } catch (error, stackTrace) {
-      _debugLog(
-        'SignalR bağlantı hatası: $error',
-      );
+      _debugLog('SignalR bağlantı hatası: $error');
 
       _debugLog(stackTrace);
 
@@ -192,9 +157,7 @@ class LeaderboardSignalRService {
     }
   }
 
-  void _handleLeaderboardUpdated(
-      List<Object?>? arguments,
-      ) {
+  void _handleLeaderboardUpdated(List<Object?>? arguments) {
     if (arguments == null || arguments.isEmpty) {
       return;
     }
@@ -202,9 +165,7 @@ class LeaderboardSignalRService {
     final payload = arguments.first;
 
     if (payload is! Map) {
-      _debugLog(
-        'SignalR: Geçersiz bildirim içeriği.',
-      );
+      _debugLog('SignalR: Geçersiz bildirim içeriği.');
       return;
     }
 
@@ -217,17 +178,16 @@ class LeaderboardSignalRService {
         return;
       }
 
-      if (event.periodKey.isEmpty ||
-          event.periodKey == 'null') {
+      if (event.periodKey.isEmpty || event.periodKey == 'null') {
         return;
       }
 
       _debugLog(
         'SignalR LeaderboardUpdated: '
-            'period=${event.period}, '
-            'periodKey=${event.periodKey}, '
-            'country=${event.countryCode}, '
-            'globalChanged=${event.globalChanged}',
+        'period=${event.period}, '
+        'periodKey=${event.periodKey}, '
+        'country=${event.countryCode}, '
+        'globalChanged=${event.globalChanged}',
       );
 
       final eventCallback = onLeaderboardEvent;
@@ -238,28 +198,21 @@ class LeaderboardSignalRService {
         onLeaderboardUpdated?.call();
       }
     } catch (error, stackTrace) {
-      _debugLog(
-        'SignalR bildirim işleme hatası: $error',
-      );
+      _debugLog('SignalR bildirim işleme hatası: $error');
 
       _debugLog(stackTrace);
     }
   }
 
-  Future<void> _joinAllLeaderboards(
-      HubConnection connection,
-      ) async {
+  Future<void> _joinAllLeaderboards(HubConnection connection) async {
     if (!identical(_connection, connection) ||
-        connection.state !=
-            HubConnectionState.Connected) {
+        connection.state != HubConnectionState.Connected) {
       return;
     }
 
-    final storedCountry =
-    await AuthStorage.instance.getCountryCode();
+    final storedCountry = await AuthStorage.instance.getCountryCode();
 
-    final countryCode =
-        storedCountry?.trim().toUpperCase() ?? '';
+    final countryCode = storedCountry?.trim().toUpperCase() ?? '';
 
     final previousCountry = _subscribedCountry;
 
@@ -276,16 +229,13 @@ class LeaderboardSignalRService {
       _subscribedCountry = null;
     }
 
-    await connection.invoke(
-      'JoinAllLeaderboards',
-      args: <Object>[countryCode],
-    );
+    await connection.invoke('JoinAllLeaderboards', args: <Object>[countryCode]);
 
     _subscribedCountry = countryCode;
 
     _debugLog(
       'SignalR: Tüm liderlik tablolarına abone olundu. '
-          'country=$countryCode',
+      'country=$countryCode',
     );
   }
 
@@ -318,13 +268,9 @@ class LeaderboardSignalRService {
     try {
       await connection.stop();
 
-      _debugLog(
-        'SignalR bağlantısı kapatıldı.',
-      );
+      _debugLog('SignalR bağlantısı kapatıldı.');
     } catch (error) {
-      _debugLog(
-        'SignalR bağlantısı kapatma hatası: $error',
-      );
+      _debugLog('SignalR bağlantısı kapatma hatası: $error');
     }
   }
 }

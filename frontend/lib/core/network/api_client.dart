@@ -5,12 +5,7 @@ import '../../features/auth/models/auth_response.dart';
 import '../constants/api_constants.dart';
 import '../storage/auth_storage.dart';
 
-enum _RefreshResult {
-  success,
-  invalidToken,
-  temporaryFailure,
-  sessionChanged,
-}
+enum _RefreshResult { success, invalidToken, temporaryFailure, sessionChanged }
 
 class ApiClient {
   ApiClient._();
@@ -29,24 +24,20 @@ class ApiClient {
   // paylaşmasını sağlar.
   static final Map<int, Future<_RefreshResult>> _refreshOperations = {};
 
-  static Future<_RefreshResult> _refreshSession(
-      int generation,
-      ) {
+  static Future<_RefreshResult> _refreshSession(int generation) {
     if (!_authStorage.isCurrentGeneration(generation)) {
       return Future.value(_RefreshResult.sessionChanged);
     }
 
     return _refreshOperations.putIfAbsent(
       generation,
-          () => _performRefresh(generation).whenComplete(() {
+      () => _performRefresh(generation).whenComplete(() {
         _refreshOperations.remove(generation);
       }),
     );
   }
 
-  static Future<_RefreshResult> _performRefresh(
-      int generation,
-      ) async {
+  static Future<_RefreshResult> _performRefresh(int generation) async {
     Dio? refreshDio;
 
     try {
@@ -84,9 +75,7 @@ class ApiClient {
 
       final response = await refreshDio.post(
         ApiConstants.refreshTokenEndpoint,
-        data: {
-          'refreshToken': refreshToken,
-        },
+        data: {'refreshToken': refreshToken},
       );
 
       // Refresh sırasında hesap değişmiş veya oturum kapanmış olabilir.
@@ -121,8 +110,7 @@ class ApiClient {
 
       _authStorage.ensureCurrentGeneration(generation);
 
-      if (currentUserId == null ||
-          authResponse.userId != currentUserId) {
+      if (currentUserId == null || authResponse.userId != currentUserId) {
         return _RefreshResult.invalidToken;
       }
 
@@ -169,10 +157,7 @@ class ApiClient {
   }
 
   // İstek için standart oturum hatası oluşturur.
-  static DioException _authError(
-      RequestOptions options,
-      String errorCode,
-      ) {
+  static DioException _authError(RequestOptions options, String errorCode) {
     return DioException(
       requestOptions: options,
       type: DioExceptionType.cancel,
@@ -200,7 +185,7 @@ class ApiClient {
 
   static bool _hasAuthorization(RequestOptions options) {
     return options.headers.keys.any(
-          (key) => key.toLowerCase() == 'authorization',
+      (key) => key.toLowerCase() == 'authorization',
     );
   }
 
@@ -214,10 +199,7 @@ class ApiClient {
     return null;
   }
 
-  static void _setAuthorization(
-      RequestOptions options,
-      String token,
-      ) {
+  static void _setAuthorization(RequestOptions options, String token) {
     final headers = <String, dynamic>{};
 
     for (final entry in options.headers.entries) {
@@ -255,7 +237,7 @@ class ApiClient {
           // Retry edilen istekler ilk oturum neslini korur.
           final generation =
               options.extra[sessionGenerationKey] as int? ??
-                  _authStorage.sessionGeneration;
+              _authStorage.sessionGeneration;
 
           options.extra[sessionGenerationKey] = generation;
 
@@ -267,43 +249,33 @@ class ApiClient {
             // Auth endpoint'lerinde açıkça gönderilen
             // Authorization başlığı korunur.
             if (!isAuthEndpoint) {
-              final hadStoredToken =
-              await _authStorage.hasStoredAccessToken();
+              final hadStoredToken = await _authStorage.hasStoredAccessToken();
 
               _authStorage.ensureCurrentGeneration(generation);
 
-              final isExpired = hadStoredToken &&
-                  await _authStorage.isAccessTokenExpired();
+              final isExpired =
+                  hadStoredToken && await _authStorage.isAccessTokenExpired();
 
               _authStorage.ensureCurrentGeneration(generation);
 
               if (isExpired) {
-                final refreshResult =
-                await _refreshSession(generation);
+                final refreshResult = await _refreshSession(generation);
 
                 if (refreshResult == _RefreshResult.sessionChanged) {
-                  handler.reject(
-                    _authError(options, 'AUTH_SESSION_CHANGED'),
-                  );
+                  handler.reject(_authError(options, 'AUTH_SESSION_CHANGED'));
                   return;
                 }
 
                 if (refreshResult == _RefreshResult.invalidToken) {
                   await _expireSession(generation);
 
-                  handler.reject(
-                    _authError(options, 'AUTH_SESSION_EXPIRED'),
-                  );
+                  handler.reject(_authError(options, 'AUTH_SESSION_EXPIRED'));
                   return;
                 }
 
-                if (refreshResult ==
-                    _RefreshResult.temporaryFailure) {
+                if (refreshResult == _RefreshResult.temporaryFailure) {
                   handler.reject(
-                    _authError(
-                      options,
-                      'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE',
-                    ),
+                    _authError(options, 'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE'),
                   );
                   return;
                 }
@@ -315,11 +287,8 @@ class ApiClient {
 
               if (token != null) {
                 _setAuthorization(options, token);
-              } else if (hadStoredToken ||
-                  _hasAuthorization(options)) {
-                handler.reject(
-                  _authError(options, 'AUTH_SESSION_EXPIRED'),
-                );
+              } else if (hadStoredToken || _hasAuthorization(options)) {
+                handler.reject(_authError(options, 'AUTH_SESSION_EXPIRED'));
                 return;
               }
             }
@@ -343,8 +312,7 @@ class ApiClient {
         onResponse: (response, handler) async {
           final request = response.requestOptions;
 
-          final generation =
-          request.extra[sessionGenerationKey] as int?;
+          final generation = request.extra[sessionGenerationKey] as int?;
 
           if (generation == null) {
             handler.next(response);
@@ -363,11 +331,9 @@ class ApiClient {
                 hadBearer &&
                 !isAuthEndpoint &&
                 request.extra[_authRetriedKey] != true) {
-              final sentAuthorization =
-              _getAuthorization(request);
+              final sentAuthorization = _getAuthorization(request);
 
-              final currentToken =
-              await _authStorage.getAccessToken();
+              final currentToken = await _authStorage.getAccessToken();
 
               _authStorage.ensureCurrentGeneration(generation);
 
@@ -379,14 +345,11 @@ class ApiClient {
                   sentAuthorization != 'Bearer $currentToken') {
                 refreshResult = _RefreshResult.success;
               } else {
-                refreshResult =
-                await _refreshSession(generation);
+                refreshResult = await _refreshSession(generation);
               }
 
               if (refreshResult == _RefreshResult.sessionChanged) {
-                handler.reject(
-                  _authError(request, 'AUTH_SESSION_CHANGED'),
-                );
+                handler.reject(_authError(request, 'AUTH_SESSION_CHANGED'));
                 return;
               }
 
@@ -398,9 +361,7 @@ class ApiClient {
                 _authStorage.ensureCurrentGeneration(generation);
 
                 if (token == null || token.isEmpty) {
-                  handler.reject(
-                    _authError(request, 'AUTH_SESSION_EXPIRED'),
-                  );
+                  handler.reject(_authError(request, 'AUTH_SESSION_EXPIRED'));
                   return;
                 }
 
@@ -423,19 +384,13 @@ class ApiClient {
               if (refreshResult == _RefreshResult.invalidToken) {
                 await _expireSession(generation);
 
-                handler.reject(
-                  _authError(request, 'AUTH_SESSION_EXPIRED'),
-                );
+                handler.reject(_authError(request, 'AUTH_SESSION_EXPIRED'));
                 return;
               }
 
-              if (refreshResult ==
-                  _RefreshResult.temporaryFailure) {
+              if (refreshResult == _RefreshResult.temporaryFailure) {
                 handler.reject(
-                  _authError(
-                    request,
-                    'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE',
-                  ),
+                  _authError(request, 'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE'),
                 );
                 return;
               }
@@ -459,8 +414,8 @@ class ApiClient {
         },
 
         onError: (error, handler) {
-          final generation = error
-              .requestOptions.extra[sessionGenerationKey] as int?;
+          final generation =
+              error.requestOptions.extra[sessionGenerationKey] as int?;
 
           if (error.type == DioExceptionType.cancel &&
               error.error == 'AUTH_SESSION_EXPIRED') {
@@ -471,10 +426,7 @@ class ApiClient {
           if (generation != null &&
               !_authStorage.isCurrentGeneration(generation)) {
             handler.reject(
-              _authError(
-                error.requestOptions,
-                'AUTH_SESSION_CHANGED',
-              ),
+              _authError(error.requestOptions, 'AUTH_SESSION_CHANGED'),
             );
             return;
           }
