@@ -31,7 +31,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Anonymous_deletion_is_rejected()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
         using var response = await DeleteAsync(client, null, new { currentPassword = Password });
@@ -41,7 +41,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Password_account_requires_password_even_with_google_token()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
         var login = await SeedLoginAsync(database, factory, linkedGoogle: true);
@@ -59,7 +59,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Correct_password_deletes_account_and_revokes_tokens_and_queues_removal()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
         var login = await SeedLoginAsync(database, factory, linkedGoogle: true);
@@ -95,7 +95,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Sixth_deletion_request_is_rate_limited_without_blocking_other_user()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
         var login = await SeedLoginAsync(database, factory);
@@ -117,7 +117,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Google_only_deletion_requires_matching_recent_authentication()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         using var root = new TestWebApplicationFactory(database);
         using var factory = root.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
@@ -152,7 +152,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresRedisFact]
     public async Task Removal_clears_redis_notifies_signalr_and_ignores_late_update()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         await using var redis = await RedisTestDatabase.CreateAsync();
         using var factory = new TestWebApplicationFactory(database, RedisTestDatabase.ConnectionString);
         using var client = factory.CreateClient();
@@ -273,7 +273,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Archive_rows_are_deleted_only_for_target_user()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
         var login = await SeedLoginAsync(database, factory);
@@ -321,7 +321,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Failed_user_delete_rolls_back_scores_and_tokens()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         await database.SeedDailyPuzzleAsync(PuzzleAudience.Registered);
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
@@ -376,7 +376,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Account_deletion_removes_only_target_user_profile_progress_and_achievements()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         await database.SeedDailyPuzzleAsync(PuzzleAudience.Registered);
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
@@ -474,7 +474,7 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Concurrent_account_deletion_preserves_data_integrity()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         using var seedFactory = new TestWebApplicationFactory(database);
         var login = await SeedLoginAsync(database, seedFactory);
         var other = await SeedLoginAsync(database, seedFactory, suffix: "other");
@@ -550,7 +550,7 @@ public sealed class AccountDeletionHttpIntegrationTests
 
     private static async Task RunDeletionPuzzleRaceAsync(RaceOperation operation, RaceOrder order)
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         await database.SeedDailyPuzzleAsync(PuzzleAudience.Registered);
         using var seedFactory = new TestWebApplicationFactory(database);
         using var seedClient = seedFactory.CreateClient();

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Xunit;
 
@@ -122,7 +123,10 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
                 await using var context =
                     database.CreateContext();
 
-                await context.Database.EnsureCreatedAsync();
+                var databaseCreator =
+                    context.GetService<IRelationalDatabaseCreator>();
+
+                await databaseCreator.CreateTablesAsync();
             }
 
             return database;
