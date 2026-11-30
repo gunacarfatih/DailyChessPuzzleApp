@@ -32,6 +32,7 @@ namespace DailyChessPuzzleApi.Data
 
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<ProfileProgress> ProfileProgress => Set<ProfileProgress>();
+        public DbSet<UserAchievement> UserAchievements => Set<UserAchievement>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -46,6 +47,31 @@ namespace DailyChessPuzzleApi.Data
                 entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
                 entity.HasOne(x => x.PuzzleAttempt).WithMany().HasForeignKey(x => x.PuzzleAttemptId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<UserAchievement>(entity =>
+            {
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.AchievementId)
+                    .HasMaxLength(64)
+                    .IsRequired();
+
+                entity.Property(x => x.UnlockedAtUtc)
+                    .HasColumnType("timestamp with time zone")
+                    .IsRequired();
+
+                entity.HasIndex(x => new
+                {
+                    x.UserId,
+                    x.AchievementId
+                })
+                .IsUnique();
+
+                entity.HasOne(x => x.User)
+                    .WithMany()
+                    .HasForeignKey(x => x.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
 

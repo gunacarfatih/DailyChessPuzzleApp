@@ -708,6 +708,33 @@ namespace DailyChessPuzzleApi.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.UserAchievement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AchievementId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("UnlockedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "AchievementId")
+                        .IsUnique();
+
+                    b.ToTable("UserAchievements");
+                });
+
             modelBuilder.Entity("DailyChessPuzzleApi.Models.BonusPuzzleAssignment", b =>
                 {
                     b.HasOne("DailyChessPuzzleApi.Models.PuzzleAttempt", "PuzzleAttempt")
@@ -844,6 +871,17 @@ namespace DailyChessPuzzleApi.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.UserAchievement", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("DailyChessPuzzleApi.Models.LeaderboardCacheOutbox", b =>

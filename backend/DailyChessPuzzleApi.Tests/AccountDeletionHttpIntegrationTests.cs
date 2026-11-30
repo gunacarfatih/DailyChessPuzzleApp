@@ -322,22 +322,31 @@ public sealed class AccountDeletionHttpIntegrationTests
     public async Task Failed_user_delete_rolls_back_scores_and_tokens()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();
+        await database.SeedDailyPuzzleAsync(PuzzleAudience.Registered);
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
         var login = await SeedLoginAsync(database, factory);
+        await CompleteProfileDailyAsync(database, client, login);
         var clientId = $"user:{login.UserId}";
+        var original = await ReadProfileStateAsync(database, login.UserId);
+        int originalDeliveryCount;
         await using (var context = database.CreateContext())
         {
-            context.LeaderboardScores.Add(new LeaderboardScore
-            {
-                UserId = login.UserId,
-                ClientId = clientId,
-                Period = "alltime",
-                PeriodKey = "alltime",
-                TotalScore = 500m,
-                SolvedCount = 1
-            });
+            var existingScore = await context.LeaderboardScores.SingleOrDefaultAsync(x => x.ClientId == clientId && x.Period == "alltime" && x.PeriodKey == "alltime" && x.CountryCode == null);
+            if (existingScore is not null)
+                existingScore.TotalScore = 500m;
+            else
+                context.LeaderboardScores.Add(new LeaderboardScore
+                {
+                    UserId = login.UserId,
+                    ClientId = clientId,
+                    Period = "alltime",
+                    PeriodKey = "alltime",
+                    TotalScore = 500m,
+                    SolvedCount = 1
+                });
             await context.SaveChangesAsync();
+            originalDeliveryCount = await context.LeaderboardCacheOutboxDeliveries.CountAsync();
             await context.Database.ExecuteSqlRawAsync("""
                 CREATE FUNCTION reject_account_delete() RETURNS trigger
                 LANGUAGE plpgsql AS $body$
@@ -356,8 +365,80 @@ public sealed class AccountDeletionHttpIntegrationTests
             Assert.True(await context.Users.AnyAsync(x => x.Id == login.UserId));
             Assert.True(await context.RefreshTokens.AnyAsync(x => x.UserId == login.UserId));
             Assert.True(await context.LeaderboardScores.AnyAsync(x => x.ClientId == clientId && x.TotalScore == 500m));
-            Assert.False(await context.LeaderboardCacheOutboxDeliveries.AnyAsync(x => x.TargetClientId == clientId));
+            Assert.Equal(originalDeliveryCount, await context.LeaderboardCacheOutboxDeliveries.CountAsync());
+            Assert.False(await context.LeaderboardCacheOutboxDeliveries.AnyAsync(x => x.TargetClientId == clientId && x.IsRemoval));
+            Assert.True(await context.PuzzleAttempts.AnyAsync(x => x.Id == original.AttemptId && x.UserId == login.UserId));
+            Assert.True(await context.PuzzleGameSessions.AnyAsync(x => x.UserId == login.UserId && x.IsCompleted));
         }
+        await AssertProfileStateAsync(database, login.UserId, original);
+    }
+
+    [PostgresFact]
+    public async Task Account_deletion_removes_only_target_user_profile_progress_and_achievements()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await database.SeedDailyPuzzleAsync(PuzzleAudience.Registered);
+        using var factory = new TestWebApplicationFactory(database);
+        using var client = factory.CreateClient();
+        var login = await SeedLoginAsync(database, factory);
+        var other = await SeedLoginAsync(database, factory, suffix: "other");
+
+        await CompleteProfileDailyAsync(database, client, login);
+        await CompleteProfileDailyAsync(database, client, other);
+        await ReadProfileStateAsync(database, login.UserId);
+        var otherState = await ReadProfileStateAsync(database, other.UserId);
+
+        using var deleted = await DeleteAsync(client, login.AccessToken, new { currentPassword = Password });
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+
+        await using (var context = database.CreateContext())
+        {
+            Assert.False(await context.Users.AnyAsync(x => x.Id == login.UserId));
+            Assert.False(await context.ProfileProgress.AnyAsync(x => x.UserId == login.UserId));
+            Assert.False(await context.UserAchievements.AnyAsync(x => x.UserId == login.UserId));
+            Assert.False(await context.PuzzleAttempts.AnyAsync(x => x.UserId == login.UserId));
+            Assert.True(await context.Users.AnyAsync(x => x.Id == other.UserId));
+            Assert.Single(await context.ProfileProgress.ToListAsync());
+            Assert.Equal(2, await context.UserAchievements.CountAsync());
+            Assert.True(await context.PuzzleAttempts.AnyAsync(x => x.Id == otherState.AttemptId && x.UserId == other.UserId));
+        }
+        await AssertProfileStateAsync(database, other.UserId, otherState);
+    }
+
+    private static async Task CompleteProfileDailyAsync(PostgresTestDatabase database, HttpClient client, AuthResponse account)
+    {
+        using var started = await PuzzlePostAsync(client, account.AccessToken, "session/start");
+        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+        int sessionId;
+        await using (var context = database.CreateContext())
+            sessionId = await context.PuzzleGameSessions.Where(x => x.UserId == account.UserId).Select(x => x.Id).SingleAsync();
+        using var completed = await PuzzlePostAsync(client, account.AccessToken, "move", new { sessionId, uci = "e7e5", expectedMoveIndex = 1 });
+        Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
+    }
+
+    private sealed record ProfileState(long ProgressId, int AttemptId, Dictionary<string, DateTime> Achievements);
+
+    private static async Task<ProfileState> ReadProfileStateAsync(PostgresTestDatabase database, int userId)
+    {
+        await using var context = database.CreateContext();
+        var progress = await context.ProfileProgress.AsNoTracking().SingleAsync(x => x.UserId == userId);
+        Assert.Equal("daily", progress.Kind);
+        Assert.Equal(175, progress.Xp);
+        var achievements = await context.UserAchievements.AsNoTracking().Where(x => x.UserId == userId)
+            .ToDictionaryAsync(x => x.AchievementId, x => x.UnlockedAtUtc);
+        Assert.Equal(2, achievements.Count);
+        Assert.Contains("first_solve", achievements.Keys);
+        Assert.Contains("perfect_1", achievements.Keys);
+        return new ProfileState(progress.Id, progress.PuzzleAttemptId, achievements);
+    }
+
+    private static async Task AssertProfileStateAsync(PostgresTestDatabase database, int userId, ProfileState original)
+    {
+        var current = await ReadProfileStateAsync(database, userId);
+        Assert.Equal(original.ProgressId, current.ProgressId);
+        Assert.Equal(original.AttemptId, current.AttemptId);
+        foreach (var achievement in original.Achievements)
+            Assert.Equal(achievement.Value, current.Achievements[achievement.Key]);
     }
 
     private static async Task<AuthResponse> SeedLoginAsync(PostgresTestDatabase database, TestWebApplicationFactory factory, bool linkedGoogle = false, string suffix = "primary")
@@ -592,6 +673,8 @@ public sealed class AccountDeletionHttpIntegrationTests
         Assert.Empty(await context.PuzzleGameSessions.ToListAsync());
         Assert.Empty(await context.BonusPuzzleAssignments.ToListAsync());
         Assert.Empty(await context.PuzzleAttempts.ToListAsync());
+        Assert.Empty(await context.ProfileProgress.ToListAsync());
+        Assert.Empty(await context.UserAchievements.ToListAsync());
         Assert.False(await context.LeaderboardScores.AnyAsync(x => x.UserId == userId || x.ClientId == identity));
         Assert.False(await context.LeaderboardCacheOutboxes.AnyAsync(x => x.UserId == userId || (x.ClientId == identity && x.PuzzleAttemptId != null)));
         Assert.False(await context.LeaderboardCacheOutboxDeliveries.AnyAsync(x => x.TargetUserId == userId || (x.TargetClientId == identity && !x.IsRemoval)));

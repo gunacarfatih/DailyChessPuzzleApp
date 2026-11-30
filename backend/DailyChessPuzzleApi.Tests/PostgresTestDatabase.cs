@@ -1,7 +1,10 @@
+
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Xunit;
 
@@ -45,7 +48,24 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
         _connectionString = connectionString;
     }
 
-    public static async Task<PostgresTestDatabase> CreateAsync()
+    public static Task<PostgresTestDatabase> CreateAsync()
+    {
+        return CreateInternalAsync(
+            useMigrations: false,
+            targetMigration: null);
+    }
+
+    public static Task<PostgresTestDatabase> CreateMigratedAsync(
+        string? targetMigration = null)
+    {
+        return CreateInternalAsync(
+            useMigrations: true,
+            targetMigration: targetMigration);
+    }
+
+    private static async Task<PostgresTestDatabase> CreateInternalAsync(
+        bool useMigrations,
+        string? targetMigration)
     {
         var configuredConnection =
             Environment.GetEnvironmentVariable(
@@ -91,15 +111,45 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
             schema,
             testBuilder.ConnectionString);
 
-        await using var context = database.CreateContext();
+        try
+        {
+            if (useMigrations)
+            {
+                await database.MigrateAsync(targetMigration);
+            }
+            else
+            {
+                await using var context =
+                    database.CreateContext();
 
-        await context.Database.EnsureCreatedAsync();
+                await context.Database.EnsureCreatedAsync();
+            }
 
-        return database;
+            return database;
+        }
+        catch
+        {
+            await database.DisposeAsync();
+            throw;
+        }
+    }
+
+    public async Task MigrateAsync(
+        string? targetMigration = null,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = CreateContext();
+
+        var migrator =
+            context.GetService<IMigrator>();
+
+        await migrator.MigrateAsync(
+            targetMigration,
+            cancellationToken);
     }
 
     public ApplicationDbContext CreateContext(
-    params IInterceptor[] interceptors)
+        params IInterceptor[] interceptors)
     {
         var builder =
             new DbContextOptionsBuilder<ApplicationDbContext>()
