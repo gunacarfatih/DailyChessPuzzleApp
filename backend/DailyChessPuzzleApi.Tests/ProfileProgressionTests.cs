@@ -178,4 +178,70 @@ public sealed class ProfileProgressionTests
                 ProfileProgression.LevelFor((int)nextXp));
         }
     }
+
+    [Theory]
+    [InlineData(1, "Bronze")]
+    [InlineData(9, "Bronze")]
+    [InlineData(10, "Silver")]
+    [InlineData(19, "Silver")]
+    [InlineData(20, "Gold")]
+    [InlineData(29, "Gold")]
+    [InlineData(30, "Platinum")]
+    [InlineData(39, "Platinum")]
+    [InlineData(40, "Diamond")]
+    [InlineData(49, "Diamond")]
+    [InlineData(50, "Master")]
+    [InlineData(74, "Master")]
+    [InlineData(75, "Grandmaster")]
+    [InlineData(99, "Grandmaster")]
+    [InlineData(100, "Legend")]
+    [InlineData(101, "Legend")]
+    [InlineData(int.MaxValue, "Legend")]
+    public void RankFor_uses_expected_level_thresholds(
+    int level,
+    string expected)
+    {
+        Assert.Equal(expected, ProfileProgression.RankFor(level));
+    }
+
+    [Theory]
+    [InlineData(1, "Bronze")]
+    [InlineData(10, "Silver")]
+    [InlineData(20, "Gold")]
+    [InlineData(30, "Platinum")]
+    [InlineData(40, "Diamond")]
+    [InlineData(50, "Master")]
+    [InlineData(75, "Grandmaster")]
+    [InlineData(100, "Legend")]
+    public void RankFor_is_consistent_with_xp_progression(
+        int level,
+        string expected)
+    {
+        var xp = (int)ProfileProgression.XpForLevel(level);
+        var calculatedLevel = ProfileProgression.LevelFor(xp);
+
+        Assert.Equal(level, calculatedLevel);
+        Assert.Equal(
+            expected,
+            ProfileProgression.RankFor(calculatedLevel));
+    }
+
+    [Theory]
+    [InlineData(10, "Bronze")]
+    [InlineData(20, "Silver")]
+    [InlineData(30, "Gold")]
+    [InlineData(40, "Platinum")]
+    [InlineData(50, "Diamond")]
+    [InlineData(75, "Master")]
+    [InlineData(100, "Grandmaster")]
+    public void RankFor_does_not_unlock_rank_before_xp_threshold(
+        int requiredLevel,
+        string previousRank)
+    {
+        var xp = (int)ProfileProgression.XpForLevel(requiredLevel) - 1;
+        var level = ProfileProgression.LevelFor(xp);
+
+        Assert.Equal(requiredLevel - 1, level);
+        Assert.Equal(previousRank, ProfileProgression.RankFor(level));
+    }
 }

@@ -96,15 +96,15 @@ public static class ProfileProgression
         return (totalXp - currentThreshold)
             / (double)(nextThreshold - currentThreshold);
     }
-
     public static string RankFor(int level) => level switch
     {
-        >= 50 => "Grandmaster",
-        >= 35 => "Master",
-        >= 25 => "Diamond",
-        >= 15 => "Platinum",
-        >= 8 => "Gold",
-        >= 4 => "Silver",
+        >= 100 => "Legend",
+        >= 75 => "Grandmaster",
+        >= 50 => "Master",
+        >= 40 => "Diamond",
+        >= 30 => "Platinum",
+        >= 20 => "Gold",
+        >= 10 => "Silver",
         _ => "Bronze"
     };
 
