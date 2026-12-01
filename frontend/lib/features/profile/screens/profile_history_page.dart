@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -136,7 +138,7 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
       backgroundColor: _background,
       appBar: AppBar(
         backgroundColor: _background,
-        title: const Text('Çözüm Geçmişi'),
+        title: Text(AppLocalizations.of(context).solutionHistory),
         actions: [
           IconButton(
             constraints: const BoxConstraints(
@@ -145,17 +147,20 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
             ),
             onPressed: isBusy ? null : _refresh,
             icon: isBusy
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       color: _gold,
                       strokeWidth: 2,
-                      semanticsLabel: 'Geçmiş yükleniyor',
+                      semanticsLabel: AppLocalizations.of(context)
+                          .historyLoading,
                     ),
                   )
                 : const Icon(Icons.refresh),
-            tooltip: isBusy ? 'Yükleniyor' : 'Yenile',
+            tooltip: isBusy
+                ? AppLocalizations.of(context).loading
+                : AppLocalizations.of(context).refresh,
           ),
 
           const SizedBox(width: AppTheme.spacingXs),
@@ -236,19 +241,19 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ExcludeSemantics(
+              const ExcludeSemantics(
                 child: Icon(Icons.history_rounded, color: _gold, size: 23),
               ),
 
-              SizedBox(width: AppTheme.spacingSm),
+              const SizedBox(width: AppTheme.spacingSm),
 
               Expanded(
                 child: Text(
-                  'Toplam çözüm geçmişi',
-                  style: TextStyle(
+                  AppLocalizations.of(context).totalSolutionHistory,
+                  style: const TextStyle(
                     color: _secondaryText,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -273,9 +278,10 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
           if (provider.historyLoading) ...[
             const SizedBox(height: AppTheme.spacingMd),
 
-            const ProfileRefreshNotice(
+            ProfileRefreshNotice(
               isRefreshing: true,
-              refreshingMessage: 'Çözüm geçmişi yenileniyor...',
+              refreshingMessage: AppLocalizations.of(context)
+                  .solutionHistoryRefreshing,
             ),
           ],
         ],
@@ -292,7 +298,8 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
 
         final totalText = Text(
           _formatNumber(total),
-          semanticsLabel: 'Toplam ${_formatNumber(total)} çözüm kaydı',
+          semanticsLabel: AppLocalizations.of(context)
+              .totalSolutionRecords(_formatNumber(total)),
           style: const TextStyle(
             color: _gold,
             fontSize: 32,
@@ -301,8 +308,10 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
         );
 
         final loadedText = Text(
-          '${_formatNumber(loaded)} / '
-          '${_formatNumber(total)} kayıt gösteriliyor',
+          AppLocalizations.of(context).displayedHistoryRecords(
+            _formatNumber(loaded),
+            _formatNumber(total),
+          ),
           textAlign: compact ? TextAlign.start : TextAlign.end,
           style: const TextStyle(color: _mutedText, fontSize: 12),
         );
@@ -361,7 +370,7 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
             minHeight: 7,
             color: _gold,
             backgroundColor: _border,
-            semanticsLabel: 'Yüklenen geçmiş kayıtları',
+            semanticsLabel: AppLocalizations.of(context).loadedHistoryRecords,
             semanticsValue: '$loaded / $total',
           ),
         );
@@ -393,10 +402,10 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
 
   Widget _buildHistoryFooter(ProfileProvider provider) {
     if (provider.historyLoadingMore) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppTheme.spacingLg),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingLg),
         child: ProfileLoadingState(
-          title: 'Sonraki kayıtlar yükleniyor...',
+          title: AppLocalizations.of(context).nextRecordsLoading,
           compact: true,
         ),
       );
@@ -417,9 +426,9 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
           error: error,
           errorTitle: paginationFailed
               ? (page == null
-                    ? 'Sonraki sayfa yüklenemedi'
-                    : '$page. sayfa yüklenemedi')
-              : 'Çözüm geçmişi güncellenemedi',
+                    ? AppLocalizations.of(context).nextPageLoadFailed
+                    : AppLocalizations.of(context).historyPageLoadFailed(page))
+              : AppLocalizations.of(context).solutionHistoryRefreshFailed,
           onRetry: _retryHistory,
         ),
       );
@@ -448,18 +457,21 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
               ),
             ),
             icon: const Icon(Icons.keyboard_arrow_down),
-            label: const Text('Daha Fazla Yükle', textAlign: TextAlign.center),
+            label: Text(
+              AppLocalizations.of(context).loadMore,
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       );
     }
 
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: AppTheme.spacingXl),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingXl),
       child: Center(
         child: Column(
           children: [
-            ExcludeSemantics(
+            const ExcludeSemantics(
               child: Icon(
                 Icons.check_circle_outline_rounded,
                 color: _mutedText,
@@ -467,12 +479,12 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
               ),
             ),
 
-            SizedBox(height: AppTheme.spacingSm),
+            const SizedBox(height: AppTheme.spacingSm),
 
             Text(
-              'Tüm çözüm geçmişi gösteriliyor.',
+              AppLocalizations.of(context).allHistoryDisplayed,
               textAlign: TextAlign.center,
-              style: TextStyle(color: _mutedText, fontSize: 12),
+              style: const TextStyle(color: _mutedText, fontSize: 12),
             ),
           ],
         ),
@@ -492,23 +504,25 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
     final Widget state;
 
     if (provider.historyLoading) {
-      state = const ProfileLoadingState(title: 'Çözüm geçmişi yükleniyor...');
+      state = ProfileLoadingState(
+        title: AppLocalizations.of(context).solutionHistoryLoading,
+      );
     } else if (error != null) {
       state = ProfileErrorState(
-        title: 'Çözüm geçmişi alınamadı',
+        title: AppLocalizations.of(context).solutionHistoryLoadFailed,
         message: error,
         onRetry: _retryHistory,
       );
     } else if (provider.historyLoaded) {
-      state = const ProfileEmptyState(
-        title: 'Henüz çözüm geçmişi yok',
-        message: 'Bulmacaları çözdükçe kayıtların burada görünecek.',
+      state = ProfileEmptyState(
+        title: AppLocalizations.of(context).noSolutionHistoryYet,
+        message: AppLocalizations.of(context).solutionHistoryEmptyDescription,
         icon: Icons.history,
       );
     } else {
       state = ProfileErrorState(
-        title: 'Çözüm geçmişi henüz yüklenmedi',
-        message: 'Kayıtlarını görmek için geçmişi yükle.',
+        title: AppLocalizations.of(context).solutionHistoryNotLoaded,
+        message: AppLocalizations.of(context).loadHistoryDescription,
         onRetry: _refresh,
       );
     }

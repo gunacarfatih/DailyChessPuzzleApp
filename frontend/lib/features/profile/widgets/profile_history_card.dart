@@ -1,3 +1,6 @@
+import '../../../core/localization/chess_theme_localizer.dart';
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -30,11 +33,13 @@ class ProfileHistoryCard extends StatelessWidget {
   // PUZZLE DIFFICULTY
   // ---------------------------------------------------------
 
-  String get _difficultyName {
-    if (item.rating <= 1000) return 'Kolay';
-    if (item.rating <= 2000) return 'Orta';
+  String _difficultyName(BuildContext context) {
+    if (item.rating <= 1000) return AppLocalizations.of(context).difficultyEasy;
+    if (item.rating <= 2000) {
+      return AppLocalizations.of(context).difficultyMedium;
+    }
 
-    return 'Zor';
+    return AppLocalizations.of(context).difficultyHard;
   }
 
   Color get _difficultyColor {
@@ -46,11 +51,11 @@ class ProfileHistoryCard extends StatelessWidget {
 
   Color get _kindColor => item.isBonus ? _purple : _gold;
 
-  String get _kindName {
-    if (item.isBonus) return 'Bonus bulmaca';
-    if (item.isDaily) return 'Günlük bulmaca';
+  String _kindName(BuildContext context) {
+    if (item.isBonus) return AppLocalizations.of(context).bonusPuzzle;
+    if (item.isDaily) return AppLocalizations.of(context).dailyPuzzle;
 
-    return 'Bulmaca';
+    return AppLocalizations.of(context).puzzle;
   }
 
   // ---------------------------------------------------------
@@ -81,7 +86,7 @@ class ProfileHistoryCard extends StatelessWidget {
                 if (item.isPerfect) ...[
                   const SizedBox(height: AppTheme.spacingMd),
 
-                  _buildPerfectIndicator(),
+                  _buildPerfectIndicator(context),
                 ],
 
                 const SizedBox(height: AppTheme.spacingLg),
@@ -90,12 +95,12 @@ class ProfileHistoryCard extends StatelessWidget {
 
                 const SizedBox(height: AppTheme.spacingLg),
 
-                _buildSolutionDetails(),
+                _buildSolutionDetails(context),
 
                 if (item.themeList.isNotEmpty) ...[
                   const SizedBox(height: AppTheme.spacingLg),
 
-                  _buildThemes(),
+                  _buildThemes(context),
                 ],
               ],
             ),
@@ -103,7 +108,7 @@ class ProfileHistoryCard extends StatelessWidget {
 
           const Divider(height: 1, color: _border),
 
-          _buildWatchButton(),
+          _buildWatchButton(context),
         ],
       ),
     );
@@ -148,7 +153,7 @@ class ProfileHistoryCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _kindName,
+                    _kindName(context),
                     style: const TextStyle(
                       color: _primaryText,
                       fontSize: 15,
@@ -166,7 +171,7 @@ class ProfileHistoryCard extends StatelessWidget {
                   if (compact) ...[
                     const SizedBox(height: AppTheme.spacingSm),
 
-                    _buildDifficultyInformation(compact: true),
+                    _buildDifficultyInformation(context, compact: true),
                   ],
                 ],
               ),
@@ -175,7 +180,7 @@ class ProfileHistoryCard extends StatelessWidget {
             if (!compact) ...[
               const SizedBox(width: AppTheme.spacingSm),
 
-              _buildDifficultyInformation(),
+              _buildDifficultyInformation(context),
             ],
           ],
         );
@@ -183,7 +188,10 @@ class ProfileHistoryCard extends StatelessWidget {
     );
   }
 
-  Widget _buildDifficultyInformation({bool compact = false}) {
+  Widget _buildDifficultyInformation(
+    BuildContext context, {
+    bool compact = false,
+  }) {
     return Column(
       crossAxisAlignment: compact
           ? CrossAxisAlignment.start
@@ -196,8 +204,9 @@ class ProfileHistoryCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppTheme.smallRadius),
           ),
           child: Text(
-            _difficultyName,
-            semanticsLabel: 'Zorluk: $_difficultyName',
+            _difficultyName(context),
+            semanticsLabel: AppLocalizations.of(context)
+                .difficultyValue(_difficultyName(context)),
             style: TextStyle(
               color: _difficultyColor,
               fontSize: 12,
@@ -209,8 +218,9 @@ class ProfileHistoryCard extends StatelessWidget {
         const SizedBox(height: AppTheme.spacingXs),
 
         Text(
-          '${item.rating} rating',
-          semanticsLabel: 'Bulmaca reytingi ${item.rating}',
+          AppLocalizations.of(context).puzzleRatingValue(item.rating),
+          semanticsLabel: AppLocalizations.of(context)
+              .puzzleRatingValue(item.rating),
           style: const TextStyle(color: _mutedText, fontSize: 11),
         ),
       ],
@@ -221,20 +231,20 @@ class ProfileHistoryCard extends StatelessWidget {
   // PERFECT SOLUTION
   // ---------------------------------------------------------
 
-  Widget _buildPerfectIndicator() {
-    return const Row(
+  Widget _buildPerfectIndicator(BuildContext context) {
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        ExcludeSemantics(
+        const ExcludeSemantics(
           child: Icon(Icons.verified_rounded, color: _green, size: 17),
         ),
 
-        SizedBox(width: AppTheme.spacingSm),
+        const SizedBox(width: AppTheme.spacingSm),
 
         Expanded(
           child: Text(
-            'Kusursuz çözüm',
-            style: TextStyle(
+            AppLocalizations.of(context).perfectSolution,
+            style: const TextStyle(
               color: _green,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -257,14 +267,14 @@ class ProfileHistoryCard extends StatelessWidget {
         final compact = constraints.maxWidth < 240 || textScale > 1.5;
 
         final scoreTile = _buildMetricTile(
-          label: 'Puan',
+          label: AppLocalizations.of(context).score,
           value: _formatNumber(item.displayScore),
           icon: Icons.stars_rounded,
           color: _gold,
         );
 
         final xpTile = _buildMetricTile(
-          label: 'Kazanılan XP',
+          label: AppLocalizations.of(context).earnedXp,
           value: item.hasEarnedXp ? '+${_formatNumber(item.xp)}' : '0',
           icon: Icons.auto_awesome_rounded,
           color: item.hasEarnedXp ? _green : _mutedText,
@@ -364,7 +374,7 @@ class ProfileHistoryCard extends StatelessWidget {
   // SOLUTION DETAILS
   // ---------------------------------------------------------
 
-  Widget _buildSolutionDetails() {
+  Widget _buildSolutionDetails(BuildContext context) {
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       spacing: AppTheme.spacingMd,
@@ -374,24 +384,27 @@ class ProfileHistoryCard extends StatelessWidget {
           icon: Icons.timer_outlined,
           label: _formatDuration(item.seconds),
           color: _mutedText,
-          semanticLabel: 'Çözüm süresi: ${_formatDuration(item.seconds)}',
+          semanticLabel: AppLocalizations.of(context)
+              .solutionDurationValue(_formatDuration(item.seconds)),
         ),
 
         _buildDetail(
           icon: item.wrongMoves == 0
               ? Icons.check_circle_outline_rounded
               : Icons.cancel_outlined,
-          label: '${item.wrongMoves} hata',
+          label: AppLocalizations.of(context).wrongMoveCount(item.wrongMoves),
           color: item.wrongMoves == 0 ? _green : _red,
         ),
 
         _buildDetail(
           icon: Icons.lightbulb_outline_rounded,
-          label: item.usedHint ? 'İpucu: Var' : 'İpucu: Yok',
+          label: item.usedHint
+              ? AppLocalizations.of(context).hintAvailable
+              : AppLocalizations.of(context).hintUnavailable,
           color: item.usedHint ? _gold : _green,
           semanticLabel: item.usedHint
-              ? 'İpucu kullanıldı'
-              : 'İpucu kullanılmadı',
+              ? AppLocalizations.of(context).hintUsed
+              : AppLocalizations.of(context).hintUnavailable,
         ),
       ],
     );
@@ -430,15 +443,15 @@ class ProfileHistoryCard extends StatelessWidget {
   // PUZZLE THEMES
   // ---------------------------------------------------------
 
-  Widget _buildThemes() {
+  Widget _buildThemes(BuildContext context) {
     final themes = item.themeList.toSet().toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Bulmaca temaları',
-          style: TextStyle(color: _mutedText, fontSize: 11),
+        Text(
+          AppLocalizations.of(context).puzzleThemes,
+          style: const TextStyle(color: _mutedText, fontSize: 11),
         ),
 
         const SizedBox(height: AppTheme.spacingSm),
@@ -455,7 +468,7 @@ class ProfileHistoryCard extends StatelessWidget {
                 border: Border.all(color: _border),
               ),
               child: Text(
-                _formatTheme(theme),
+                ChessThemeLocalizer.nameOf(AppLocalizations.of(context), theme),
                 style: const TextStyle(color: _secondaryText, fontSize: 11),
               ),
             );
@@ -469,7 +482,7 @@ class ProfileHistoryCard extends StatelessWidget {
   // WATCH BUTTON
   // ---------------------------------------------------------
 
-  Widget _buildWatchButton() {
+  Widget _buildWatchButton(BuildContext context) {
     const borderRadius = BorderRadius.vertical(
       bottom: Radius.circular(AppTheme.largeRadius),
     );
@@ -484,16 +497,18 @@ class ProfileHistoryCard extends StatelessWidget {
           onTap: onWatch,
           borderRadius: borderRadius,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: AppTheme.minimumTouchSize),
+            constraints: const BoxConstraints(
+              minHeight: AppTheme.minimumTouchSize,
+            ),
             child: Padding(
-              padding: EdgeInsets.symmetric(
+              padding: const EdgeInsets.symmetric(
                 horizontal: AppTheme.spacingLg,
                 vertical: AppTheme.spacingMd,
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  ExcludeSemantics(
+                  const ExcludeSemantics(
                     child: Icon(
                       Icons.play_circle_outline_rounded,
                       color: _gold,
@@ -501,12 +516,12 @@ class ProfileHistoryCard extends StatelessWidget {
                     ),
                   ),
 
-                  SizedBox(width: AppTheme.spacingMd),
+                  const SizedBox(width: AppTheme.spacingMd),
 
                   Expanded(
                     child: Text(
-                      'Çözümü tekrar izle',
-                      style: TextStyle(
+                      AppLocalizations.of(context).watchSolutionAgain,
+                      style: const TextStyle(
                         color: _gold,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -514,9 +529,9 @@ class ProfileHistoryCard extends StatelessWidget {
                     ),
                   ),
 
-                  SizedBox(width: AppTheme.spacingSm),
+                  const SizedBox(width: AppTheme.spacingSm),
 
-                  ExcludeSemantics(
+                  const ExcludeSemantics(
                     child: Icon(
                       Icons.chevron_right_rounded,
                       color: _gold,
@@ -572,71 +587,5 @@ class ProfileHistoryCard extends StatelessWidget {
     return remainingMinutes == 0
         ? '$hours sa'
         : '$hours sa $remainingMinutes dk';
-  }
-
-  String _formatTheme(String theme) {
-    const translations = <String, String>{
-      'advantage': 'Avantaj',
-      'anastasiaMate': 'Anastasia matı',
-      'arabianMate': 'Arap matı',
-      'attackingF2F7': 'f2/f7 saldırısı',
-      'attraction': 'Çekme',
-      'backRankMate': 'Son sıra matı',
-      'bishopEndgame': 'Fil oyun sonu',
-      'bodenMate': 'Boden matı',
-      'capturingDefender': 'Savunucuyu alma',
-      'castling': 'Rok',
-      'clearance': 'Hat açma',
-      'crushing': 'Ezici avantaj',
-      'defensiveMove': 'Savunma hamlesi',
-      'deflection': 'Saptırma',
-      'discoveredAttack': 'Açarak saldırı',
-      'doubleBishopMate': 'Çift fil matı',
-      'doubleCheck': 'Çifte şah',
-      'dovetailMate': 'Kırlangıç kuyruğu matı',
-      'endgame': 'Oyun sonu',
-      'enPassant': 'Geçerken alma',
-      'equality': 'Eşitlik',
-      'exposedKing': 'Savunmasız şah',
-      'fork': 'Çatal',
-      'hangingPiece': 'Boşta taş',
-      'hookMate': 'Kanca matı',
-      'interference': 'Hat kesme',
-      'intermezzo': 'Ara hamle',
-      'kingsideAttack': 'Şah kanadı saldırısı',
-      'knightEndgame': 'At oyun sonu',
-      'long': 'Uzun çözüm',
-      'master': 'Usta oyunu',
-      'masterVsMaster': 'Ustalar arası oyun',
-      'mate': 'Mat',
-      'mateIn1': '1 hamlede mat',
-      'mateIn2': '2 hamlede mat',
-      'mateIn3': '3 hamlede mat',
-      'mateIn4': '4 hamlede mat',
-      'mateIn5': '5 veya daha fazla hamlede mat',
-      'middlegame': 'Oyun ortası',
-      'oneMove': 'Tek hamle',
-      'opening': 'Açılış',
-      'pawnEndgame': 'Piyon oyun sonu',
-      'pin': 'Açmaz',
-      'promotion': 'Terfi',
-      'queenEndgame': 'Vezir oyun sonu',
-      'queenRookEndgame': 'Vezir ve kale oyun sonu',
-      'queensideAttack': 'Vezir kanadı saldırısı',
-      'quietMove': 'Sessiz hamle',
-      'rookEndgame': 'Kale oyun sonu',
-      'sacrifice': 'Feda',
-      'short': 'Kısa çözüm',
-      'skewer': 'Şiş',
-      'smotheredMate': 'Boğmaca matı',
-      'superGM': 'Süper büyükusta oyunu',
-      'trappedPiece': 'Sıkışmış taş',
-      'underPromotion': 'Eksik terfi',
-      'veryLong': 'Çok uzun çözüm',
-      'xRayAttack': 'Röntgen saldırısı',
-      'zugzwang': 'Zugzwang',
-    };
-
-    return translations[theme] ?? theme;
   }
 }

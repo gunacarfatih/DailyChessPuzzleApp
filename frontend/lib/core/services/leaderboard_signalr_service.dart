@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 
 import '../constants/api_constants.dart';
-import '../storage/auth_storage.dart';
+import '../constants/country_catalog.dart';
 
 class LeaderboardUpdateEvent {
   final String period;
@@ -38,6 +38,22 @@ class LeaderboardSignalRService {
   Future<void> _operationQueue = Future<void>.value();
 
   String? _subscribedCountry;
+
+  String _desiredCountry = '';
+
+  Future<void> setCountryCode(String? countryCode) {
+    return _enqueue(() async {
+      _desiredCountry = CountryCatalog.normalize(countryCode) ?? '';
+
+      final connection = _connection;
+
+      if (connection == null || !isConnected) {
+        return;
+      }
+
+      await _joinAllLeaderboards(connection);
+    });
+  }
 
   static const Set<String> _supportedPeriods = {
     'daily',
@@ -210,9 +226,7 @@ class LeaderboardSignalRService {
       return;
     }
 
-    final storedCountry = await AuthStorage.instance.getCountryCode();
-
-    final countryCode = storedCountry?.trim().toUpperCase() ?? '';
+    final countryCode = _desiredCountry;
 
     final previousCountry = _subscribedCountry;
 

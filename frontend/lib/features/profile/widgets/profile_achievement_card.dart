@@ -1,3 +1,6 @@
+import '../localization/achievement_localizer.dart';
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -108,7 +111,7 @@ class ProfileAchievementCard extends StatelessWidget {
           if (unlocked) ...[
             const SizedBox(height: AppTheme.spacingMd),
 
-            _buildUnlockedInformation(),
+            _buildUnlockedInformation(context),
           ],
         ],
       ),
@@ -149,7 +152,10 @@ class ProfileAchievementCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    achievement.title,
+                    AchievementLocalizer.title(
+                      AppLocalizations.of(context),
+                      achievement,
+                    ),
                     style: TextStyle(
                       color: unlocked
                           ? const Color(0xFFE8C85A)
@@ -162,7 +168,10 @@ class ProfileAchievementCard extends StatelessWidget {
                   const SizedBox(height: 5),
 
                   Text(
-                    achievement.description,
+                    AchievementLocalizer.description(
+                      AppLocalizations.of(context),
+                      achievement,
+                    ),
                     style: const TextStyle(
                       color: _secondaryText,
                       fontSize: 12,
@@ -173,7 +182,7 @@ class ProfileAchievementCard extends StatelessWidget {
                   if (compact) ...[
                     const SizedBox(height: AppTheme.spacingSm),
 
-                    _buildStatusIcon(accentColor),
+                    _buildStatusIcon(context, accentColor),
                   ],
                 ],
               ),
@@ -182,7 +191,7 @@ class ProfileAchievementCard extends StatelessWidget {
             if (!compact) ...[
               const SizedBox(width: 10),
 
-              _buildStatusIcon(accentColor),
+              _buildStatusIcon(context, accentColor),
             ],
           ],
         );
@@ -190,14 +199,16 @@ class ProfileAchievementCard extends StatelessWidget {
     );
   }
 
-  Widget _buildStatusIcon(Color accentColor) {
+  Widget _buildStatusIcon(BuildContext context, Color accentColor) {
     final unlocked = achievement.unlocked;
 
     return Icon(
       unlocked ? Icons.check_circle_rounded : Icons.lock_outline_rounded,
       color: accentColor,
       size: 22,
-      semanticLabel: unlocked ? 'Kazanıldı' : 'Kilitli',
+      semanticLabel: unlocked
+          ? AppLocalizations.of(context).filterUnlocked
+          : AppLocalizations.of(context).filterLocked,
     );
   }
 
@@ -227,8 +238,10 @@ class ProfileAchievementCard extends StatelessWidget {
                 minHeight: 7,
                 backgroundColor: _border,
                 valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-                semanticsLabel: 'Başarım ilerlemesi',
-                semanticsValue: 'Yüzde $percentage',
+                semanticsLabel: AppLocalizations.of(context)
+                    .achievementProgress,
+                semanticsValue: AppLocalizations.of(context)
+                    .percentageValue(percentage),
               ),
             );
           },
@@ -270,7 +283,7 @@ class ProfileAchievementCard extends StatelessWidget {
     );
   }
 
-  Widget _buildUnlockedInformation() {
+  Widget _buildUnlockedInformation(BuildContext context) {
     final unlockedAt = achievement.unlockedAtUtc;
 
     return Row(
@@ -289,8 +302,9 @@ class ProfileAchievementCard extends StatelessWidget {
         Expanded(
           child: Text(
             unlockedAt == null
-                ? 'Başarım kazanıldı'
-                : 'Kazanıldı: ${_formatDate(unlockedAt)}',
+                ? AppLocalizations.of(context).achievementUnlocked
+                : AppLocalizations.of(context)
+                      .achievementUnlockedOn(_formatDate(unlockedAt)),
             style: const TextStyle(
               color: AppTheme.secondaryColor,
               fontSize: 11,

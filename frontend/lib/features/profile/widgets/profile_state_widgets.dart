@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -9,13 +11,13 @@ const _warning = AppTheme.warningColor;
 
 /// İlk veri yüklenirken gösterilir.
 class ProfileLoadingState extends StatelessWidget {
-  final String title;
+  final String? title;
   final String? message;
   final bool compact;
 
   const ProfileLoadingState({
     super.key,
-    this.title = 'Bilgiler yükleniyor...',
+    this.title,
     this.message,
     this.compact = false,
   });
@@ -37,7 +39,7 @@ class ProfileLoadingState extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            title,
+            title ?? AppLocalizations.of(context).informationLoading,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: compact ? 13 : 16,
@@ -65,7 +67,7 @@ class ProfileLoadingState extends StatelessWidget {
 
 /// İlk yükleme başarısız olduğunda gösterilir.
 class ProfileErrorState extends StatelessWidget {
-  final String title;
+  final String? title;
   final String message;
   final VoidCallback? onRetry;
   final bool isRetrying;
@@ -74,7 +76,7 @@ class ProfileErrorState extends StatelessWidget {
 
   const ProfileErrorState({
     super.key,
-    this.title = 'Bilgiler alınamadı',
+    this.title,
     required this.message,
     this.onRetry,
     this.isRetrying = false,
@@ -92,7 +94,7 @@ class ProfileErrorState extends StatelessWidget {
           _StateIcon(icon: icon, color: _warning, compact: compact),
           const SizedBox(height: 16),
           Text(
-            title,
+            title ?? AppLocalizations.of(context).informationLoadFailed,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white,
@@ -193,18 +195,18 @@ class ProfileRefreshNotice extends StatelessWidget {
   final bool isRefreshing;
   final String? error;
   final VoidCallback? onRetry;
-  final String refreshingMessage;
-  final String errorTitle;
-  final String cachedDataMessage;
+  final String? refreshingMessage;
+  final String? errorTitle;
+  final String? cachedDataMessage;
 
   const ProfileRefreshNotice({
     super.key,
     required this.isRefreshing,
     this.error,
     this.onRetry,
-    this.refreshingMessage = 'Bilgiler güncelleniyor...',
-    this.errorTitle = 'Bilgiler güncellenemedi',
-    this.cachedDataMessage = 'Son alınan bilgiler gösteriliyor.',
+    this.refreshingMessage,
+    this.errorTitle,
+    this.cachedDataMessage,
   });
 
   @override
@@ -231,7 +233,8 @@ class ProfileRefreshNotice extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    refreshingMessage,
+                    refreshingMessage ??
+                        AppLocalizations.of(context).informationRefreshing,
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 12,
@@ -270,7 +273,8 @@ class ProfileRefreshNotice extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  errorTitle,
+                  errorTitle ??
+                      AppLocalizations.of(context).informationRefreshFailed,
                   style: const TextStyle(
                     color: _warning,
                     fontSize: 13,
@@ -288,7 +292,8 @@ class ProfileRefreshNotice extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  cachedDataMessage,
+                  cachedDataMessage ??
+                      AppLocalizations.of(context).cachedDataDescription,
                   style: const TextStyle(
                     color: AppTheme.textMutedColor,
                     fontSize: 12,
@@ -300,7 +305,7 @@ class ProfileRefreshNotice extends StatelessWidget {
                   TextButton.icon(
                     onPressed: onRetry,
                     icon: const Icon(Icons.refresh, size: 17),
-                    label: const Text('Tekrar Dene'),
+                    label: Text(AppLocalizations.of(context).retry),
                     style: TextButton.styleFrom(foregroundColor: _gold),
                   ),
                 ],
@@ -383,7 +388,11 @@ class _RetryButton extends StatelessWidget {
               child: CircularProgressIndicator(color: _gold, strokeWidth: 2),
             )
           : const Icon(Icons.refresh, size: 18),
-      label: Text(isRetrying ? 'Yeniden deneniyor...' : 'Tekrar Dene'),
+      label: Text(
+        isRetrying
+            ? AppLocalizations.of(context).retrying
+            : AppLocalizations.of(context).retry,
+      ),
       style: _outlinedButtonStyle(),
     );
   }

@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -34,7 +36,7 @@ class ProfileStreakCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeader(isActive),
+          _buildHeader(context, isActive),
 
           const SizedBox(height: 20),
 
@@ -42,7 +44,8 @@ class ProfileStreakCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _buildStreakMetric(
-                  title: 'Güncel seri',
+                  context: context,
+                  title: AppLocalizations.of(context).currentStreak,
                   days: current,
                   icon: Icons.local_fire_department_rounded,
                   color: isActive ? _orange : AppTheme.textMutedColor,
@@ -53,7 +56,8 @@ class ProfileStreakCard extends StatelessWidget {
 
               Expanded(
                 child: _buildStreakMetric(
-                  title: 'En uzun seri',
+                  context: context,
+                  title: AppLocalizations.of(context).bestStreak,
                   days: best,
                   icon: Icons.emoji_events_rounded,
                   color: _gold,
@@ -68,9 +72,9 @@ class ProfileStreakCard extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          const Text(
-            'Seri ödülleri',
-            style: TextStyle(
+          Text(
+            AppLocalizations.of(context).streakRewards,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -99,7 +103,7 @@ class ProfileStreakCard extends StatelessWidget {
 
           const SizedBox(height: 16),
 
-          _buildFooter(),
+          _buildFooter(context),
         ],
       ),
     );
@@ -109,7 +113,7 @@ class ProfileStreakCard extends StatelessWidget {
   // HEADER
   // ---------------------------------------------------------
 
-  Widget _buildHeader(bool isActive) {
+  Widget _buildHeader(BuildContext context, bool isActive) {
     final accent = isActive ? _orange : AppTheme.textMutedColor;
 
     return Row(
@@ -134,9 +138,9 @@ class ProfileStreakCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Çözüm Serisi',
-                style: TextStyle(
+              Text(
+                AppLocalizations.of(context).solutionStreak,
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -146,7 +150,9 @@ class ProfileStreakCard extends StatelessWidget {
               const SizedBox(height: 5),
 
               Text(
-                isActive ? 'Serini devam ettir!' : 'Yeni bir seri başlat!',
+                isActive
+                    ? AppLocalizations.of(context).keepStreakGoing
+                    : AppLocalizations.of(context).startNewStreak,
                 style: const TextStyle(
                   color: AppTheme.textSecondaryColor,
                   fontSize: 12,
@@ -158,12 +164,12 @@ class ProfileStreakCard extends StatelessWidget {
 
         const SizedBox(width: 8),
 
-        _buildStatusBadge(isActive),
+        _buildStatusBadge(context, isActive),
       ],
     );
   }
 
-  Widget _buildStatusBadge(bool isActive) {
+  Widget _buildStatusBadge(BuildContext context, bool isActive) {
     final color = isActive ? _green : AppTheme.textMutedColor;
 
     return Container(
@@ -174,7 +180,9 @@ class ProfileStreakCard extends StatelessWidget {
         border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Text(
-        isActive ? 'Aktif' : 'Pasif',
+        isActive
+            ? AppLocalizations.of(context).statusActive
+            : AppLocalizations.of(context).statusInactive,
         style: TextStyle(
           color: color,
           fontSize: 10,
@@ -189,6 +197,7 @@ class ProfileStreakCard extends StatelessWidget {
   // ---------------------------------------------------------
 
   Widget _buildStreakMetric({
+    required BuildContext context,
     required String title,
     required int days,
     required IconData icon,
@@ -210,7 +219,7 @@ class ProfileStreakCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              '$days gün',
+              AppLocalizations.of(context).streakDays(days),
               style: TextStyle(
                 color: color,
                 fontSize: 24,
@@ -295,7 +304,7 @@ class ProfileStreakCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$target günlük seri',
+                      AppLocalizations.of(context).streakTarget(target),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
@@ -307,8 +316,9 @@ class ProfileStreakCard extends StatelessWidget {
 
                     Text(
                       isUnlocked
-                          ? 'Ödül kazanıldı'
-                          : '$remainingDays gün kaldı',
+                          ? AppLocalizations.of(context).rewardUnlocked
+                          : AppLocalizations.of(context)
+                                .streakRemainingDays(remainingDays),
                       style: TextStyle(
                         color: isUnlocked ? _green : AppTheme.textMutedColor,
                         fontSize: 11,
@@ -347,8 +357,10 @@ class ProfileStreakCard extends StatelessWidget {
                   minHeight: 7,
                   color: accent,
                   backgroundColor: Colors.white12,
-                  semanticsLabel: '$target günlük seri ödülü',
-                  semanticsValue: '$completedDays / $target gün',
+                  semanticsLabel: AppLocalizations.of(context)
+                      .streakRewardTarget(target),
+                  semanticsValue: AppLocalizations.of(context)
+                      .streakRewardProgress(completedDays, target),
                 ),
               );
             },
@@ -359,7 +371,8 @@ class ProfileStreakCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                '$completedDays / $target gün',
+                AppLocalizations.of(context)
+                    .streakRewardProgress(completedDays, target),
                 style: const TextStyle(
                   color: AppTheme.textMutedColor,
                   fontSize: 11,
@@ -387,7 +400,7 @@ class ProfileStreakCard extends StatelessWidget {
   // FOOTER
   // ---------------------------------------------------------
 
-  Widget _buildFooter() {
+  Widget _buildFooter(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -399,11 +412,10 @@ class ProfileStreakCard extends StatelessWidget {
 
         const SizedBox(width: 8),
 
-        const Expanded(
+        Expanded(
           child: Text(
-            'Günlük bulmacaları art arda çözerek serini artır. '
-            'Seri ödülleri her hesap için yalnızca bir kez kazanılır.',
-            style: TextStyle(
+            AppLocalizations.of(context).streakRewardsDescription,
+            style: const TextStyle(
               color: AppTheme.textMutedColor,
               fontSize: 11,
               height: 1.5,

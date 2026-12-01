@@ -1,3 +1,4 @@
+
 name: daily_chess_puzzle
 description: "Checkrix - Think. Solve. Master."
 
@@ -12,6 +13,11 @@ dependencies:
   flutter:
     sdk: flutter
 
+  flutter_localizations:
+    sdk: flutter
+
+  intl: any
+
   cupertino_icons: ^1.0.8
   dio: ^5.11.1
   shared_preferences: ^2.5.6
@@ -20,9 +26,6 @@ dependencies:
   dartchess: ^0.15.0
   flutter_secure_storage: ^11.2.0
   google_sign_in: ^7.2.0
-  geolocator: ^14.1.2
-  geocoding: ^5.0.1
-
   signalr_netcore: ^1.4.4
   provider: ^6.1.5+1
 
@@ -44,11 +47,12 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
-
+  generate: true
   assets:
     - assets/branding/app_icon.png
     - assets/branding/splash_screen.png
     - assets/branding/checkrix_logo.png
+    - licenses/UNICODE-CLDR-LICENSE.txt
 
 flutter_native_splash:
   color: "#101A17"

@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -31,14 +33,18 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
     if (!mounted) return;
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message ?? 'İstek gönderilemedi.')),
+        SnackBar(
+          content: Text(
+            result.message ?? AppLocalizations.of(context).requestSendFailed,
+          ),
+        ),
       );
       return;
     }
     setState(() => _codeRequested = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Hesap varsa sıfırlama kodu e-postayla gönderildi.'),
+      SnackBar(
+        content: Text(AppLocalizations.of(context).passwordResetCodeSent),
       ),
     );
   }
@@ -52,14 +58,18 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
     if (!mounted) return;
     if (result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Şifreniz güncellendi. Giriş yapabilirsiniz.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).passwordResetSuccess),
         ),
       );
       Navigator.pop(context);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message ?? 'Şifre sıfırlanamadı.')),
+        SnackBar(
+          content: Text(
+            result.message ?? AppLocalizations.of(context).passwordResetFailed,
+          ),
+        ),
       );
     }
   }
@@ -68,7 +78,7 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthProvider>().isLoading;
     return Scaffold(
-      appBar: AppBar(title: const Text('Şifremi Unuttum')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).forgotPassword)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
@@ -76,7 +86,9 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'E-posta'),
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).email,
+              ),
             ),
             if (_codeRequested) ...[
               const SizedBox(height: 16),
@@ -84,14 +96,16 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
                 controller: _code,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                decoration: const InputDecoration(
-                  labelText: 'E-postadaki 6 haneli kod',
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).emailSixDigitCode,
                 ),
               ),
               TextField(
                 controller: _password,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Yeni şifre'),
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).newPassword,
+                ),
               ),
             ],
             const SizedBox(height: 20),
@@ -101,10 +115,10 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
                   : (_codeRequested ? _resetPassword : _requestCode),
               child: Text(
                 isLoading
-                    ? 'Bekleyin...'
+                    ? AppLocalizations.of(context).pleaseWait
                     : (_codeRequested
-                          ? 'Şifreyi Güncelle'
-                          : 'Sıfırlama Kodu Gönder'),
+                          ? AppLocalizations.of(context).updatePassword
+                          : AppLocalizations.of(context).sendPasswordResetCode),
               ),
             ),
           ],

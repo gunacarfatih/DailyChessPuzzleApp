@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+
+import '../../../l10n/generated/app_localizations.dart';
 
 import '../../../providers/auth_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
@@ -103,32 +106,20 @@ class HomePageState extends State<HomePage> {
     }
   }
 
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  String get _localeName => Localizations.localeOf(context).toString();
+
   String get _formattedDate {
-    const months = [
-      'Ocak',
-      'Şubat',
-      'Mart',
-      'Nisan',
-      'Mayıs',
-      'Haziran',
-      'Temmuz',
-      'Ağustos',
-      'Eylül',
-      'Ekim',
-      'Kasım',
-      'Aralık',
-    ];
-
-    final now = DateTime.now();
-
-    return '${now.day} ${months[now.month - 1]} ${now.year}';
+    return DateFormat.yMMMMd(_localeName).format(DateTime.now());
   }
 
   String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+    return NumberFormat.decimalPattern(_localeName).format(value);
+  }
+
+  String _formatPercent(double value) {
+    return NumberFormat.percentPattern(_localeName).format(value);
   }
 
   @override
@@ -173,7 +164,7 @@ class HomePageState extends State<HomePage> {
                     ),
                   )
                 : const Icon(Icons.refresh),
-            tooltip: 'İstatistikleri yenile',
+            tooltip: _l10n.refreshStatistics,
           ),
           const SizedBox(width: 8),
         ],
@@ -189,10 +180,7 @@ class HomePageState extends State<HomePage> {
             _buildDailyPuzzleCard(),
             const SizedBox(height: 28),
 
-            _buildSectionTitle(
-              'İstatistiklerin',
-              'Satranç yolculuğundaki ilerlemen',
-            ),
+            _buildSectionTitle(_l10n.yourStatistics, _l10n.statisticsSubtitle),
 
             const SizedBox(height: 14),
             _buildStatistics(),
@@ -226,9 +214,9 @@ class HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 10),
-        const Text(
-          'Satranç dünyasına\nhoş geldin!',
-          style: TextStyle(
+        Text(
+          _l10n.homeWelcome,
+          style: const TextStyle(
             fontSize: 29,
             height: 1.2,
             fontWeight: FontWeight.bold,
@@ -236,10 +224,13 @@ class HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 9),
-        const Text(
-          'Bugün kendini geliştir. '
-          'Her hamle seni daha iyi bir oyuncu yapar.',
-          style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.6),
+        Text(
+          _l10n.homeWelcomeDescription,
+          style: const TextStyle(
+            color: Colors.white60,
+            fontSize: 13,
+            height: 1.6,
+          ),
         ),
       ],
     );
@@ -274,9 +265,9 @@ class HomePageState extends State<HomePage> {
                     color: _green.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'GÜNÜN BULMACASI',
-                    style: TextStyle(
+                  child: Text(
+                    _l10n.dailyPuzzle,
+                    style: const TextStyle(
                       fontSize: 10,
                       color: _green,
                       fontWeight: FontWeight.bold,
@@ -296,18 +287,17 @@ class HomePageState extends State<HomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Hamleni bul!',
-                        style: TextStyle(
+                      Text(
+                        _l10n.findYourMove,
+                        style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 9),
-                      const Text(
-                        'Bugünün satranç problemini çöz '
-                        've puanını kazan.',
-                        style: TextStyle(
+                      Text(
+                        _l10n.dailyPuzzleDescription,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: Colors.white70,
                           height: 1.5,
@@ -322,18 +312,18 @@ class HomePageState extends State<HomePage> {
                             vertical: 12,
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Bulmacaya Başla',
-                              style: TextStyle(
+                              _l10n.startPuzzle,
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            SizedBox(width: 7),
-                            Icon(Icons.arrow_forward_rounded, size: 17),
+                            const SizedBox(width: 7),
+                            const Icon(Icons.arrow_forward_rounded, size: 17),
                           ],
                         ),
                       ),
@@ -419,7 +409,7 @@ class HomePageState extends State<HomePage> {
         Expanded(
           child: _buildStatisticCard(
             icon: Icons.stars_rounded,
-            title: 'Toplam Puan',
+            title: _l10n.totalScore,
             value: scoreValue,
             color: _gold,
           ),
@@ -428,7 +418,7 @@ class HomePageState extends State<HomePage> {
         Expanded(
           child: _buildStatisticCard(
             icon: Icons.extension_rounded,
-            title: 'Çözülen',
+            title: _l10n.solvedPuzzles,
             value: solvedValue,
             color: _green,
           ),
@@ -475,14 +465,14 @@ class HomePageState extends State<HomePage> {
 
     if (summary == null) {
       if (profile.summaryLoading) {
-        return const ProfileLoadingState(
-          title: 'Profil ilerlemen yükleniyor...',
+        return ProfileLoadingState(
+          title: _l10n.profileProgressLoading,
           compact: true,
         );
       }
       return ProfileErrorState(
-        title: 'Oyuncu ilerlemesi alınamadı',
-        message: profile.summaryError ?? 'Profil bilgileri henüz yüklenmedi.',
+        title: _l10n.profileProgressError,
+        message: profile.summaryError ?? _l10n.profileNotLoaded,
         compact: true,
         onRetry: () => profile.refresh(forceRefresh: true),
       );
@@ -527,7 +517,7 @@ class HomePageState extends State<HomePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Seviye ${summary.level}',
+                      _l10n.levelNumber(summary.level),
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -557,9 +547,9 @@ class HomePageState extends State<HomePage> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    'Toplam deneyim',
-                    style: TextStyle(color: Colors.white54, fontSize: 10),
+                  Text(
+                    _l10n.totalExperience,
+                    style: const TextStyle(color: Colors.white54, fontSize: 10),
                   ),
                 ],
               ),
@@ -572,12 +562,12 @@ class HomePageState extends State<HomePage> {
             children: [
               Expanded(
                 child: Text(
-                  'Seviye ${summary.level + 1} ilerlemesi',
+                  _l10n.nextLevelProgress(summary.level + 1),
                   style: const TextStyle(color: Colors.white60, fontSize: 11),
                 ),
               ),
               Text(
-                '%${(progress * 100).round()}',
+                _formatPercent(progress),
                 style: const TextStyle(
                   color: _gold,
                   fontWeight: FontWeight.bold,
@@ -616,8 +606,8 @@ class HomePageState extends State<HomePage> {
                 child: _buildProgressMetric(
                   icon: Icons.local_fire_department_rounded,
                   color: const Color(0xFFFFA45B),
-                  value: '${summary.currentStreak} gün',
-                  title: 'Günlük seri',
+                  value: _l10n.streakDays(summary.currentStreak),
+                  title: _l10n.currentStreak,
                 ),
               ),
               const SizedBox(width: 12),
@@ -625,8 +615,8 @@ class HomePageState extends State<HomePage> {
                 child: _buildProgressMetric(
                   icon: Icons.emoji_events_rounded,
                   color: _gold,
-                  value: '${summary.bestStreak} gün',
-                  title: 'En iyi seri',
+                  value: _l10n.streakDays(summary.bestStreak),
+                  title: _l10n.bestStreak,
                 ),
               ),
             ],
@@ -637,7 +627,7 @@ class HomePageState extends State<HomePage> {
             ProfileRefreshNotice(
               isRefreshing: profile.summaryLoading,
               error: profile.summaryError,
-              refreshingMessage: 'Oyuncu ilerlemesi güncelleniyor...',
+              refreshingMessage: _l10n.profileProgressRefreshing,
               onRetry: () => profile.refresh(forceRefresh: true),
             ),
           ],
@@ -726,18 +716,15 @@ class HomePageState extends State<HomePage> {
           ? ProfileRefreshNotice(
               isRefreshing: loading,
               error: error,
-              refreshingMessage: 'Puan ve sıralama güncelleniyor...',
-              errorTitle: 'Puan ve sıralama güncellenemedi',
+              refreshingMessage: _l10n.scoreRankRefreshing,
+              errorTitle: _l10n.scoreRankRefreshFailed,
               onRetry: retry,
             )
           : loading
-          ? const ProfileLoadingState(
-              title: 'Puan ve sıralama yükleniyor...',
-              compact: true,
-            )
+          ? ProfileLoadingState(title: _l10n.scoreRankLoading, compact: true)
           : ProfileErrorState(
-              title: 'Puan ve sıralama alınamadı',
-              message: error ?? 'Bilgiler alınamadı.',
+              title: _l10n.scoreRankLoadFailed,
+              message: error ?? _l10n.informationLoadFailed,
               compact: true,
               onRetry: retry,
             ),
@@ -764,17 +751,17 @@ class HomePageState extends State<HomePage> {
     final String subtitle;
 
     if (isLoading) {
-      subtitle = 'Sıralaman yükleniyor...';
+      subtitle = _l10n.yourRankLoading;
     } else if (rank != null) {
-      subtitle = 'Genel sıralaman: #$rank';
+      subtitle = _l10n.yourGlobalRank(rank);
     } else if (isLoggedIn && data == null) {
       subtitle = leaderboard.errorFor(null, period: 'alltime') != null
-          ? 'Sıralama bilgisi alınamadı.'
-          : 'Sıralama bilgisi henüz yüklenmedi.';
+          ? _l10n.rankLoadFailed
+          : _l10n.rankNotLoaded;
     } else if (isLoggedIn && data != null) {
-      subtitle = 'Henüz sıralama kaydın yok.';
+      subtitle = _l10n.noRankYet;
     } else {
-      subtitle = 'Diğer oyuncularla yarış!';
+      subtitle = _l10n.competeWithPlayers;
     }
 
     return InkWell(
@@ -807,9 +794,12 @@ class HomePageState extends State<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Liderlik Tablosu',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  Text(
+                    _l10n.leaderboard,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
                   ),
                   const SizedBox(height: 5),
                   Text(
@@ -833,25 +823,26 @@ class HomePageState extends State<HomePage> {
         color: const Color(0xFF26382D),
         borderRadius: BorderRadius.circular(17),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.lightbulb_outline_rounded, color: _gold, size: 23),
-          SizedBox(width: 12),
+          const Icon(Icons.lightbulb_outline_rounded, color: _gold, size: 23),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Günün tavsiyesi',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  _l10n.dailyTip,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
-                  'Hamle yapmadan önce rakibinin '
-                  'tehditlerini ve kendi taşlarının '
-                  'güvenliğini kontrol et.',
-                  style: TextStyle(
+                  _l10n.dailyTipDescription,
+                  style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
                     height: 1.5,

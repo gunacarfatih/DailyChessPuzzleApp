@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -116,9 +118,9 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
       backgroundColor: _background,
       appBar: AppBar(
         backgroundColor: _background,
-        title: const Text(
-          'Başarımlar',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          AppLocalizations.of(context).achievements,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
@@ -128,17 +130,20 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
             ),
             onPressed: loading ? null : _refresh,
             icon: loading
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
                       color: _gold,
                       strokeWidth: 2,
-                      semanticsLabel: 'Başarımlar yükleniyor',
+                      semanticsLabel: AppLocalizations.of(context)
+                          .achievementsLoading,
                     ),
                   )
                 : const Icon(Icons.refresh),
-            tooltip: loading ? 'Yükleniyor' : 'Yenile',
+            tooltip: loading
+                ? AppLocalizations.of(context).loading
+                : AppLocalizations.of(context).refresh,
           ),
 
           const SizedBox(width: AppTheme.spacingSm),
@@ -158,15 +163,19 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
                 children: [
                   if (summary == null) ...[
                     if (loading)
-                      const ProfileLoadingState(
-                        title: 'Başarımlar yükleniyor...',
+                      ProfileLoadingState(
+                        title: AppLocalizations.of(context).achievementsLoading,
                       )
                     else
                       ProfileErrorState(
                         title: error == null
-                            ? 'Başarımlar henüz yüklenmedi'
-                            : 'Başarımlar alınamadı',
-                        message: error ?? 'Bilgileri almak için tekrar dene.',
+                            ? AppLocalizations.of(context).achievementsNotLoaded
+                            : AppLocalizations.of(context)
+                                  .achievementsLoadFailed,
+                        message:
+                            error ??
+                            AppLocalizations.of(context)
+                                .achievementsRetryDescription,
                         onRetry: _refresh,
                       ),
                   ] else ...[
@@ -174,8 +183,10 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
                       ProfileRefreshNotice(
                         isRefreshing: loading,
                         error: error,
-                        refreshingMessage: 'Başarımlar güncelleniyor...',
-                        errorTitle: 'Başarımlar güncellenemedi',
+                        refreshingMessage: AppLocalizations.of(context)
+                            .achievementsRefreshing,
+                        errorTitle: AppLocalizations.of(context)
+                            .achievementsRefreshFailed,
                         onRetry: _refresh,
                       ),
 
@@ -253,10 +264,10 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
           Text(
             total <= 0
-                ? 'Henüz başarım bulunmuyor.'
+                ? AppLocalizations.of(context).noAchievementsYet
                 : remaining == 0
-                ? 'Tebrikler! Tüm başarımları kazandın.'
-                : '$remaining başarım keşfedilmeyi bekliyor.',
+                ? AppLocalizations.of(context).allAchievementsUnlocked
+                : AppLocalizations.of(context).remainingAchievements(remaining),
             style: const TextStyle(
               color: _secondaryText,
               fontSize: 12,
@@ -290,9 +301,9 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'BAŞARIM KOLEKSİYONU',
-                    style: TextStyle(
+                  Text(
+                    AppLocalizations.of(context).achievementCollection,
+                    style: const TextStyle(
                       color: _mutedText,
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
@@ -304,8 +315,8 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
                   Text(
                     '$unlocked / $total',
-                    semanticsLabel:
-                        '$total başarımdan $unlocked tanesi kazanıldı',
+                    semanticsLabel: AppLocalizations.of(context)
+                        .achievementUnlockedCount(unlocked, total),
                     style: const TextStyle(
                       color: _gold,
                       fontSize: 27,
@@ -315,9 +326,9 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
                   const SizedBox(height: AppTheme.spacingXs),
 
-                  const Text(
-                    'Kazanılan başarımlar',
-                    style: TextStyle(color: _secondaryText, fontSize: 12),
+                  Text(
+                    AppLocalizations.of(context).unlockedAchievements,
+                    style: const TextStyle(color: _secondaryText, fontSize: 12),
                   ),
 
                   if (compact) ...[
@@ -361,7 +372,8 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
   Widget _buildSummaryPercentage(int percentage) {
     return Text(
       '%$percentage',
-      semanticsLabel: 'Yüzde $percentage tamamlandı',
+      semanticsLabel: AppLocalizations.of(context)
+          .achievementCompletionPercentage(percentage),
       style: const TextStyle(
         color: _gold,
         fontSize: 20,
@@ -391,8 +403,10 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
             minHeight: 10,
             backgroundColor: _border,
             color: _gold,
-            semanticsLabel: 'Toplam başarım ilerlemesi',
-            semanticsValue: 'Yüzde $percentage',
+            semanticsLabel: AppLocalizations.of(context)
+                .totalAchievementProgress,
+            semanticsValue: AppLocalizations.of(context)
+                .percentageValue(percentage),
           ),
         );
       },
@@ -416,19 +430,19 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
       children: [
         _buildFilterChip(
           filter: _AchievementFilter.all,
-          label: 'Tümü',
+          label: AppLocalizations.of(context).filterAll,
           count: achievements.length,
         ),
 
         _buildFilterChip(
           filter: _AchievementFilter.unlocked,
-          label: 'Kazanılan',
+          label: AppLocalizations.of(context).filterUnlocked,
           count: unlocked,
         ),
 
         _buildFilterChip(
           filter: _AchievementFilter.locked,
-          label: 'Kilitli',
+          label: AppLocalizations.of(context).filterLocked,
           count: locked,
         ),
       ],
@@ -485,15 +499,15 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
     switch (_filter) {
       case _AchievementFilter.all:
-        title = 'Tüm başarımlar';
+        title = AppLocalizations.of(context).allAchievements;
         break;
 
       case _AchievementFilter.unlocked:
-        title = 'Kazanılan başarımlar';
+        title = AppLocalizations.of(context).unlockedAchievements;
         break;
 
       case _AchievementFilter.locked:
-        title = 'Kilitli başarımlar';
+        title = AppLocalizations.of(context).lockedAchievements;
         break;
     }
 
@@ -518,7 +532,7 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
           ),
 
           Text(
-            '$count başarım',
+            AppLocalizations.of(context).achievementCount(count),
             style: const TextStyle(color: _mutedText, fontSize: 12),
           ),
         ],
@@ -534,24 +548,24 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
     switch (_filter) {
       case _AchievementFilter.all:
         return ProfileEmptyState(
-          title: 'Başarım bulunmuyor',
-          message: 'Henüz gösterilecek başarım bulunmuyor.',
+          title: AppLocalizations.of(context).noAchievementsFound,
+          message: AppLocalizations.of(context).noAchievementsToDisplay,
           icon: Icons.military_tech_outlined,
-          actionLabel: 'Yenile',
+          actionLabel: AppLocalizations.of(context).refresh,
           onAction: _refresh,
         );
 
       case _AchievementFilter.unlocked:
-        return const ProfileEmptyState(
-          title: 'Henüz başarım kazanmadın',
-          message: 'Bulmacaları çözerek koleksiyonunu oluştur!',
+        return ProfileEmptyState(
+          title: AppLocalizations.of(context).noAchievementsUnlockedYet,
+          message: AppLocalizations.of(context).buildAchievementCollection,
           icon: Icons.emoji_events_outlined,
         );
 
       case _AchievementFilter.locked:
-        return const ProfileEmptyState(
-          title: 'Kilitli başarım bulunmuyor',
-          message: 'Bu filtreye uygun başarım bulunmuyor.',
+        return ProfileEmptyState(
+          title: AppLocalizations.of(context).noLockedAchievements,
+          message: AppLocalizations.of(context).noAchievementsMatchFilter,
           icon: Icons.verified_outlined,
         );
     }

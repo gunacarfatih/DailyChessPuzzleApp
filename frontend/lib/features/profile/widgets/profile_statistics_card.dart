@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -31,7 +33,7 @@ class ProfileStatisticsCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildGeneralPerformance(),
+        _buildGeneralPerformance(context),
 
         const SizedBox(height: 12),
 
@@ -43,7 +45,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        _buildSolutionPerformance(),
+        _buildSolutionPerformance(context),
       ],
     );
   }
@@ -52,7 +54,7 @@ class ProfileStatisticsCard extends StatelessWidget {
   // GENERAL PERFORMANCE
   // ---------------------------------------------------------
 
-  Widget _buildGeneralPerformance() {
+  Widget _buildGeneralPerformance(BuildContext context) {
     final scoreText = totalScore == null
         ? '—'
         : _formatNumber(totalScore!.round());
@@ -62,7 +64,7 @@ class ProfileStatisticsCard extends StatelessWidget {
         : '#${_formatNumber(globalRank!)}';
 
     return _buildSection(
-      title: 'Genel performans',
+      title: AppLocalizations.of(context).generalPerformance,
       icon: Icons.emoji_events_rounded,
       highlighted: true,
       children: [
@@ -70,7 +72,7 @@ class ProfileStatisticsCard extends StatelessWidget {
           children: [
             Expanded(
               child: _buildMetricTile(
-                label: 'Toplam puan',
+                label: AppLocalizations.of(context).totalScore,
                 value: scoreText,
                 icon: Icons.stars_rounded,
                 color: _gold,
@@ -81,7 +83,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
             Expanded(
               child: _buildMetricTile(
-                label: 'Global sıralama',
+                label: AppLocalizations.of(context).globalRanking,
                 value: rankText,
                 icon: Icons.leaderboard_rounded,
                 color: _gold,
@@ -99,7 +101,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
   Widget _buildPuzzleStatistics(BuildContext context) {
     return _buildSection(
-      title: 'Bulmaca istatistikleri',
+      title: AppLocalizations.of(context).puzzleStatistics,
       icon: Icons.extension_rounded,
       children: [
         Container(
@@ -122,10 +124,10 @@ class ProfileStatisticsCard extends StatelessWidget {
 
               const SizedBox(height: 6),
 
-              const Text(
-                'Toplam çözülen bulmaca',
+              Text(
+                AppLocalizations.of(context).totalSolvedPuzzles,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppTheme.textSecondaryColor,
                   fontSize: 12,
                 ),
@@ -140,7 +142,7 @@ class ProfileStatisticsCard extends StatelessWidget {
           children: [
             Expanded(
               child: _buildMetricTile(
-                label: 'Günlük bulmaca',
+                label: AppLocalizations.of(context).dailyPuzzle,
                 value: _formatNumber(summary.dailySolved),
                 icon: Icons.calendar_month_rounded,
                 color: _gold,
@@ -151,7 +153,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
             Expanded(
               child: _buildMetricTile(
-                label: 'Bonus bulmaca',
+                label: AppLocalizations.of(context).bonusPuzzle,
                 value: _formatNumber(summary.bonusSolved),
                 icon: Icons.bolt_rounded,
                 color: _purple,
@@ -188,10 +190,9 @@ class ProfileStatisticsCard extends StatelessWidget {
           curve: Curves.easeOutCubic,
           builder: (context, value, child) {
             return Semantics(
-              label: 'Bulmaca dağılımı',
+              label: AppLocalizations.of(context).puzzleDistribution,
               value:
-                  'Günlük yüzde $dailyPercentage, '
-                  'bonus yüzde $bonusPercentage',
+                  "${AppLocalizations.of(context).dailyPercentage(AppLocalizations.of(context).percentageValue(dailyPercentage))}, ${AppLocalizations.of(context).bonusPercentage(AppLocalizations.of(context).percentageValue(bonusPercentage))}",
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LayoutBuilder(
@@ -221,7 +222,8 @@ class ProfileStatisticsCard extends StatelessWidget {
           children: [
             Expanded(
               child: _buildLegendItem(
-                label: 'Günlük %$dailyPercentage',
+                label: AppLocalizations.of(context)
+                    .dailyPercentage('%$dailyPercentage'),
                 color: _gold,
               ),
             ),
@@ -230,7 +232,8 @@ class ProfileStatisticsCard extends StatelessWidget {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: _buildLegendItem(
-                  label: 'Bonus %$bonusPercentage',
+                  label: AppLocalizations.of(context)
+                      .bonusPercentage('%$bonusPercentage'),
                   color: _purple,
                 ),
               ),
@@ -274,12 +277,12 @@ class ProfileStatisticsCard extends StatelessWidget {
     final total = summary.solved;
 
     return _buildSection(
-      title: 'Çözüm kalitesi',
+      title: AppLocalizations.of(context).solutionQuality,
       icon: Icons.track_changes_rounded,
       children: [
         _buildQualityMetric(
           context: context,
-          label: 'Kusursuz çözüm',
+          label: AppLocalizations.of(context).perfectSolution,
           value: summary.perfect,
           total: total,
           icon: Icons.verified_rounded,
@@ -290,7 +293,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
         _buildQualityMetric(
           context: context,
-          label: 'Hatasız çözüm',
+          label: AppLocalizations.of(context).noWrongSolution,
           value: summary.noWrong,
           total: total,
           icon: Icons.check_circle_outline_rounded,
@@ -301,7 +304,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
         _buildQualityMetric(
           context: context,
-          label: 'İpuçsuz çözüm',
+          label: AppLocalizations.of(context).noHintSolution,
           value: summary.noHint,
           total: total,
           icon: Icons.lightbulb_outline_rounded,
@@ -312,7 +315,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
         _buildQualityMetric(
           context: context,
-          label: 'Zor bulmaca çözümü',
+          label: AppLocalizations.of(context).hardPuzzleSolution,
           value: summary.hardSolved,
           total: total,
           icon: Icons.psychology_rounded,
@@ -321,10 +324,9 @@ class ProfileStatisticsCard extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        const Text(
-          'Bir bulmaca birden fazla çözüm '
-          'kalitesi kategorisine dahil olabilir.',
-          style: TextStyle(
+        Text(
+          AppLocalizations.of(context).solutionQualityDescription,
+          style: const TextStyle(
             color: AppTheme.textMutedColor,
             fontSize: 11,
             height: 1.5,
@@ -395,7 +397,8 @@ class ProfileStatisticsCard extends StatelessWidget {
                 color: color,
                 backgroundColor: Colors.white12,
                 semanticsLabel: label,
-                semanticsValue: 'Yüzde $percentage',
+                semanticsValue: AppLocalizations.of(context)
+                    .percentageValue(percentage),
               ),
             );
           },
@@ -422,7 +425,7 @@ class ProfileStatisticsCard extends StatelessWidget {
   // SOLUTION PERFORMANCE
   // ---------------------------------------------------------
 
-  Widget _buildSolutionPerformance() {
+  Widget _buildSolutionPerformance(BuildContext context) {
     final hasSolutions = summary.solved > 0;
 
     final duration = hasSolutions
@@ -434,14 +437,14 @@ class ProfileStatisticsCard extends StatelessWidget {
         : '—';
 
     return _buildSection(
-      title: 'Çözüm performansı',
+      title: AppLocalizations.of(context).solutionPerformance,
       icon: Icons.speed_rounded,
       children: [
         Row(
           children: [
             Expanded(
               child: _buildMetricTile(
-                label: 'Ortalama çözüm süresi',
+                label: AppLocalizations.of(context).averageSolutionTime,
                 value: duration,
                 icon: Icons.timer_outlined,
                 color: _gold,
@@ -452,7 +455,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
             Expanded(
               child: _buildMetricTile(
-                label: 'Ortalama yanlış hamle',
+                label: AppLocalizations.of(context).averageWrongMoves,
                 value: wrongMoves,
                 icon: Icons.cancel_outlined,
                 color: _red,
@@ -464,10 +467,9 @@ class ProfileStatisticsCard extends StatelessWidget {
         if (!hasSolutions) ...[
           const SizedBox(height: 12),
 
-          const Text(
-            'İlk bulmacanı çözdüğünde performans '
-            'istatistiklerin burada görünecek.',
-            style: TextStyle(
+          Text(
+            AppLocalizations.of(context).emptyPerformanceDescription,
+            style: const TextStyle(
               color: AppTheme.textMutedColor,
               fontSize: 11,
               height: 1.5,

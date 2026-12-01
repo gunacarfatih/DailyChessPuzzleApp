@@ -4,11 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../providers/leaderboard_provider.dart';
 import '../../providers/profile_provider.dart';
 
+import '../../core/constants/country_catalog.dart';
 import '../../core/services/leaderboard_signalr_service.dart';
+import '../../core/storage/country_preference_storage.dart';
 
 import '../home/screens/home_page.dart';
 import '../puzzle/screens/puzzle_page.dart';
@@ -39,6 +43,35 @@ class _MainNavigationPageState extends State<MainNavigationPage>
 
   final LeaderboardSignalRService _signalRService = LeaderboardSignalRService();
 
+  final CountryPreferenceStorage _countryPreferenceStorage =
+      CountryPreferenceStorage();
+
+  String? _guestCountryCode;
+
+  String? _effectiveCountry(AuthProvider auth) {
+    return auth.isLoggedIn
+        ? CountryCatalog.normalize(auth.countryCode)
+        : _guestCountryCode;
+  }
+
+  Future<void> _handleGuestCountryChanged(String countryCode) async {
+    if (!mounted || context.read<AuthProvider>().isLoggedIn) return;
+
+    final normalized = CountryCatalog.normalize(countryCode);
+
+    if (normalized == null) return;
+
+    _guestCountryCode = normalized;
+
+    final generation = _navigationGeneration;
+
+    await _updateSignalRConnection();
+
+    if (!_isCurrentNavigation(generation)) return;
+
+    await _refreshAllLeaderboards();
+  }
+
   Future<void>? _signalRUpdateFuture;
   Future<void>? _resumeFuture;
 
@@ -60,7 +93,10 @@ class _MainNavigationPageState extends State<MainNavigationPage>
       onOpenLeaderboard: () => _navigateTo(2),
     ),
     PuzzlePage(key: _puzzlePageKey),
-    LeaderboardPage(key: _leaderboardPageKey),
+    LeaderboardPage(
+      key: _leaderboardPageKey,
+      onGuestCountryChanged: _handleGuestCountryChanged,
+    ),
     ProfilePage(key: _profilePageKey, onAuthChanged: _handleAuthChanged),
   ];
 
@@ -159,10 +195,6 @@ class _MainNavigationPageState extends State<MainNavigationPage>
   Future<void> _resumeLeaderboardConnection(int generation) async {
     if (!_isCurrentNavigation(generation)) return;
 
-    await context.read<AuthProvider>().syncCountryFromDevice();
-
-    if (!_isCurrentNavigation(generation)) return;
-
     await _updateSignalRConnection();
 
     if (!_isCurrentNavigation(generation)) return;
@@ -200,13 +232,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
   }
 
   String? _normalizeCountry(String? country) {
-    final normalized = country?.trim().toUpperCase();
-
-    if (normalized == null || normalized.isEmpty) {
-      return null;
-    }
-
-    return normalized;
+    return CountryCatalog.normalize(country);
   }
 
   void _handleAuthProviderChanged() {
@@ -395,6 +421,20 @@ class _MainNavigationPageState extends State<MainNavigationPage>
 
       if (!mounted) return;
 
+      if (!authProvider.isLoggedIn) {
+        _guestCountryCode = await _countryPreferenceStorage.getCountryCode();
+
+        if (!mounted) return;
+      }
+
+      final country = _effectiveCountry(authProvider);
+
+      context.read<LeaderboardProvider>().setActiveCountry(country);
+
+      await _signalRService.setCountryCode(country);
+
+      if (!mounted) return;
+
       await _signalRService.connect();
 
       if (!mounted) return;
@@ -413,7 +453,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
     final leaderboardProvider = context.read<LeaderboardProvider>();
 
     await leaderboardProvider.refreshAllKnownLeaderboards(
-      country: _normalizeCountry(authProvider.countryCode),
+      country: _effectiveCountry(authProvider),
     );
   }
 
@@ -493,31 +533,32 @@ class _MainNavigationPageState extends State<MainNavigationPage>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _navigateTo,
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Ana Sayfa',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: l10n.home,
           ),
           NavigationDestination(
-            icon: Icon(Icons.extension_outlined),
-            selectedIcon: Icon(Icons.extension),
-            label: 'Bulmaca',
+            icon: const Icon(Icons.extension_outlined),
+            selectedIcon: const Icon(Icons.extension),
+            label: l10n.puzzle,
           ),
           NavigationDestination(
-            icon: Icon(Icons.leaderboard_outlined),
-            selectedIcon: Icon(Icons.leaderboard),
-            label: 'Sıralama',
+            icon: const Icon(Icons.leaderboard_outlined),
+            selectedIcon: const Icon(Icons.leaderboard),
+            label: l10n.leaderboard,
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profil',
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: l10n.profile,
           ),
         ],
       ),

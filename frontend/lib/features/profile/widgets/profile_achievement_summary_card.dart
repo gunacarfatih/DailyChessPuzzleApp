@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -62,7 +64,7 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
 
               const SizedBox(height: AppTheme.spacingMd),
 
-              _buildNavigationRow(),
+              _buildNavigationRow(context),
             ],
           ),
         ),
@@ -93,9 +95,9 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Başarımlar',
-                    style: TextStyle(
+                  Text(
+                    AppLocalizations.of(context).achievements,
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: _primaryText,
@@ -105,14 +107,15 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
                   const SizedBox(height: AppTheme.spacingXs),
 
                   Text(
-                    '$unlocked / $total kazanıldı',
+                    AppLocalizations.of(context)
+                        .achievementUnlockedCount(unlocked, total),
                     style: const TextStyle(color: _secondaryText, fontSize: 12),
                   ),
 
                   if (compact) ...[
                     const SizedBox(height: AppTheme.spacingSm),
 
-                    _buildPercentage(percentage),
+                    _buildPercentage(context, percentage),
                   ],
                 ],
               ),
@@ -121,7 +124,7 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
             if (!compact) ...[
               const SizedBox(width: AppTheme.spacingSm),
 
-              _buildPercentage(percentage),
+              _buildPercentage(context, percentage),
             ],
           ],
         );
@@ -147,10 +150,11 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
     );
   }
 
-  Widget _buildPercentage(int percentage) {
+  Widget _buildPercentage(BuildContext context, int percentage) {
     return Text(
       '%$percentage',
-      semanticsLabel: 'Yüzde $percentage tamamlandı',
+      semanticsLabel: AppLocalizations.of(context)
+          .achievementCompletionPercentage(percentage),
       style: const TextStyle(
         color: _gold,
         fontSize: 18,
@@ -181,22 +185,23 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
             minHeight: 8,
             color: _gold,
             backgroundColor: _border,
-            semanticsLabel: 'Başarım ilerlemesi',
-            semanticsValue: 'Yüzde $percentage',
+            semanticsLabel: AppLocalizations.of(context).achievementProgress,
+            semanticsValue: AppLocalizations.of(context)
+                .percentageValue(percentage),
           ),
         );
       },
     );
   }
 
-  Widget _buildNavigationRow() {
-    return const Row(
+  Widget _buildNavigationRow(BuildContext context) {
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Text(
-            'Tüm başarımları görüntüle',
-            style: TextStyle(
+            AppLocalizations.of(context).allAchievements,
+            style: const TextStyle(
               color: _gold,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -204,9 +209,9 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
           ),
         ),
 
-        SizedBox(width: AppTheme.spacingSm),
+        const SizedBox(width: AppTheme.spacingSm),
 
-        ExcludeSemantics(
+        const ExcludeSemantics(
           child: Icon(Icons.arrow_forward_ios_rounded, color: _gold, size: 14),
         ),
       ],

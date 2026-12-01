@@ -10,7 +10,12 @@ import '../widgets/profile_achievement_summary_card.dart';
 import '../widgets/profile_streak_card.dart';
 import '../widgets/profile_statistics_card.dart';
 import '../widgets/profile_state_widgets.dart';
-
+import '../../../providers/locale_provider.dart';
+import '../../../core/widgets/language_picker.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/constants/country_catalog.dart';
+import '../../../core/localization/country_names.dart';
+import '../../../core/widgets/country_picker.dart';
 import '../../../core/storage/client_id_storage.dart';
 import '../../auth/screens/login_page.dart';
 import '../../auth/screens/register_page.dart';
@@ -35,9 +40,11 @@ class ProfilePageState extends State<ProfilePage> {
   bool _isLoading = true;
   bool _isLoggedIn = false;
   bool _isLoggingOut = false;
+  bool _isUpdatingCountry = false;
+  bool _isSelectingLanguage = false;
   bool _hasPassword = false;
 
-  String? _errorMessage;
+  bool _hasLoadError = false;
 
   String _clientId = '';
   String? _username;
@@ -106,7 +113,7 @@ class ProfilePageState extends State<ProfilePage> {
         _lastName = auth.lastName;
         _userId = auth.userId;
         _hasPassword = auth.hasPassword;
-        _errorMessage = null;
+        _hasLoadError = false;
         _isLoading = false;
       });
 
@@ -136,7 +143,7 @@ class ProfilePageState extends State<ProfilePage> {
       }
 
       setState(() {
-        _errorMessage = 'Profil bilgileri alınırken bir hata oluştu.';
+        _hasLoadError = true;
         _isLoading = false;
       });
     }
@@ -147,21 +154,23 @@ class ProfilePageState extends State<ProfilePage> {
     final password = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Google hesabını bağla'),
+        title: Text(AppLocalizations.of(context).linkGoogleAccount),
         content: TextField(
           controller: passwordController,
           obscureText: true,
-          decoration: const InputDecoration(labelText: 'Mevcut şifren'),
+          decoration: InputDecoration(
+            labelText: AppLocalizations.of(context).currentPassword,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('İptal'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.pop(dialogContext, passwordController.text),
-            child: const Text('Devam et'),
+            child: Text(AppLocalizations.of(context).continueAction),
           ),
         ],
       ),
@@ -178,15 +187,18 @@ class ProfilePageState extends State<ProfilePage> {
         SnackBar(
           content: Text(
             result.success
-                ? 'Google hesabı bağlandı.'
-                : result.message ?? 'Google hesabı bağlanamadı.',
+                ? AppLocalizations.of(context).googleAccountLinked
+                : result.message ??
+                      AppLocalizations.of(context).googleAccountLinkFailed,
           ),
         ),
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google hesabı bağlanamadı.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).googleAccountLinkFailed),
+        ),
       );
     }
   }
@@ -209,11 +221,11 @@ class ProfilePageState extends State<ProfilePage> {
       return username;
     }
 
-    return 'Satranç Oyuncusu';
+    return AppLocalizations.of(context).chessPlayer;
   }
 
   String get _displayClientId {
-    if (_clientId.isEmpty) return 'Oyuncu';
+    if (_clientId.isEmpty) return AppLocalizations.of(context).player;
 
     if (_clientId.length <= 12) return _clientId;
 
@@ -314,23 +326,20 @@ class ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Çıkış Yap'),
-          content: const Text(
-            'Hesabından çıkış yapmak istediğine emin misin? '
-            'Misafir kimliğin bu cihazda korunacak.',
-          ),
+          title: Text(AppLocalizations.of(context).logout),
+          content: Text(AppLocalizations.of(dialogContext).logoutConfirmation),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext, false);
               },
-              child: const Text('Vazgeç'),
+              child: Text(AppLocalizations.of(context).cancel),
             ),
             ElevatedButton(
               onPressed: () {
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('Çıkış Yap'),
+              child: Text(AppLocalizations.of(context).logout),
             ),
           ],
         );
@@ -352,38 +361,42 @@ class ProfilePageState extends State<ProfilePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hesabı sil?'),
+        title: Text(AppLocalizations.of(context).deleteAccountConfirmation),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Hesabınız ve ilerlemeniz kalıcı olarak silinecek.'),
+            Text(AppLocalizations.of(context).deleteAccountWarning),
             if (hasPassword)
               TextField(
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Mevcut şifre'),
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).currentPassword,
+                ),
                 onChanged: (value) => password = value,
               )
             else
-              const Text('Google hesabınızı yeniden doğrulamanız gerekiyor.'),
+              Text(AppLocalizations.of(context).googleReauthenticationRequired),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Vazgeç'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hesabı sil'),
+            child: Text(AppLocalizations.of(context).deleteAccount),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted || _isLoggingOut) return;
     if (hasPassword && password.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Mevcut şifrenizi girin.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).currentPasswordRequired),
+        ),
+      );
       return;
     }
     setState(() => _isLoggingOut = true);
@@ -397,14 +410,19 @@ class ProfilePageState extends State<ProfilePage> {
         await widget.onAuthChanged?.call();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(result.message ?? 'Hesap silinemedi.')),
+          SnackBar(
+            content: Text(
+              result.message ??
+                  AppLocalizations.of(context).accountDeletionFailed,
+            ),
+          ),
         );
       }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Hesap silinemedi. Lütfen tekrar deneyin.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).accountDeletionRetry),
         ),
       );
     } finally {
@@ -432,8 +450,8 @@ class ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Oturum kapatıldı.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).signedOut),
           backgroundColor: Colors.green,
         ),
       );
@@ -448,8 +466,8 @@ class ProfilePageState extends State<ProfilePage> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Çıkış yapılırken bir hata oluştu.'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).logoutFailed),
           backgroundColor: Colors.red,
         ),
       );
@@ -483,11 +501,13 @@ class ProfilePageState extends State<ProfilePage> {
           if (mounted) _loadProfile();
         });
       }
-      return const Scaffold(
+      return Scaffold(
         body: Center(
           child: Padding(
-            padding: EdgeInsets.all(20),
-            child: ProfileLoadingState(title: 'Oturum güncelleniyor...'),
+            padding: const EdgeInsets.all(20),
+            child: ProfileLoadingState(
+              title: AppLocalizations.of(context).sessionRefreshing,
+            ),
           ),
         ),
       );
@@ -495,9 +515,9 @@ class ProfilePageState extends State<ProfilePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Profilim',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          AppLocalizations.of(context).myProfile,
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
@@ -514,7 +534,7 @@ class ProfilePageState extends State<ProfilePage> {
                     ),
                   )
                 : const Icon(Icons.refresh),
-            tooltip: 'Yenile',
+            tooltip: AppLocalizations.of(context).refresh,
           ),
           const SizedBox(width: 8),
         ],
@@ -528,18 +548,18 @@ class ProfilePageState extends State<ProfilePage> {
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(20),
+          padding: const EdgeInsets.all(20),
           child: ProfileLoadingState(
-            title: 'Profil yükleniyor...',
-            message: 'Oyuncu bilgilerin hazırlanıyor.',
+            title: AppLocalizations.of(context).profileLoading,
+            message: AppLocalizations.of(context).playerInformationPreparing,
           ),
         ),
       );
     }
 
-    if (_errorMessage != null) {
+    if (_hasLoadError) {
       return _buildErrorState();
     }
 
@@ -561,12 +581,12 @@ class ProfilePageState extends State<ProfilePage> {
         if (_isLoggedIn) _buildLoggedInActions() else _buildGuestActions(),
 
         const SizedBox(height: 24),
-        _buildSectionTitle('İstatistikler'),
+        _buildSectionTitle(AppLocalizations.of(context).statistics),
         const SizedBox(height: 14),
         _buildStatistics(),
 
         const SizedBox(height: 24),
-        _buildSectionTitle('Oyuncu Bilgileri'),
+        _buildSectionTitle(AppLocalizations.of(context).playerInformation),
         const SizedBox(height: 14),
         _buildPlayerInformation(),
 
@@ -575,9 +595,14 @@ class ProfilePageState extends State<ProfilePage> {
           OutlinedButton.icon(
             onPressed: _linkGoogleAccount,
             icon: const Icon(Icons.link),
-            label: const Text('Google hesabını bağla'),
+            label: Text(AppLocalizations.of(context).linkGoogleAccount),
           ),
         ],
+
+        const SizedBox(height: 24),
+        _buildSectionTitle(AppLocalizations.of(context).settings),
+        const SizedBox(height: 14),
+        _buildSettings(),
 
         const SizedBox(height: 24),
         _buildInformationCard(),
@@ -595,14 +620,14 @@ class ProfilePageState extends State<ProfilePage> {
       children: [
         if (data == null) ...[
           if (loading)
-            const ProfileLoadingState(
-              title: 'Oyuncu ilerlemesi yükleniyor...',
+            ProfileLoadingState(
+              title: AppLocalizations.of(context).profileProgressLoading,
               compact: true,
             )
           else
             ProfileErrorState(
-              title: 'Oyuncu ilerlemesi alınamadı',
-              message: error ?? 'Profil bilgileri henüz yüklenmedi.',
+              title: AppLocalizations.of(context).profileProgressError,
+              message: error ?? AppLocalizations.of(context).profileNotLoaded,
               compact: true,
               onRetry: () => profile.refresh(forceRefresh: true),
             ),
@@ -612,7 +637,8 @@ class ProfilePageState extends State<ProfilePage> {
             ProfileRefreshNotice(
               isRefreshing: loading,
               error: error,
-              refreshingMessage: 'Oyuncu ilerlemesi güncelleniyor...',
+              refreshingMessage: AppLocalizations.of(context)
+                  .profileProgressRefreshing,
               onRetry: () => profile.refresh(forceRefresh: true),
             ),
             const SizedBox(height: 12),
@@ -655,7 +681,7 @@ class ProfilePageState extends State<ProfilePage> {
                     );
                   },
                   icon: const Icon(Icons.military_tech),
-                  label: const Text('Başarımlar'),
+                  label: Text(AppLocalizations.of(context).achievements),
                 ),
               TextButton.icon(
                 onPressed: () {
@@ -666,14 +692,14 @@ class ProfilePageState extends State<ProfilePage> {
                   );
                 },
                 icon: const Icon(Icons.history),
-                label: const Text('Bulmaca Geçmişi'),
+                label: Text(AppLocalizations.of(context).puzzleHistory),
               ),
               IconButton(
                 onPressed: loading
                     ? null
                     : () => profile.refresh(forceRefresh: true),
                 icon: const Icon(Icons.refresh),
-                tooltip: 'İlerlemeyi yenile',
+                tooltip: AppLocalizations.of(context).refreshProgress,
               ),
             ],
           ),
@@ -689,7 +715,9 @@ class ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildProfileHeader() {
-    final displayName = _isLoggedIn ? _displayFullName : 'Satranç Oyuncusu';
+    final displayName = _isLoggedIn
+        ? _displayFullName
+        : AppLocalizations.of(context).chessPlayer;
 
     final subtitle = _isLoggedIn ? (_email ?? '') : _displayClientId;
 
@@ -757,7 +785,9 @@ class ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  _isLoggedIn ? 'Kayıtlı oyuncu' : 'Misafir oyuncu',
+                  _isLoggedIn
+                      ? AppLocalizations.of(context).registeredPlayer
+                      : AppLocalizations.of(context).guestPlayer,
                   style: const TextStyle(
                     fontSize: 11,
                     color: Color(0xFFB7D7A8),
@@ -783,23 +813,26 @@ class ProfilePageState extends State<ProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.info_outline, color: Color(0xFFD6B46A)),
-              SizedBox(width: 10),
+              const Icon(Icons.info_outline, color: Color(0xFFD6B46A)),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Misafir hesabı kullanıyorsun.',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  AppLocalizations.of(context).usingGuestAccount,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          const Text(
-            'Hesap oluşturarak puanlarını kalıcı olarak '
-            'saklayabilir ve farklı cihazlardan erişebilirsin.',
-            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5),
+          Text(
+            AppLocalizations.of(context).guestAccountDescription,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 18),
           SizedBox(
@@ -807,7 +840,7 @@ class ProfilePageState extends State<ProfilePage> {
             child: ElevatedButton.icon(
               onPressed: _openLoginPage,
               icon: const Icon(Icons.login),
-              label: const Text('Giriş Yap'),
+              label: Text(AppLocalizations.of(context).login),
             ),
           ),
           const SizedBox(height: 10),
@@ -816,7 +849,7 @@ class ProfilePageState extends State<ProfilePage> {
             child: OutlinedButton.icon(
               onPressed: _openRegisterPage,
               icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('Kayıt Ol'),
+              label: Text(AppLocalizations.of(context).register),
             ),
           ),
         ],
@@ -857,17 +890,22 @@ class ProfilePageState extends State<ProfilePage> {
                 size: 25,
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'E-posta doğrulaması',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  AppLocalizations.of(context).emailVerification,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Text(
-            emailVerified ? 'E-posta doğrulandı' : 'E-posta doğrulanmadı',
+            emailVerified
+                ? AppLocalizations.of(context).emailVerified
+                : AppLocalizations.of(context).emailNotVerified,
             style: TextStyle(
               color: statusColor,
               fontSize: 13,
@@ -877,9 +915,8 @@ class ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 8),
           Text(
             emailVerified
-                ? 'E-posta adresin başarıyla doğrulandı.'
-                : 'Hesap güvenliğini artırmak için '
-                      'e-posta adresini doğrulayabilirsin.',
+                ? AppLocalizations.of(context).emailVerifiedDescription
+                : AppLocalizations.of(context).emailNotVerifiedDescription,
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 12,
@@ -895,7 +932,7 @@ class ProfilePageState extends State<ProfilePage> {
                     ? null
                     : _openEmailVerificationPage,
                 icon: const Icon(Icons.email_outlined),
-                label: const Text('E-postayı Doğrula'),
+                label: Text(AppLocalizations.of(context).verifyEmail),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFD6B46A),
                   foregroundColor: const Color(0xFF101A17),
@@ -918,13 +955,13 @@ class ProfilePageState extends State<ProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.check_circle, color: Color(0xFFB7D7A8)),
-              SizedBox(width: 10),
+              const Icon(Icons.check_circle, color: Color(0xFFB7D7A8)),
+              const SizedBox(width: 10),
               Text(
-                'Hesabın aktif',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                AppLocalizations.of(context).accountActive,
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -934,7 +971,11 @@ class ProfilePageState extends State<ProfilePage> {
             child: OutlinedButton.icon(
               onPressed: _openPasswordManagementPage,
               icon: const Icon(Icons.lock_outline),
-              label: Text(_hasPassword ? 'Şifre Değiştir' : 'Şifre Belirle'),
+              label: Text(
+                _hasPassword
+                    ? AppLocalizations.of(context).changePassword
+                    : AppLocalizations.of(context).setPassword,
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -949,16 +990,20 @@ class ProfilePageState extends State<ProfilePage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.logout),
-              label: Text(_isLoggingOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'),
+              label: Text(
+                _isLoggingOut
+                    ? AppLocalizations.of(context).loggingOut
+                    : AppLocalizations.of(context).logout,
+              ),
             ),
           ),
           const SizedBox(height: 10),
           TextButton.icon(
             onPressed: _isLoggingOut ? null : _confirmDeleteAccount,
             icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
-            label: const Text(
-              'Hesabı Sil',
-              style: TextStyle(color: Colors.red),
+            label: Text(
+              AppLocalizations.of(context).deleteAccount,
+              style: const TextStyle(color: Colors.red),
             ),
           ),
         ],
@@ -986,7 +1031,7 @@ class ProfilePageState extends State<ProfilePage> {
               Expanded(
                 child: _buildStatisticCard(
                   icon: Icons.stars_rounded,
-                  title: 'Toplam Puan',
+                  title: AppLocalizations.of(context).totalScore,
                   value: '0',
                   color: const Color(0xFFD6B46A),
                 ),
@@ -997,7 +1042,7 @@ class ProfilePageState extends State<ProfilePage> {
               Expanded(
                 child: _buildStatisticCard(
                   icon: Icons.extension_rounded,
-                  title: 'Çözülen',
+                  title: AppLocalizations.of(context).solvedPuzzles,
                   value: '0',
                   color: const Color(0xFFB7D7A8),
                 ),
@@ -1009,8 +1054,8 @@ class ProfilePageState extends State<ProfilePage> {
 
           _buildStatisticCard(
             icon: Icons.leaderboard_rounded,
-            title: 'Genel Sıralama',
-            value: 'Henüz yok',
+            title: AppLocalizations.of(context).globalRanking,
+            value: AppLocalizations.of(context).notYetAvailable,
             color: const Color(0xFF8DB9D9),
             fullWidth: true,
           ),
@@ -1039,12 +1084,16 @@ class ProfilePageState extends State<ProfilePage> {
     final int? globalRank = entry?.rank;
 
     if (summary == null) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(
-          'İstatistikler, profil bilgileri alındığında gösterilecek.',
+          AppLocalizations.of(context).profileStatisticsPending,
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.white54, fontSize: 13, height: 1.5),
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 13,
+            height: 1.5,
+          ),
         ),
       );
     }
@@ -1053,13 +1102,13 @@ class ProfilePageState extends State<ProfilePage> {
       children: [
         if (leaderboardData == null) ...[
           if (leaderboardLoading)
-            const ProfileLoadingState(
-              title: 'Puan ve sıralama yükleniyor...',
+            ProfileLoadingState(
+              title: AppLocalizations.of(context).scoreRankLoading,
               compact: true,
             )
           else if (leaderboardError != null)
             ProfileErrorState(
-              title: 'Puan ve sıralama alınamadı',
+              title: AppLocalizations.of(context).scoreRankLoadFailed,
               message: leaderboardError,
               compact: true,
               onRetry: () => leaderboard.loadLeaderboard(
@@ -1072,8 +1121,8 @@ class ProfilePageState extends State<ProfilePage> {
           ProfileRefreshNotice(
             isRefreshing: leaderboardLoading,
             error: leaderboardError,
-            refreshingMessage: 'Puan ve sıralama güncelleniyor...',
-            errorTitle: 'Puan ve sıralama güncellenemedi',
+            refreshingMessage: AppLocalizations.of(context).scoreRankRefreshing,
+            errorTitle: AppLocalizations.of(context).scoreRankRefreshFailed,
             onRetry: () => leaderboard.loadLeaderboard(
               period: 'alltime',
               forceRefresh: true,
@@ -1142,21 +1191,227 @@ class ProfilePageState extends State<ProfilePage> {
   }
 
   String _resolvePlayerStatus() {
-    if (!_isLoggedIn) return 'Misafir oyuncu';
+    if (!_isLoggedIn) return AppLocalizations.of(context).guestPlayer;
     final leaderboard = context.watch<LeaderboardProvider>();
     final data = leaderboard.leaderboardFor(null, period: 'alltime');
     if (data == null) {
       if (leaderboard.isLoadingFor(null, period: 'alltime')) {
-        return 'Yükleniyor...';
+        return AppLocalizations.of(context).loading;
       }
       if (leaderboard.errorFor(null, period: 'alltime') != null) {
-        return 'Bilgi alınamadı';
+        return AppLocalizations.of(context).informationLoadFailed;
       }
-      return 'Henüz yüklenmedi';
+      return AppLocalizations.of(context).notLoadedYet;
     }
     return data.allTime.currentUser == null
-        ? 'Henüz puan kaydı yok'
-        : 'Aktif oyuncu';
+        ? AppLocalizations.of(context).noScoreRecordYet
+        : AppLocalizations.of(context).activePlayer;
+  }
+
+  String _countryDisplayName(String? countryCode) {
+    final country = CountryCatalog.normalize(countryCode);
+
+    if (country == null) {
+      return AppLocalizations.of(context).notSetYet;
+    }
+
+    final language = Localizations.localeOf(context).languageCode;
+    final name = CountryNames.nameOf(country, language) ?? country;
+
+    return '${CountryCatalog.flagEmoji(country)} $name';
+  }
+
+  Future<void> _changeAccountCountry() async {
+    if (!mounted || _isUpdatingCountry || _isLoggingOut) return;
+
+    final auth = context.read<AuthProvider>();
+
+    if (!auth.isLoggedIn || auth.userId != _userId) return;
+
+    final sessionGeneration = auth.sessionGeneration;
+    final userId = auth.userId;
+    final previousCountry = CountryCatalog.normalize(auth.countryCode);
+
+    bool isCurrentSession() {
+      return mounted &&
+          auth.isLoggedIn &&
+          auth.userId == userId &&
+          auth.sessionGeneration == sessionGeneration;
+    }
+
+    setState(() => _isUpdatingCountry = true);
+
+    try {
+      final selected = await CountryPicker.show(
+        context,
+        selectedCountryCode: previousCountry,
+        languageCode: Localizations.localeOf(context).languageCode,
+      );
+
+      if (!mounted || !isCurrentSession()) return;
+
+      final country = CountryCatalog.normalize(selected);
+
+      if (country == null || country == previousCountry) return;
+
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(AppLocalizations.of(dialogContext).changeAccountCountry),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_countryDisplayName(previousCountry)} → '
+                '${_countryDisplayName(country)}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              Text(AppLocalizations.of(dialogContext).countryChangeDescription),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(AppLocalizations.of(context).cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(AppLocalizations.of(dialogContext).confirm),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted || confirmed != true || !isCurrentSession()) return;
+
+      final result = await auth.updateCountryCode(country);
+
+      if (!mounted || !isCurrentSession()) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.success
+                ? AppLocalizations.of(context).accountCountryUpdated
+                : result.message ??
+                      AppLocalizations.of(context).accountCountryUpdateFailed,
+          ),
+          backgroundColor: result.success
+              ? const Color(0xFF26382D)
+              : Colors.red,
+        ),
+      );
+    } catch (error) {
+      if (!mounted || !isCurrentSession()) return;
+
+      if (kDebugMode) {
+        debugPrint('Hesap ülkesi güncelleme hatası: $error');
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).accountCountryUpdateRetry),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUpdatingCountry = false);
+      }
+    }
+  }
+
+  Future<void> _changeLanguage() async {
+    if (!mounted || _isSelectingLanguage) return;
+
+    final localeProvider = context.read<LocaleProvider>();
+
+    if (!localeProvider.isInitialized || localeProvider.isChangingLanguage) {
+      return;
+    }
+
+    setState(() => _isSelectingLanguage = true);
+
+    try {
+      final selected = await LanguagePicker.show(
+        context,
+        selectedLanguageCode: localeProvider.locale?.languageCode,
+      );
+
+      if (!mounted || selected == null) return;
+
+      if (selected == LanguagePicker.systemLanguageCode) {
+        await localeProvider.useSystemLanguage();
+      } else {
+        await localeProvider.setLanguage(selected);
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      if (kDebugMode) {
+        debugPrint('Language change failed: $error');
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).languageChangeFailed),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSelectingLanguage = false);
+      }
+    }
+  }
+
+  Widget _buildSettings() {
+    final l10n = AppLocalizations.of(context);
+    final localeProvider = context.watch<LocaleProvider>();
+
+    final activeLanguageCode = Localizations.localeOf(context).languageCode;
+
+    final activeLanguageName = LanguagePicker.displayName(activeLanguageCode);
+
+    final subtitle = localeProvider.usesSystemLanguage
+        ? '${l10n.systemLanguage} · $activeLanguageName'
+        : activeLanguageName;
+
+    final busy = _isSelectingLanguage || localeProvider.isChangingLanguage;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B2923),
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: const Icon(Icons.language, size: 22, color: Color(0xFFB7D7A8)),
+        title: Text(
+          l10n.language,
+          style: const TextStyle(fontSize: 13, color: Colors.white70),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        trailing: busy
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFFB7D7A8),
+                ),
+              )
+            : const Icon(Icons.chevron_right, color: Color(0xFFB7D7A8)),
+        onTap: busy || !localeProvider.isInitialized ? null : _changeLanguage,
+      ),
+    );
   }
 
   Widget _buildPlayerInformation() {
@@ -1173,14 +1428,17 @@ class ProfilePageState extends State<ProfilePage> {
         children: [
           _buildInformationRow(
             icon: Icons.fingerprint,
-            title: 'Oyuncu kimliği',
-            value: _isLoggedIn ? 'Hesap #${_userId ?? '-'}' : _displayClientId,
+            title: AppLocalizations.of(context).playerIdentity,
+            value: _isLoggedIn
+                ? AppLocalizations.of(context)
+                      .accountIdentity(_userId?.toString() ?? '-')
+                : _displayClientId,
           ),
           const Divider(height: 1, color: Colors.white10),
           if (_isLoggedIn) ...[
             _buildInformationRow(
               icon: Icons.badge_outlined,
-              title: 'Ad',
+              title: AppLocalizations.of(context).firstName,
               value: _firstName?.trim().isNotEmpty == true
                   ? _firstName!.trim()
                   : '-',
@@ -1188,7 +1446,7 @@ class ProfilePageState extends State<ProfilePage> {
             const Divider(height: 1, color: Colors.white10),
             _buildInformationRow(
               icon: Icons.badge_outlined,
-              title: 'Soyad',
+              title: AppLocalizations.of(context).lastName,
               value: _lastName?.trim().isNotEmpty == true
                   ? _lastName!.trim()
                   : '-',
@@ -1196,32 +1454,67 @@ class ProfilePageState extends State<ProfilePage> {
             const Divider(height: 1, color: Colors.white10),
             _buildInformationRow(
               icon: Icons.person_outline,
-              title: 'Kullanıcı adı',
+              title: AppLocalizations.of(context).username,
               value: _username ?? '-',
             ),
             const Divider(height: 1, color: Colors.white10),
             _buildInformationRow(
               icon: Icons.email_outlined,
-              title: 'E-posta',
+              title: AppLocalizations.of(context).email,
               value: _email ?? '-',
             ),
             const Divider(height: 1, color: Colors.white10),
-            _buildInformationRow(
-              icon: Icons.public,
-              title: 'Hesap ülkesi',
-              value: countryCode ?? 'Henüz belirlenmedi',
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 4,
+              ),
+              leading: const Icon(
+                Icons.public,
+                size: 20,
+                color: Color(0xFFB7D7A8),
+              ),
+              title: Text(
+                AppLocalizations.of(context).accountCountry,
+                style: const TextStyle(fontSize: 13, color: Colors.white70),
+              ),
+              subtitle: Text(
+                _countryDisplayName(countryCode),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              trailing: _isUpdatingCountry
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFFB7D7A8),
+                      ),
+                    )
+                  : const Icon(
+                      Icons.edit_outlined,
+                      size: 20,
+                      color: Color(0xFFB7D7A8),
+                    ),
+              onTap: _isUpdatingCountry || _isLoggingOut
+                  ? null
+                  : _changeAccountCountry,
             ),
             const Divider(height: 1, color: Colors.white10),
           ],
           _buildInformationRow(
             icon: Icons.emoji_events_outlined,
-            title: 'Sıralama dönemi',
-            value: 'Tüm zamanlar',
+            title: AppLocalizations.of(context).rankingPeriod,
+            value: AppLocalizations.of(context).periodAllTime,
           ),
           const Divider(height: 1, color: Colors.white10),
           _buildInformationRow(
             icon: Icons.check_circle_outline,
-            title: 'Oyuncu durumu',
+            title: AppLocalizations.of(context).playerStatus,
             value: _resolvePlayerStatus(),
           ),
         ],
@@ -1266,16 +1559,15 @@ class ProfilePageState extends State<ProfilePage> {
         color: const Color(0xFF26382D),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, color: Color(0xFFB7D7A8)),
-          SizedBox(width: 12),
+          const Icon(Icons.info_outline, color: Color(0xFFB7D7A8)),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Puan ve sıralama bilgilerin, çözdüğün bulmacalardan '
-              'sonra sunucu üzerinden güncellenir.',
-              style: TextStyle(
+              AppLocalizations.of(context).profileScoreUpdateDescription,
+              style: const TextStyle(
                 color: Colors.white70,
                 fontSize: 12,
                 height: 1.6,
@@ -1293,8 +1585,10 @@ class ProfilePageState extends State<ProfilePage> {
       padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
       children: [
         ProfileErrorState(
-          title: 'Profil yüklenemedi',
-          message: _errorMessage ?? 'Profil bilgileri alınamadı.',
+          title: AppLocalizations.of(context).profileLoadFailed,
+          message: _hasLoadError
+              ? AppLocalizations.of(context).profileLoadError
+              : AppLocalizations.of(context).profileInformationUnavailable,
           onRetry: () => refreshProfile(forceRefresh: true),
           isRetrying: _isLoading,
         ),

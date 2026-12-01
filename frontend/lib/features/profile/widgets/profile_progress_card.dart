@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -41,6 +43,22 @@ class ProfileProgressCard extends StatelessWidget {
   _RankStyle get _rankStyle {
     return _rankStyles[summary.rank.trim().toLowerCase()] ??
         const _RankStyle(color: _gold, icon: Icons.shield_outlined);
+  }
+
+  String _localizedRank(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return switch (summary.rank.trim().toLowerCase()) {
+      'bronze' => l10n.rankBronze,
+      'silver' => l10n.rankSilver,
+      'gold' => l10n.rankGold,
+      'platinum' => l10n.rankPlatinum,
+      'diamond' => l10n.rankDiamond,
+      'master' => l10n.rankMaster,
+      'grandmaster' => l10n.rankGrandmaster,
+      'legend' => l10n.rankLegend,
+      _ => summary.rank,
+    };
   }
 
   String _formatXp(int value) {
@@ -97,7 +115,7 @@ class ProfileProgressCard extends StatelessWidget {
 
                   const SizedBox(width: AppTheme.spacingMd),
 
-                  Expanded(child: _buildRankInformation(rankStyle)),
+                  Expanded(child: _buildRankInformation(context, rankStyle)),
                 ],
               ),
 
@@ -111,7 +129,7 @@ class ProfileProgressCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppTheme.mediumRadius),
                   border: Border.all(color: _border),
                 ),
-                child: _buildXpInformation(compact: true),
+                child: _buildXpInformation(context, compact: true),
               ),
             ],
           );
@@ -124,11 +142,11 @@ class ProfileProgressCard extends StatelessWidget {
 
             const SizedBox(width: AppTheme.spacingMd),
 
-            Expanded(flex: 3, child: _buildRankInformation(rankStyle)),
+            Expanded(flex: 3, child: _buildRankInformation(context, rankStyle)),
 
             const SizedBox(width: AppTheme.spacingSm),
 
-            Flexible(flex: 2, child: _buildXpInformation()),
+            Flexible(flex: 2, child: _buildXpInformation(context)),
           ],
         );
       },
@@ -154,13 +172,13 @@ class ProfileProgressCard extends StatelessWidget {
     );
   }
 
-  Widget _buildRankInformation(_RankStyle rankStyle) {
+  Widget _buildRankInformation(BuildContext context, _RankStyle rankStyle) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'OYUNCU RÜTBESİ',
-          style: TextStyle(
+        Text(
+          AppLocalizations.of(context).playerRank,
+          style: const TextStyle(
             color: _mutedText,
             fontSize: 10,
             fontWeight: FontWeight.w600,
@@ -171,7 +189,7 @@ class ProfileProgressCard extends StatelessWidget {
         const SizedBox(height: AppTheme.spacingXs),
 
         Text(
-          summary.rank.toUpperCase(),
+          _localizedRank(context),
           style: TextStyle(
             color: rankStyle.color,
             fontSize: 18,
@@ -182,17 +200,17 @@ class ProfileProgressCard extends StatelessWidget {
         const SizedBox(height: AppTheme.spacingXs),
 
         Text(
-          'Seviye ${summary.level}',
+          AppLocalizations.of(context).levelNumber(summary.level),
           style: const TextStyle(color: _secondaryText, fontSize: 13),
         ),
       ],
     );
   }
 
-  Widget _buildXpInformation({bool compact = false}) {
+  Widget _buildXpInformation(BuildContext context, {bool compact = false}) {
     return Semantics(
       container: true,
-      label: 'Toplam deneyim puanı',
+      label: AppLocalizations.of(context).totalExperience,
       value: _formatXp(summary.xp),
       child: ExcludeSemantics(
         child: Column(
@@ -225,7 +243,7 @@ class ProfileProgressCard extends StatelessWidget {
             const SizedBox(height: AppTheme.spacingXs),
 
             Text(
-              'Toplam XP',
+              AppLocalizations.of(context).totalXp,
               textAlign: compact ? TextAlign.start : TextAlign.end,
               style: const TextStyle(color: _mutedText, fontSize: 12),
             ),
@@ -253,7 +271,7 @@ class ProfileProgressCard extends StatelessWidget {
             runSpacing: AppTheme.spacingXs,
             children: [
               Text(
-                'Seviye ${summary.level}',
+                AppLocalizations.of(context).levelNumber(summary.level),
                 style: const TextStyle(
                   color: _primaryText,
                   fontSize: 13,
@@ -262,7 +280,7 @@ class ProfileProgressCard extends StatelessWidget {
               ),
 
               Text(
-                'Seviye ${summary.level + 1}',
+                AppLocalizations.of(context).levelNumber(summary.level + 1),
                 style: const TextStyle(
                   color: _secondaryText,
                   fontSize: 13,
@@ -292,8 +310,9 @@ class ProfileProgressCard extends StatelessWidget {
                 minHeight: 10,
                 backgroundColor: _border,
                 valueColor: const AlwaysStoppedAnimation<Color>(_gold),
-                semanticsLabel: 'Seviye ilerlemesi',
-                semanticsValue: 'Yüzde $percentage',
+                semanticsLabel: AppLocalizations.of(context).levelProgress,
+                semanticsValue: AppLocalizations.of(context)
+                    .percentageValue(percentage),
               ),
             );
           },
@@ -309,9 +328,9 @@ class ProfileProgressCard extends StatelessWidget {
             spacing: AppTheme.spacingMd,
             runSpacing: AppTheme.spacingXs,
             children: [
-              const Text(
-                'Seviye ilerlemesi',
-                style: TextStyle(color: _mutedText, fontSize: 12),
+              Text(
+                AppLocalizations.of(context).levelProgress,
+                style: const TextStyle(color: _mutedText, fontSize: 12),
               ),
 
               Text(

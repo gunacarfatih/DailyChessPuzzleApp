@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/constants/country_catalog.dart';
 import '../core/services/leaderboard_signalr_service.dart';
 import '../features/leaderboard/models/leaderboard_response.dart';
 import '../features/leaderboard/services/leaderboard_api_service.dart';
@@ -35,7 +36,30 @@ class LeaderboardProvider extends ChangeNotifier {
 
   final Set<String> _dirtyCountries = {};
 
-  final Set<String> _knownCountries = {''};
+  String _activeCountryKey = '';
+
+  bool _isTrackedCountry(String countryKey) {
+    return countryKey.isEmpty || countryKey == _activeCountryKey;
+  }
+
+  void setActiveCountry(String? country) {
+    if (_disposed) return;
+
+    final nextCountry = CountryCatalog.normalize(country) ?? '';
+
+    if (_activeCountryKey == nextCountry) return;
+
+    _activeCountryKey = nextCountry;
+
+    _dirtyCountries.removeWhere((key) => !_isTrackedCountry(key));
+
+    _pendingRefreshes.removeWhere((key) => !_isTrackedCountry(key));
+
+    if (_dirtyCountries.isEmpty) {
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+    }
+  }
 
   Timer? _refreshTimer;
 
@@ -85,9 +109,7 @@ class LeaderboardProvider extends ChangeNotifier {
     _pendingRefreshes.clear();
     _dirtyCountries.clear();
 
-    _knownCountries
-      ..clear()
-      ..add('');
+    _activeCountryKey = '';
 
     _notifySafely();
   }
@@ -102,8 +124,6 @@ class LeaderboardProvider extends ChangeNotifier {
     }
 
     final countryKey = _getCountryKey(country);
-
-    _knownCountries.add(countryKey);
 
     final existingRequest = _inFlightRequests[countryKey];
 
@@ -250,7 +270,7 @@ class LeaderboardProvider extends ChangeNotifier {
 
     final countryKey = _getCountryKey(event.countryCode);
 
-    if (countryKey.isNotEmpty) {
+    if (countryKey.isNotEmpty && _isTrackedCountry(countryKey)) {
       _markCountryDirty(countryKey);
     }
 
@@ -258,7 +278,7 @@ class LeaderboardProvider extends ChangeNotifier {
   }
 
   void _markCountryDirty(String countryKey) {
-    _knownCountries.add(countryKey);
+    if (!_isTrackedCountry(countryKey)) return;
 
     _dirtyCountries.add(countryKey);
 
@@ -294,7 +314,7 @@ class LeaderboardProvider extends ChangeNotifier {
       return;
     }
 
-    final countries = List<String>.from(_dirtyCountries);
+    final countries = _dirtyCountries.where(_isTrackedCountry).toList();
 
     _dirtyCountries.clear();
 
@@ -310,13 +330,12 @@ class LeaderboardProvider extends ChangeNotifier {
       return;
     }
 
-    _knownCountries.add('');
+    setActiveCountry(country);
 
-    if (country != null) {
-      _knownCountries.add(_getCountryKey(country));
-    }
-
-    final countries = List<String>.from(_knownCountries);
+    final countries = <String>{
+      '',
+      if (_activeCountryKey.isNotEmpty) _activeCountryKey,
+    };
 
     await Future.wait(
       countries.map(

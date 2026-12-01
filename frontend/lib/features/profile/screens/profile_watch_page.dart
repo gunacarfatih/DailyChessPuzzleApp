@@ -1,3 +1,6 @@
+import '../../../core/localization/chess_theme_localizer.dart';
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -36,9 +39,11 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
   static const List<double> _playbackSpeeds = [0.5, 1.0, 1.5, 2.0];
 
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
   ProfileWatchData? _game;
 
-  String? _error;
+  String Function(AppLocalizations)? _error;
   bool _notFound = false;
 
   bool _loading = true;
@@ -185,7 +190,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
       setState(() {
         _isPlaying = false;
         _loading = false;
-        _error = 'Çözümü izlemek için giriş yapmalısınız.';
+        _error = (l10n) => l10n.watchLoginRequired;
       });
 
       return;
@@ -262,7 +267,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
       if (!_isCurrentRequest(generation)) return;
 
       _setLoadError(
-        error.message,
+        (_) => error.message,
         notFound:
             error.status == 404 ||
             error.errorCode == 'PROFILE_ATTEMPT_NOT_FOUND',
@@ -272,17 +277,17 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
       _setLoadError(
         error.type == DioExceptionType.cancel
-            ? 'Çözüm yükleme işlemi iptal edildi.'
-            : 'Çözüm yüklenemedi.',
+            ? ((AppLocalizations l10n) => l10n.watchLoadCancelled)
+            : ((AppLocalizations l10n) => l10n.watchLoadFailed),
       );
     } on FormatException {
       if (!_isCurrentRequest(generation)) return;
 
-      _setLoadError('Bulmaca konumu veya hamle dizisi geçersiz.');
+      _setLoadError((l10n) => l10n.watchInvalidPuzzle);
     } catch (_) {
       if (!_isCurrentRequest(generation)) return;
 
-      _setLoadError('Çözüm yüklenemedi.');
+      _setLoadError((AppLocalizations l10n) => l10n.watchLoadFailed);
     } finally {
       if (identical(_cancelToken, token)) {
         _cancelToken = null;
@@ -290,7 +295,10 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
     }
   }
 
-  void _setLoadError(String message, {bool notFound = false}) {
+  void _setLoadError(
+    String Function(AppLocalizations) message, {
+    bool notFound = false,
+  }) {
     if (!mounted) return;
 
     _cancelPlaybackTimer();
@@ -433,7 +441,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
       setState(() {
         _isPlaying = false;
-        _error = 'Bulmaca konumu gösterilemedi.';
+        _error = (l10n) => l10n.watchPositionFailed;
       });
     }
   }
@@ -581,14 +589,14 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
   String get _currentMoveLabel {
     if (_index == 0) {
-      return 'Başlangıç konumu';
+      return _l10n.initialPosition;
     }
 
     if (_index > _sanMoves.length) {
       return '';
     }
 
-    return 'Son hamle: ${_sanMoves[_index - 1]}';
+    return _l10n.lastMoveValue(_sanMoves[_index - 1]);
   }
 
   String get _currentTurnLabel {
@@ -597,23 +605,25 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
     final position = _positions[_index];
 
     if (position.isCheckmate) {
-      return 'Şah mat';
+      return _l10n.checkmate;
     }
 
     if (_isFinished) {
-      return 'Çözüm tamamlandı';
+      return _l10n.solutionCompleted;
     }
 
-    final side = position.turn == Side.white ? 'Beyaz' : 'Siyah';
+    final side = position.turn == Side.white ? 'white' : 'black';
 
-    return position.isCheck ? '$side şah altında' : 'Sıra: $side';
+    return position.isCheck
+        ? _l10n.chessSideInCheck(side)
+        : _l10n.chessTurn(side);
   }
 
   String _difficultyName(int rating) {
-    if (rating <= 1000) return 'Kolay';
-    if (rating <= 2000) return 'Orta';
+    if (rating <= 1000) return _l10n.difficultyEasy;
+    if (rating <= 2000) return _l10n.difficultyMedium;
 
-    return 'Zor';
+    return _l10n.difficultyHard;
   }
 
   Color _difficultyColor(int rating) {
@@ -666,9 +676,9 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         backgroundColor: _background,
         surfaceTintColor: Colors.transparent,
 
-        title: const Text(
-          'Çözümü İzle',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        title: Text(
+          _l10n.watchSolution,
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
 
         actions: [
@@ -680,7 +690,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
             onPressed: canFlipBoard ? _flipBoard : null,
             icon: const Icon(Icons.swap_vert),
             color: _gold,
-            tooltip: 'Tahtayı çevir',
+            tooltip: _l10n.flipBoard,
           ),
 
           const SizedBox(width: AppTheme.spacingSm),
@@ -692,9 +702,9 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
           : _loading
           ? _buildLoadingState()
           : _error != null
-          ? _buildErrorState(_error!)
+          ? _buildErrorState(_error!(AppLocalizations.of(context)))
           : data == null || _board == null
-          ? _buildErrorState('Çözüm bilgileri bulunamadı.')
+          ? _buildErrorState(AppLocalizations.of(context).watchDataNotFound)
           : _buildSolution(data),
     );
   }
@@ -804,9 +814,9 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
 
                   children: [
-                    const Text(
-                      'Bulmaca çözümü',
-                      style: TextStyle(
+                    Text(
+                      _l10n.puzzleSolution,
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -816,7 +826,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
                     const SizedBox(height: 4),
 
                     Text(
-                      'Bulmaca #${data.puzzleId}',
+                      _l10n.puzzleNumber(data.puzzleId),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppTheme.textMutedColor,
@@ -845,7 +855,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
             children: [
               _buildInfoChip(
                 icon: Icons.bar_chart,
-                label: 'Rating ${data.rating}',
+                label: _l10n.puzzleRatingValue(data.rating),
                 color: _gold,
               ),
 
@@ -858,8 +868,8 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
               _buildInfoChip(
                 icon: Icons.flag_outlined,
                 label: _solverSide == Side.white
-                    ? 'Beyaz ile çözüm'
-                    : 'Siyah ile çözüm',
+                    ? _l10n.solvedWithWhite
+                    : _l10n.solvedWithBlack,
                 color: AppTheme.textSecondaryColor,
               ),
             ],
@@ -977,7 +987,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         const SizedBox(width: AppTheme.spacingSm),
 
         Text(
-          isWhite ? 'Beyaz' : 'Siyah',
+          isWhite ? _l10n.whiteSide : _l10n.blackSide,
 
           style: TextStyle(
             color: isCurrentTurn ? _gold : AppTheme.textSecondaryColor,
@@ -990,9 +1000,12 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         if (isSolver) ...[
           const SizedBox(width: AppTheme.spacingSm),
 
-          const Text(
-            '· Çözen taraf',
-            style: TextStyle(color: AppTheme.textMutedColor, fontSize: 11),
+          Text(
+            '· ${_l10n.solverSide}',
+            style: const TextStyle(
+              color: AppTheme.textMutedColor,
+              fontSize: 11,
+            ),
           ),
         ],
 
@@ -1142,7 +1155,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
         label: '$_index / ${_moves.length}',
         semanticFormatterCallback: (value) =>
-            '${value.round()} / ${_moves.length} hamle',
+            _l10n.moveProgress(value.round(), _moves.length),
 
         onChangeStart: _canNavigate ? (_) => _pausePlayback() : null,
 
@@ -1171,13 +1184,13 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
       children: [
         _buildControlButton(
           icon: Icons.first_page,
-          tooltip: 'Başlangıç konumu',
+          tooltip: _l10n.initialPosition,
           onPressed: canGoBack ? _goToFirstMove : null,
         ),
 
         _buildControlButton(
           icon: Icons.chevron_left,
-          tooltip: 'Önceki hamle',
+          tooltip: _l10n.previousMove,
           onPressed: canGoBack ? _goToPreviousMove : null,
         ),
 
@@ -1185,13 +1198,13 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
         _buildControlButton(
           icon: Icons.chevron_right,
-          tooltip: 'Sonraki hamle',
+          tooltip: _l10n.nextMove,
           onPressed: canGoForward ? _goToNextMove : null,
         ),
 
         _buildControlButton(
           icon: Icons.last_page,
-          tooltip: 'Son konum',
+          tooltip: _l10n.finalPosition,
           onPressed: canGoForward ? _goToLastMove : null,
         ),
       ],
@@ -1232,10 +1245,10 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         : Icons.play_arrow_rounded;
 
     final tooltip = _isPlaying
-        ? 'Duraklat'
+        ? _l10n.pausePlayback
         : _isFinished
-        ? 'Yeniden oynat'
-        : 'Oynat';
+        ? _l10n.replayPlayback
+        : _l10n.playPlayback;
 
     return IconButton(
       onPressed: _canNavigate && _appIsActive ? _togglePlayback : null,
@@ -1267,16 +1280,16 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
       crossAxisAlignment: CrossAxisAlignment.start,
 
       children: [
-        const Row(
+        Row(
           children: [
-            Icon(Icons.speed, color: AppTheme.textMutedColor, size: 18),
+            const Icon(Icons.speed, color: AppTheme.textMutedColor, size: 18),
 
-            SizedBox(width: AppTheme.spacingSm),
+            const SizedBox(width: AppTheme.spacingSm),
 
             Text(
-              'Oynatma hızı',
+              _l10n.playbackSpeed,
 
-              style: TextStyle(
+              style: const TextStyle(
                 color: AppTheme.textSecondaryColor,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -1375,11 +1388,11 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
               const SizedBox(width: AppTheme.spacingSm),
 
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Hamle listesi',
+                  _l10n.moveList,
 
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -1388,7 +1401,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
               ),
 
               Text(
-                '${_moves.length} hamle',
+                _l10n.moveCount(_moves.length),
 
                 style: const TextStyle(
                   color: AppTheme.textMutedColor,
@@ -1415,21 +1428,24 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
   }
 
   Widget _buildMoveListHeader() {
-    return const Row(
+    return Row(
       children: [
         SizedBox(
           width: 36,
           child: Text(
-            'No',
-            style: TextStyle(color: AppTheme.textMutedColor, fontSize: 11),
+            _l10n.moveNumberHeader,
+            style: const TextStyle(
+              color: AppTheme.textMutedColor,
+              fontSize: 11,
+            ),
           ),
         ),
 
         Expanded(
           child: Text(
-            'Beyaz',
+            _l10n.whiteSide,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppTheme.textSecondaryColor,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1437,13 +1453,13 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
           ),
         ),
 
-        SizedBox(width: AppTheme.spacingSm),
+        const SizedBox(width: AppTheme.spacingSm),
 
         Expanded(
           child: Text(
-            'Siyah',
+            _l10n.blackSide,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               color: AppTheme.textSecondaryColor,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -1489,7 +1505,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
               Expanded(
                 child: Text(
-                  'Başlangıç konumu',
+                  _l10n.initialPosition,
 
                   style: TextStyle(
                     fontSize: 12,
@@ -1688,16 +1704,13 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         crossAxisAlignment: CrossAxisAlignment.start,
 
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.sell_outlined, color: _gold, size: 18),
-
-              SizedBox(width: AppTheme.spacingSm),
-
+              const Icon(Icons.sell_outlined, color: _gold, size: 18),
+              const SizedBox(width: AppTheme.spacingSm),
               Text(
-                'Bulmaca temaları',
-
-                style: TextStyle(
+                _l10n.puzzleThemes,
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -1729,7 +1742,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
                   ),
 
                   child: Text(
-                    _formatTheme(theme),
+                    ChessThemeLocalizer.nameOf(_l10n, theme),
 
                     style: const TextStyle(
                       color: AppTheme.textSecondaryColor,
@@ -1742,71 +1755,6 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         ],
       ),
     );
-  }
-
-  String _formatTheme(String theme) {
-    const translations = <String, String>{
-      'advantage': 'Avantaj',
-      'anastasiaMate': 'Anastasia matı',
-      'arabianMate': 'Arap matı',
-      'attackingF2F7': 'f2/f7 saldırısı',
-      'attraction': 'Çekme',
-      'backRankMate': 'Arka sıra matı',
-      'bishopEndgame': 'Fil oyun sonu',
-      'bodenMate': 'Boden matı',
-      'capturingDefender': 'Savunucuyu alma',
-      'castling': 'Rok',
-      'clearance': 'Alan boşaltma',
-      'crushing': 'Ezici avantaj',
-      'defensiveMove': 'Savunma hamlesi',
-      'deflection': 'Saptırma',
-      'discoveredAttack': 'Açarak saldırı',
-      'doubleCheck': 'Çifte şah',
-      'dovetailMate': 'Kırlangıç kuyruğu matı',
-      'enPassant': 'Geçerken alma',
-      'endgame': 'Oyun sonu',
-      'equality': 'Eşitlik',
-      'exposedKing': 'Açıkta kalan şah',
-      'fork': 'Çatal',
-      'hangingPiece': 'Savunmasız taş',
-      'hookMate': 'Kanca matı',
-      'interference': 'Araya girme',
-      'intermezzo': 'Ara hamle',
-      'kingsideAttack': 'Şah kanadı saldırısı',
-      'knightEndgame': 'At oyun sonu',
-      'long': 'Uzun çözüm',
-      'master': 'Usta oyunu',
-      'masterVsMaster': 'Ustalar arası oyun',
-      'mate': 'Mat',
-      'mateIn1': '1 hamlede mat',
-      'mateIn2': '2 hamlede mat',
-      'mateIn3': '3 hamlede mat',
-      'mateIn4': '4 hamlede mat',
-      'mateIn5': '5 veya daha fazla hamlede mat',
-      'middlegame': 'Oyun ortası',
-      'oneMove': 'Tek hamle',
-      'opening': 'Açılış',
-      'pawnEndgame': 'Piyon oyun sonu',
-      'pin': 'Açmaz',
-      'promotion': 'Terfi',
-      'queenEndgame': 'Vezir oyun sonu',
-      'queenRookEndgame': 'Vezir ve kale oyun sonu',
-      'queensideAttack': 'Vezir kanadı saldırısı',
-      'quietMove': 'Sessiz hamle',
-      'rookEndgame': 'Kale oyun sonu',
-      'sacrifice': 'Feda',
-      'short': 'Kısa çözüm',
-      'skewer': 'Şiş',
-      'smotheredMate': 'Boğmaca matı',
-      'superGM': 'Süper büyükusta oyunu',
-      'trappedPiece': 'Sıkışmış taş',
-      'underPromotion': 'Eksik terfi',
-      'veryLong': 'Çok uzun çözüm',
-      'xRayAttack': 'Röntgen saldırısı',
-      'zugzwang': 'Zugzwang',
-    };
-
-    return translations[theme] ?? theme;
   }
 
   // ---------------------------------------------------------
@@ -1825,22 +1773,15 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         border: Border.all(color: _gold.withValues(alpha: 0.15)),
       ),
 
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
-          Icon(Icons.info_outline, color: _gold, size: 18),
-
-          SizedBox(width: 10),
-
+          const Icon(Icons.info_outline, color: _gold, size: 18),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Bu ekran bulmacanın doğru çözüm '
-              'dizisini gösterir. Oynatma işlemi '
-              'puanınızı, XP miktarınızı veya '
-              'çözüm geçmişinizi değiştirmez.',
-
-              style: TextStyle(
+              _l10n.watchInformationNote,
+              style: const TextStyle(
                 color: AppTheme.textMutedColor,
                 fontSize: 12,
                 height: 1.5,
@@ -1858,7 +1799,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
   Widget _buildLoadingState() {
     return _buildStateLayout(
-      const ProfileLoadingState(title: 'Bulmaca çözümü hazırlanıyor...'),
+      ProfileLoadingState(title: AppLocalizations.of(context).watchPreparing),
     );
   }
 
@@ -1866,10 +1807,10 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
     if (_notFound) {
       return _buildStateLayout(
         ProfileEmptyState(
-          title: 'Çözüm bulunamadı',
+          title: AppLocalizations.of(context).watchSolutionNotFound,
           message: message,
           icon: Icons.history,
-          actionLabel: 'Geri Dön',
+          actionLabel: AppLocalizations.of(context).goBack,
           actionIcon: Icons.arrow_back,
           onAction: () => Navigator.of(context).pop(),
         ),
@@ -1878,7 +1819,7 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
 
     return _buildStateLayout(
       ProfileErrorState(
-        title: 'Çözüm yüklenemedi',
+        title: AppLocalizations.of(context).watchLoadFailed,
         message: message,
         isRetrying: _loading,
         onRetry: () {
@@ -1894,10 +1835,10 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
     return _buildStateLayout(
       ProfileEmptyState(
         icon: Icons.lock_outline,
-        title: 'Oturum değişti',
-        message: 'Oturumunuz değişti. Çözüm geçmişini yeniden açın.',
+        title: AppLocalizations.of(context).watchSessionChanged,
+        message: AppLocalizations.of(context).watchSessionChangedDescription,
         actionIcon: Icons.arrow_back,
-        actionLabel: 'Geri Dön',
+        actionLabel: AppLocalizations.of(context).goBack,
         onAction: () => Navigator.of(context).pop(),
       ),
     );

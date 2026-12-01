@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -65,7 +67,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
     if (!_isCurrentSession(auth)) {
       _showMessage(
-        'Oturum değişti. Lütfen profil ekranına dön.',
+        AppLocalizations.of(context).sessionChangedReturnToProfile,
         isError: true,
       );
       return;
@@ -79,7 +81,10 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
     final code = _code.text.trim();
 
     if (!resend && !RegExp(r'^\d{6}$').hasMatch(code)) {
-      _showMessage('6 haneli doğrulama kodunu gir.', isError: true);
+      _showMessage(
+        AppLocalizations.of(context).verificationCodeRequired,
+        isError: true,
+      );
       return;
     }
 
@@ -98,7 +103,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
       if (!_isCurrentSession(auth)) {
         _showMessage(
-          'Oturum değişti. Lütfen profil ekranına dön.',
+          AppLocalizations.of(context).sessionChangedReturnToProfile,
           isError: true,
         );
         return;
@@ -113,12 +118,11 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         _code.clear();
 
         _showMessage(
-          'Kod gönderme isteği alındı. '
-          'Gelen kutunu ve spam klasörünü kontrol et.',
+          AppLocalizations.of(context).verificationCodeRequestReceived,
         );
       } else {
         _showMessage(
-          result.message ?? 'İşlem başarısız. Lütfen tekrar dene.',
+          result.message ?? AppLocalizations.of(context).operationFailedRetry,
           isError: true,
         );
       }
@@ -127,11 +131,14 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
       if (!_isCurrentSession(auth)) {
         _showMessage(
-          'Oturum değişti. Lütfen profil ekranına dön.',
+          AppLocalizations.of(context).sessionChangedReturnToProfile,
           isError: true,
         );
       } else {
-        _showMessage('İşlem tamamlanamadı. Lütfen tekrar dene.', isError: true);
+        _showMessage(
+          AppLocalizations.of(context).operationNotCompleted,
+          isError: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -156,7 +163,9 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
     final isDisabled = _busy || !isCurrentSession || auth.emailVerified;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('E-posta Doğrulama')),
+      appBar: AppBar(
+        title: Text(AppLocalizations.of(context).emailVerification),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -179,8 +188,8 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
                   const SizedBox(height: 24),
 
-                  const Text(
-                    'E-posta adresini doğrula',
+                  Text(
+                    AppLocalizations.of(context).verifyEmailAddress,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
                   ),
@@ -199,9 +208,8 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
                   const SizedBox(height: 12),
 
-                  const Text(
-                    'E-posta adresine gönderilen '
-                    '6 haneli doğrulama kodunu gir.',
+                  Text(
+                    AppLocalizations.of(context).emailVerificationDescription,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white70,
@@ -212,8 +220,8 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
                   const SizedBox(height: 8),
 
-                  const Text(
-                    'Doğrulama kodu 15 dakika geçerlidir.',
+                  Text(
+                    AppLocalizations.of(context).verificationCodeValidity,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white54, fontSize: 12),
                   ),
@@ -234,8 +242,8 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                       letterSpacing: 8,
                       fontWeight: FontWeight.bold,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Doğrulama kodu',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).verificationCode,
                       hintText: '000000',
                       counterText: '',
                       border: OutlineInputBorder(),
@@ -247,8 +255,9 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
                   if (!isCurrentSession) ...[
                     const SizedBox(height: 16),
-                    const Text(
-                      'Oturum değişti. Lütfen profil ekranına dön.',
+                    Text(
+                      AppLocalizations.of(context)
+                          .sessionChangedReturnToProfile,
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.redAccent, fontSize: 13),
                     ),
@@ -284,7 +293,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                           ? null
                           : () => _submit(resend: false),
                       icon: const Icon(Icons.verified_outlined),
-                      label: const Text('E-postayı Doğrula'),
+                      label: Text(AppLocalizations.of(context).verifyEmail),
                       style: FilledButton.styleFrom(
                         backgroundColor: _primary,
                         foregroundColor: const Color(0xFF101A17),
@@ -297,7 +306,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                   TextButton.icon(
                     onPressed: isDisabled ? null : () => _submit(resend: true),
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Tekrar Kod Gönder'),
+                    label: Text(AppLocalizations.of(context).resendCode),
                   ),
 
                   if (_busy) ...[
@@ -311,7 +320,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
                   TextButton(
                     onPressed: _busy ? null : () => Navigator.pop(context),
-                    child: const Text('Daha Sonra'),
+                    child: Text(AppLocalizations.of(context).later),
                   ),
                 ],
               ),

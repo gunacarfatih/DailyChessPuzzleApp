@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -34,8 +36,9 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
     super.dispose();
   }
 
-  String get _pageTitle =>
-      widget.hasPassword ? 'Şifre Değiştir' : 'Şifre Belirle';
+  String get _pageTitle => widget.hasPassword
+      ? AppLocalizations.of(context).changePassword
+      : AppLocalizations.of(context).setPassword;
 
   Future<void> _submit() async {
     final currentPassword = _currentPasswordController.text;
@@ -43,22 +46,22 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
     final confirmPassword = _confirmPasswordController.text;
 
     if (widget.hasPassword && currentPassword.isEmpty) {
-      _showMessage('Mevcut şifreni girmelisin.');
+      _showMessage(AppLocalizations.of(context).currentPasswordRequired);
       return;
     }
 
     if (newPassword.length < 8 || newPassword.length > 128) {
-      _showMessage('Yeni şifre 8-128 karakter arasında olmalıdır.');
+      _showMessage(AppLocalizations.of(context).newPasswordLength);
       return;
     }
 
     if (confirmPassword != newPassword) {
-      _showMessage('Yeni şifreler birbiriyle eşleşmiyor.');
+      _showMessage(AppLocalizations.of(context).newPasswordsDoNotMatch);
       return;
     }
 
     if (widget.hasPassword && currentPassword == newPassword) {
-      _showMessage('Yeni şifren mevcut şifrenle aynı olamaz.');
+      _showMessage(AppLocalizations.of(context).newPasswordMustDiffer);
       return;
     }
 
@@ -75,7 +78,10 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
       if (!mounted) return;
 
       if (!result.success) {
-        _showMessage(result.message ?? 'Şifre işlemi gerçekleştirilemedi.');
+        _showMessage(
+          result.message ??
+              AppLocalizations.of(context).passwordOperationFailed,
+        );
         return;
       }
 
@@ -83,8 +89,8 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
         SnackBar(
           content: Text(
             widget.hasPassword
-                ? 'Şifren değiştirildi. Lütfen yeniden giriş yap.'
-                : 'Şifren başarıyla oluşturuldu.',
+                ? AppLocalizations.of(context).passwordChangedSignInAgain
+                : AppLocalizations.of(context).passwordSetSuccess,
           ),
           backgroundColor: Colors.green,
         ),
@@ -98,7 +104,7 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
     } catch (error) {
       if (!mounted) return;
 
-      _showMessage('Şifre işlemi sırasında bir hata oluştu.');
+      _showMessage(AppLocalizations.of(context).passwordOperationError);
     }
   }
 
@@ -120,28 +126,28 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
     }
 
     if (error.response?.statusCode == 401) {
-      return 'Mevcut şifren hatalı veya oturumun geçersiz.';
+      return AppLocalizations.of(context).invalidPasswordOrSession;
     }
 
     if (error.response?.statusCode == 400) {
-      return 'Gönderilen bilgiler geçersiz. Lütfen kontrol et.';
+      return AppLocalizations.of(context).invalidSubmittedData;
     }
 
-    return 'Sunucuya ulaşılamadı. Lütfen tekrar dene.';
+    return AppLocalizations.of(context).serverUnreachable;
   }
 
   String _translateErrorMessage(String message) {
     switch (message) {
       case 'INVALID_CURRENT_PASSWORD':
-        return 'Mevcut şifren hatalı.';
+        return AppLocalizations.of(context).invalidCurrentPassword;
       case 'PASSWORD_ALREADY_SET':
-        return 'Hesabında zaten bir şifre bulunuyor.';
+        return AppLocalizations.of(context).passwordAlreadySet;
       case 'PASSWORD_NOT_SET':
-        return 'Henüz hesabına bir şifre belirlenmemiş.';
+        return AppLocalizations.of(context).passwordNotSet;
       case 'USER_NOT_FOUND':
-        return 'Kullanıcı hesabı bulunamadı.';
+        return AppLocalizations.of(context).userNotFound;
       case 'INVALID_AUTHENTICATED_USER':
-        return 'Oturum bilgileri geçersiz. Tekrar giriş yap.';
+        return AppLocalizations.of(context).invalidSessionSignInAgain;
       default:
         return message;
     }
@@ -221,8 +227,8 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
                   const SizedBox(height: 8),
                   Text(
                     widget.hasPassword
-                        ? 'Hesabının güvenliği için önce mevcut şifreni doğrula.'
-                        : 'Hesabına e-posta ve şifre ile de giriş yapabilmek için bir şifre oluştur.',
+                        ? AppLocalizations.of(context).changePasswordDescription
+                        : AppLocalizations.of(context).setPasswordDescription,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white70,
@@ -239,7 +245,7 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
             if (widget.hasPassword) ...[
               _buildPasswordField(
                 controller: _currentPasswordController,
-                label: 'Mevcut şifre',
+                label: AppLocalizations.of(context).currentPassword,
                 obscureText: _obscureCurrentPassword,
                 isLoading: isLoading,
                 onVisibilityChanged: () {
@@ -253,7 +259,7 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
 
             _buildPasswordField(
               controller: _newPasswordController,
-              label: 'Yeni şifre',
+              label: AppLocalizations.of(context).newPassword,
               obscureText: _obscureNewPassword,
               isLoading: isLoading,
               onVisibilityChanged: () {
@@ -267,7 +273,7 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
 
             _buildPasswordField(
               controller: _confirmPasswordController,
-              label: 'Yeni şifre tekrar',
+              label: AppLocalizations.of(context).confirmNewPassword,
               obscureText: _obscureConfirmPassword,
               isLoading: isLoading,
               onVisibilityChanged: () {
@@ -279,8 +285,8 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
 
             const SizedBox(height: 12),
 
-            const Text(
-              'Şifren en az 8, en fazla 128 karakter olmalıdır.',
+            Text(
+              AppLocalizations.of(context).passwordLengthDescription,
               style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
 
