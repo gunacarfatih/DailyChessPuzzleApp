@@ -43,7 +43,7 @@ public sealed class CountryUpdateHttpIntegrationTests
     }
 
     [PostgresFact]
-    public async Task SameCountry_ShouldNotResetCooldown()
+    public async Task SameCountry_ShouldNotChangeTimestamps()
     {
         await using var db =
             await PostgresTestDatabase.CreateAsync();
@@ -61,6 +61,11 @@ public sealed class CountryUpdateHttpIntegrationTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var data = json.RootElement.GetProperty("data");
+        Assert.Equal("TR", data.GetProperty("countryCode").GetString());
+        Assert.False(data.GetProperty("countryChanged").GetBoolean());
+
         var after = await ReadUserAsync(db, id);
 
         Assert.Equal("TR", after.CountryCode);
@@ -72,33 +77,29 @@ public sealed class CountryUpdateHttpIntegrationTests
     }
 
     [PostgresFact]
-    public async Task ChangeBefore24Hours_ShouldBeRejected()
+    public async Task CountryChangesWithoutCooldown_ShouldSucceed()
     {
-        await using var db =
-            await PostgresTestDatabase.CreateAsync();
-
+        await using var db = await PostgresTestDatabase.CreateAsync();
         using var factory = new TestWebApplicationFactory(db);
         using var client = factory.CreateClient();
-
-        var id = await SeedUserAsync(
-            db, "TR", DateTime.UtcNow.AddHours(-23));
-
+        var id = await SeedUserAsync(db, "TR", DateTime.UtcNow.AddMinutes(-1));
         var before = await ReadUserAsync(db, id);
 
-        using var response =
-            await UpdateCountryAsync(client, id, "DE");
-
-        await AssertErrorAsync(
-            response,
-            HttpStatusCode.Conflict,
-            "COUNTRY_CHANGE_COOLDOWN");
-
-        var after = await ReadUserAsync(db, id);
-
-        Assert.Equal("TR", after.CountryCode);
-        Assert.Equal(
-            before.CountryChangedAtUtc,
-            after.CountryChangedAtUtc);
+        foreach (var countryCode in new[] { "DE", "FR", "GB" })
+        {
+            using var response = await UpdateCountryAsync(client, id, countryCode);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(countryCode, data.GetProperty("countryCode").GetString());
+            Assert.True(data.GetProperty("countryChanged").GetBoolean());
+            Assert.False(data.TryGetProperty("nextCountryChangeAtUtc", out _));
+            var user = await ReadUserAsync(db, id);
+            Assert.Equal(countryCode, user.CountryCode);
+            Assert.NotNull(user.CountryChangedAtUtc);
+            Assert.True(user.CountryChangedAtUtc >= before.CountryChangedAtUtc);
+            before = user;
+        }
     }
 
     [PostgresFact]
@@ -272,81 +273,52 @@ public sealed class CountryUpdateHttpIntegrationTests
     }
 
     [PostgresFact]
-    public async Task ConcurrentDifferentCountries_OnlyOneShouldSucceed()
+    public async Task ConcurrentDifferentCountries_BothShouldSucceed()
     {
-        await using var db =
-            await PostgresTestDatabase.CreateAsync();
-
+        await using var db = await PostgresTestDatabase.CreateAsync();
         var gate = new CountryUpdateRaceInterceptor();
-
-        using var factory =
-            new TestWebApplicationFactory(db, gate);
-
+        using var factory = new TestWebApplicationFactory(db, gate);
         using var client = factory.CreateClient();
-
-        var id = await SeedUserAsync(
-            db, "TR", DateTime.UtcNow.AddHours(-25));
-
+        var id = await SeedUserAsync(db, "TR", DateTime.UtcNow.AddMinutes(-1));
         var before = await ReadUserAsync(db, id);
-
         var responses = await Task.WhenAll(
             UpdateCountryAsync(client, id, "DE"),
-            UpdateCountryAsync(client, id, "FR"));
+            UpdateCountryAsync(client, id, "FR"))
+            .WaitAsync(TimeSpan.FromSeconds(30));
 
         try
         {
             Assert.Equal(2, gate.ArrivedCount);
-
-            Assert.Single(
-                responses,
-                x => x.StatusCode == HttpStatusCode.OK);
-
-            var rejected = Assert.Single(
-                responses,
-                x => x.StatusCode == HttpStatusCode.Conflict);
-
-            await AssertErrorAsync(
-                rejected,
-                HttpStatusCode.Conflict,
-                "COUNTRY_CHANGE_COOLDOWN");
-
-            var expectedCountry =
-                responses[0].StatusCode == HttpStatusCode.OK
-                    ? "DE"
-                    : "FR";
-
+            var updates = new List<(string CountryCode, DateTime ChangedAt)>();
+            foreach (var response in responses)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                var data = json.RootElement.GetProperty("data");
+                Assert.True(data.GetProperty("countryChanged").GetBoolean());
+                updates.Add((data.GetProperty("countryCode").GetString()!,
+                    data.GetProperty("countryChangedAtUtc").GetDateTime()));
+            }
+            Assert.Contains(updates, x => x.CountryCode == "DE");
+            Assert.Contains(updates, x => x.CountryCode == "FR");
             var user = await ReadUserAsync(db, id);
-
-            Assert.Equal(expectedCountry, user.CountryCode);
+            Assert.Contains(user.CountryCode, new[] { "DE", "FR" });
             Assert.NotNull(user.CountryChangedAtUtc);
+            Assert.True(user.CountryChangedAtUtc > before.CountryChangedAtUtc);
+            var finalUpdate = Assert.Single(updates, x => x.CountryCode == user.CountryCode);
+            Assert.Equal(updates.Max(x => x.ChangedAt), finalUpdate.ChangedAt);
+            Assert.True(Math.Abs((finalUpdate.ChangedAt - user.CountryChangedAtUtc!.Value).Ticks) < 10);
 
-            Assert.True(
-                user.CountryChangedAtUtc >
-                before.CountryChangedAtUtc);
-
-            // Üçüncü bir ülkeye geçiş de reddedilmeli.
-            using var thirdResponse =
-                await UpdateCountryAsync(client, id, "GB");
-
-            await AssertErrorAsync(
-                thirdResponse,
-                HttpStatusCode.Conflict,
-                "COUNTRY_CHANGE_COOLDOWN");
-
+            using var thirdResponse = await UpdateCountryAsync(client, id, "GB");
+            Assert.Equal(HttpStatusCode.OK, thirdResponse.StatusCode);
             var after = await ReadUserAsync(db, id);
-
-            Assert.Equal(user.CountryCode, after.CountryCode);
-
-            Assert.Equal(
-                user.CountryChangedAtUtc,
-                after.CountryChangedAtUtc);
+            Assert.Equal("GB", after.CountryCode);
+            Assert.True(after.CountryChangedAtUtc >= user.CountryChangedAtUtc);
         }
         finally
         {
             foreach (var response in responses)
-            {
                 response.Dispose();
-            }
         }
     }
 
@@ -1582,24 +1554,6 @@ public sealed class CountryUpdateHttpIntegrationTests
             new { countryCode });
 
         return await client.SendAsync(request);
-    }
-
-    private static async Task AssertErrorAsync(
-        HttpResponseMessage response,
-        HttpStatusCode status,
-        string errorCode)
-    {
-        Assert.Equal(status, response.StatusCode);
-
-        using var json = JsonDocument.Parse(
-            await response.Content.ReadAsStringAsync());
-
-        Assert.False(
-            json.RootElement.GetProperty("success").GetBoolean());
-
-        Assert.Equal(
-            errorCode,
-            json.RootElement.GetProperty("errorCode").GetString());
     }
 
     private static string CreateAccessToken(int userId)
