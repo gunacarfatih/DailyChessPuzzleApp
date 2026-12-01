@@ -1,5 +1,6 @@
 import '../localization/achievement_localizer.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'package:flutter/material.dart';
 
@@ -67,20 +68,12 @@ class ProfileAchievementCard extends StatelessWidget {
     return Icons.workspace_premium_rounded;
   }
 
-  String _formatDate(DateTime date) {
-    final local = date.toLocal();
-
-    final day = local.day.toString().padLeft(2, '0');
-    final month = local.month.toString().padLeft(2, '0');
-
-    return '$day.$month.${local.year}';
+  String _formatDate(BuildContext context, DateTime date) {
+    return AppFormatters.date(date, Localizations.localeOf(context));
   }
 
-  String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+  String _formatNumber(BuildContext context, int value) {
+    return AppFormatters.integer(value, Localizations.localeOf(context));
   }
 
   @override
@@ -240,8 +233,10 @@ class ProfileAchievementCard extends StatelessWidget {
                 valueColor: AlwaysStoppedAnimation<Color>(accentColor),
                 semanticsLabel: AppLocalizations.of(context)
                     .achievementProgress,
-                semanticsValue: AppLocalizations.of(context)
-                    .percentageValue(percentage),
+                semanticsValue: AppFormatters.percentValue(
+                  percentage,
+                  Localizations.localeOf(context),
+                ),
               ),
             );
           },
@@ -260,14 +255,17 @@ class ProfileAchievementCard extends StatelessWidget {
                 runSpacing: AppTheme.spacingXs,
                 children: [
                   Text(
-                    '${_formatNumber(achievement.progress)}'
+                    '${_formatNumber(context, achievement.progress)}'
                     ' / '
-                    '${_formatNumber(achievement.goal)}',
+                    '${_formatNumber(context, achievement.goal)}',
                     style: const TextStyle(color: _secondaryText, fontSize: 12),
                   ),
 
                   Text(
-                    '%$percentage',
+                    AppFormatters.percentValue(
+                      percentage,
+                      Localizations.localeOf(context),
+                    ),
                     style: TextStyle(
                       color: accentColor,
                       fontSize: 12,
@@ -304,7 +302,7 @@ class ProfileAchievementCard extends StatelessWidget {
             unlockedAt == null
                 ? AppLocalizations.of(context).achievementUnlocked
                 : AppLocalizations.of(context)
-                      .achievementUnlockedOn(_formatDate(unlockedAt)),
+                      .achievementUnlockedOn(_formatDate(context, unlockedAt)),
             style: const TextStyle(
               color: AppTheme.secondaryColor,
               fontSize: 11,

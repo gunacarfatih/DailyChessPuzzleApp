@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../core/constants/country_catalog.dart';
+import '../core/models/api_failure.dart';
 import '../core/services/leaderboard_signalr_service.dart';
 import '../features/leaderboard/models/leaderboard_response.dart';
 import '../features/leaderboard/services/leaderboard_api_service.dart';
@@ -28,7 +29,7 @@ class LeaderboardProvider extends ChangeNotifier {
 
   final Set<String> _loadingKeys = {};
 
-  final Map<String, String> _errors = {};
+  final Map<String, ApiFailure> _errors = {};
 
   final Map<String, Future<void>> _inFlightRequests = {};
 
@@ -92,7 +93,7 @@ class LeaderboardProvider extends ChangeNotifier {
     return _loadingKeys.contains(_getCountryKey(country));
   }
 
-  String? errorFor(String? country, {String period = 'all'}) {
+  ApiFailure? errorFor(String? country, {String period = 'all'}) {
     return _errors[_getCountryKey(country)];
   }
 
@@ -226,18 +227,14 @@ class LeaderboardProvider extends ChangeNotifier {
 
         _errors.remove(countryKey);
       } else {
-        _errors[countryKey] = result.message?.isNotEmpty == true
-            ? result.message!
-            : 'Liderlik tablosu yüklenemedi.';
+        _errors[countryKey] = ApiFailure.fromResponse(result);
       }
     } catch (error, stackTrace) {
       if (_disposed || generation != _requestGeneration) {
         return;
       }
 
-      _errors[countryKey] =
-          'Liderlik tablosu yüklenirken '
-          'bir hata oluştu.';
+      _errors[countryKey] = ApiFailure.fromException(error);
 
       if (kDebugMode) {
         debugPrint('Leaderboard yükleme hatası: $error');

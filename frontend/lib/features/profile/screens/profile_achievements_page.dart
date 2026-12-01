@@ -1,4 +1,6 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -108,7 +110,10 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
     final summary = provider.summary;
     final loading = provider.summaryLoading;
-    final error = provider.summaryError;
+    final errorFailure = provider.summaryError;
+    final error = errorFailure == null
+        ? null
+        : ApiErrorLocalizer.message(AppLocalizations.of(context), errorFailure);
 
     final achievements = summary?.achievements ?? const <ProfileAchievement>[];
 
@@ -267,7 +272,12 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
                 ? AppLocalizations.of(context).noAchievementsYet
                 : remaining == 0
                 ? AppLocalizations.of(context).allAchievementsUnlocked
-                : AppLocalizations.of(context).remainingAchievements(remaining),
+                : AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context)
+                        .remainingAchievements(remaining),
+                    [remaining],
+                    Localizations.localeOf(context),
+                  ),
             style: const TextStyle(
               color: _secondaryText,
               fontSize: 12,
@@ -315,8 +325,12 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
                   Text(
                     '$unlocked / $total',
-                    semanticsLabel: AppLocalizations.of(context)
-                        .achievementUnlockedCount(unlocked, total),
+                    semanticsLabel: AppFormatters.formatNumbersInText(
+                      AppLocalizations.of(context)
+                          .achievementUnlockedCount(unlocked, total),
+                      [unlocked, total],
+                      Localizations.localeOf(context),
+                    ),
                     style: const TextStyle(
                       color: _gold,
                       fontSize: 27,
@@ -371,9 +385,11 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
   Widget _buildSummaryPercentage(int percentage) {
     return Text(
-      '%$percentage',
-      semanticsLabel: AppLocalizations.of(context)
-          .achievementCompletionPercentage(percentage),
+      AppFormatters.percentValue(percentage, Localizations.localeOf(context)),
+      semanticsLabel: AppFormatters.percentValue(
+        percentage,
+        Localizations.localeOf(context),
+      ),
       style: const TextStyle(
         color: _gold,
         fontSize: 20,
@@ -405,8 +421,10 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
             color: _gold,
             semanticsLabel: AppLocalizations.of(context)
                 .totalAchievementProgress,
-            semanticsValue: AppLocalizations.of(context)
-                .percentageValue(percentage),
+            semanticsValue: AppFormatters.percentValue(
+              percentage,
+              Localizations.localeOf(context),
+            ),
           ),
         );
       },
@@ -532,7 +550,11 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
           ),
 
           Text(
-            AppLocalizations.of(context).achievementCount(count),
+            AppFormatters.formatNumbersInText(
+              AppLocalizations.of(context).achievementCount(count),
+              [count],
+              Localizations.localeOf(context),
+            ),
             style: const TextStyle(color: _mutedText, fontSize: 12),
           ),
         ],

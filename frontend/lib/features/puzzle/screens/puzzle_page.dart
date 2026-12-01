@@ -9,6 +9,9 @@ import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+import '../../../core/localization/app_formatters.dart';
+import '../../../core/models/api_failure.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
 import '../../../providers/profile_provider.dart';
@@ -42,6 +45,9 @@ class PuzzlePageState extends State<PuzzlePage> {
   static const _completionDuration = Duration(milliseconds: 1500);
   static const _opponentReplyDelay = Duration(milliseconds: 600);
   static const _opponentAnimationDelay = Duration(milliseconds: 300);
+
+  String _failureMessage(ApiFailure failure) =>
+      ApiErrorLocalizer.message(AppLocalizations.of(context), failure);
 
   late final PuzzleApiService _puzzleApiService =
       widget.puzzleApiService ?? PuzzleApiService();
@@ -88,8 +94,8 @@ class PuzzlePageState extends State<PuzzlePage> {
   _PuzzleFeedbackKind _feedbackKind = _PuzzleFeedbackKind.info;
   _PuzzleFeedbackKind _bonusFeedbackKind = _PuzzleFeedbackKind.info;
 
-  String? _errorMessage;
-  String? _submissionError;
+  ApiFailure? _errorMessage;
+  ApiFailure? _submissionError;
   String? _hintSquare;
   _PuzzleFeedbackMessage _feedback = (l10n) => l10n.puzzleLoading;
 
@@ -131,7 +137,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   bool _isBonusEligible = false;
   bool _showBonusCompletionAnimation = false;
 
-  String? _bonusError;
+  ApiFailure? _bonusError;
   String? _bonusHintSquare;
   _PuzzleFeedbackMessage _bonusFeedback = (l10n) => l10n.bonusPreparing;
 
@@ -369,11 +375,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   String _formatTime(int seconds) {
-    final minutes = seconds ~/ 60;
-    final remainingSeconds = seconds % 60;
-
-    return '${minutes.toString().padLeft(2, '0')}:'
-        '${remainingSeconds.toString().padLeft(2, '0')}';
+    return AppFormatters.duration(seconds, Localizations.localeOf(context));
   }
 
   // Liderlik tablosunu güvenli şekilde yeniler.
@@ -526,7 +528,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bulmaca bilgisi alınamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final puzzle = response.data!;
@@ -563,7 +565,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isLoading = false;
-        _errorMessage = error.toString();
+        _errorMessage = ApiFailure.fromException(error);
       });
     }
   }
@@ -621,7 +623,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       _debugLog("START PUZZLE DATA: ${response.data}");
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bulmaca oturumu başlatılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final data = response.data!;
@@ -720,7 +722,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isSubmitting = false;
         _hasStarted = false;
-        _submissionError = error.toString();
+        _submissionError = ApiFailure.fromException(error);
         _feedbackKind = _PuzzleFeedbackKind.info;
         _feedback = (l10n) => l10n.puzzleStartFailed;
       });
@@ -839,7 +841,11 @@ class PuzzlePageState extends State<PuzzlePage> {
             _feedback = (l10n) => l10n.sessionAlreadyCompleted;
           } else {
             _feedbackKind = _PuzzleFeedbackKind.info;
-            _feedback = (l10n) => response.message ?? l10n.moveSendFailed;
+            _feedback = (l10n) => ApiErrorLocalizer.responseMessage(
+              l10n,
+              response,
+              fallback: l10n.moveSendFailed,
+            );
           }
         });
 
@@ -999,7 +1005,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'İpucu kullanılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final data = response.data!;
@@ -1025,7 +1031,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isSubmitting = false;
         _feedbackKind = _PuzzleFeedbackKind.info;
-        _feedback = (l10n) => error.toString();
+        _feedback = (l10n) => ApiErrorLocalizer.exceptionMessage(l10n, error);
       });
     }
   }
@@ -1127,7 +1133,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         setState(() {
           _isBonusLoading = false;
           _isBonusEligible = false;
-          _bonusError = response.message;
+          _bonusError = ApiFailure.fromResponse(response);
         });
         return;
       }
@@ -1157,7 +1163,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isBonusLoading = false;
         _isBonusEligible = false;
-        _bonusError = error.toString();
+        _bonusError = ApiFailure.fromException(error);
       });
     }
   }
@@ -1189,7 +1195,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bonus bulmaca bilgisi alınamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final bonus = response.data!;
@@ -1290,7 +1296,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusLoading = false;
-        _bonusError = error.toString();
+        _bonusError = ApiFailure.fromException(error);
       });
     }
   }
@@ -1322,7 +1328,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bonus bulmaca başlatılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final bonus = response.data!;
@@ -1396,7 +1402,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusLoading = false;
-        _bonusError = error.toString();
+        _bonusError = ApiFailure.fromException(error);
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
         _bonusFeedback = (l10n) => l10n.bonusStartFailed;
       });
@@ -1571,7 +1577,11 @@ class PuzzlePageState extends State<PuzzlePage> {
             _bonusFeedback = (l10n) => l10n.bonusAlreadyCompleted;
           } else {
             _bonusFeedbackKind = _PuzzleFeedbackKind.info;
-            _bonusFeedback = (l10n) => response.message ?? l10n.moveSendFailed;
+            _bonusFeedback = (l10n) => ApiErrorLocalizer.responseMessage(
+              l10n,
+              response,
+              fallback: l10n.moveSendFailed,
+            );
           }
         });
 
@@ -1729,7 +1739,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bonus ipucu kullanılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final data = response.data!;
@@ -1754,7 +1764,8 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isBonusLoading = false;
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
-        _bonusFeedback = (l10n) => error.toString();
+        _bonusFeedback = (l10n) =>
+            ApiErrorLocalizer.exceptionMessage(l10n, error);
       });
     }
   }
@@ -1780,7 +1791,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success) {
-        throw Exception(response.message ?? 'Bonus sonucu kaydedilemedi.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final score = response.data?.score;
@@ -2147,8 +2158,12 @@ class PuzzlePageState extends State<PuzzlePage> {
                             ),
                           ),
                           Text(
-                            AppLocalizations.of(context)
-                                .secondsShort(_bonusRemainingSeconds),
+                            AppFormatters.formatNumbersInText(
+                              AppLocalizations.of(context)
+                                  .secondsShort(_bonusRemainingSeconds),
+                              [_bonusRemainingSeconds],
+                              Localizations.localeOf(context),
+                            ),
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -2215,8 +2230,13 @@ class PuzzlePageState extends State<PuzzlePage> {
                                       icon: Icons.timer_outlined,
                                       label: AppLocalizations.of(context)
                                           .remainingTime,
-                                      value: AppLocalizations.of(context)
-                                          .secondsShort(_bonusRemainingSeconds),
+                                      value: AppFormatters.formatNumbersInText(
+                                        AppLocalizations.of(
+                                          context,
+                                        ).secondsShort(_bonusRemainingSeconds),
+                                        [_bonusRemainingSeconds],
+                                        Localizations.localeOf(context),
+                                      ),
                                       color: _secondary,
                                     ),
                                   ),
@@ -2402,7 +2422,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             if (_bonusError != null) ...[
               const SizedBox(height: 12),
               Text(
-                _bonusError!,
+                _failureMessage(_bonusError!),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
               ),
@@ -2512,7 +2532,10 @@ class PuzzlePageState extends State<PuzzlePage> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '${(_bonusScore ?? 0).round()}',
+                  AppFormatters.integer(
+                    (_bonusScore ?? 0).round(),
+                    Localizations.localeOf(context),
+                  ),
                   style: const TextStyle(
                     color: _secondary,
                     fontSize: 42,
@@ -2695,7 +2718,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             if (_submissionError != null) ...[
               const SizedBox(height: 12),
               Text(
-                _submissionError!,
+                _failureMessage(_submissionError!),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
               ),
@@ -2703,7 +2726,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             if (_bonusError != null) ...[
               const SizedBox(height: 12),
               Text(
-                _bonusError!,
+                _failureMessage(_bonusError!),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
               ),
@@ -2754,7 +2777,11 @@ class PuzzlePageState extends State<PuzzlePage> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  AppLocalizations.of(context).puzzleNumber(_puzzle!.id),
+                  AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context).puzzleNumber(_puzzle!.id),
+                    [_puzzle!.id],
+                    Localizations.localeOf(context),
+                  ),
                   style: const TextStyle(fontSize: 12, color: Colors.white54),
                 ),
               ],
@@ -3201,8 +3228,12 @@ class PuzzlePageState extends State<PuzzlePage> {
           if (alreadyStarted) ...[
             const SizedBox(height: 14),
             Text(
-              AppLocalizations.of(context)
-                  .serverRemainingTime(_bonusRemainingSeconds),
+              AppFormatters.formatNumbersInText(
+                AppLocalizations.of(context)
+                    .serverRemainingTime(_bonusRemainingSeconds),
+                [_bonusRemainingSeconds],
+                Localizations.localeOf(context),
+              ),
               style: const TextStyle(
                 color: _secondary,
                 fontWeight: FontWeight.bold,
@@ -3233,8 +3264,12 @@ class PuzzlePageState extends State<PuzzlePage> {
           if (alreadyClosed && _bonusScore != null) ...[
             const SizedBox(height: 12),
             Text(
-              AppLocalizations.of(context)
-                  .bonusScoreValue(_bonusScore?.round() ?? 0),
+              AppFormatters.formatNumbersInText(
+                AppLocalizations.of(context)
+                    .bonusScoreValue(_bonusScore?.round() ?? 0),
+                [_bonusScore?.round() ?? 0],
+                Localizations.localeOf(context),
+              ),
               style: const TextStyle(
                 color: _primary,
                 fontWeight: FontWeight.bold,
@@ -3245,7 +3280,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           if (_bonusError != null) ...[
             const SizedBox(height: 10),
             Text(
-              _bonusError!,
+              _failureMessage(_bonusError!),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
             ),
@@ -3273,7 +3308,10 @@ class PuzzlePageState extends State<PuzzlePage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '${(_sessionScore ?? 0).round()}',
+            AppFormatters.integer(
+              (_sessionScore ?? 0).round(),
+              Localizations.localeOf(context),
+            ),
             style: const TextStyle(
               fontSize: 42,
               fontWeight: FontWeight.bold,
@@ -3401,7 +3439,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           ),
           const SizedBox(height: 8),
           Text(
-            _submissionError!,
+            _failureMessage(_submissionError!),
             style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 12),
@@ -3455,7 +3493,10 @@ class PuzzlePageState extends State<PuzzlePage> {
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            SelectableText(_errorMessage!, textAlign: TextAlign.center),
+            SelectableText(
+              _failureMessage(_errorMessage!),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _loadTodayPuzzle,

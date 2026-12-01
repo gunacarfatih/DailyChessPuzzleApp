@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'package:flutter/material.dart';
 
@@ -57,11 +58,11 @@ class ProfileStatisticsCard extends StatelessWidget {
   Widget _buildGeneralPerformance(BuildContext context) {
     final scoreText = totalScore == null
         ? '—'
-        : _formatNumber(totalScore!.round());
+        : _formatNumber(context, totalScore!.round());
 
     final rankText = globalRank == null || globalRank! <= 0
         ? '—'
-        : '#${_formatNumber(globalRank!)}';
+        : '#${_formatNumber(context, globalRank!)}';
 
     return _buildSection(
       title: AppLocalizations.of(context).generalPerformance,
@@ -114,7 +115,7 @@ class ProfileStatisticsCard extends StatelessWidget {
           child: Column(
             children: [
               Text(
-                _formatNumber(summary.solved),
+                _formatNumber(context, summary.solved),
                 style: const TextStyle(
                   color: _gold,
                   fontSize: 32,
@@ -143,7 +144,7 @@ class ProfileStatisticsCard extends StatelessWidget {
             Expanded(
               child: _buildMetricTile(
                 label: AppLocalizations.of(context).dailyPuzzle,
-                value: _formatNumber(summary.dailySolved),
+                value: _formatNumber(context, summary.dailySolved),
                 icon: Icons.calendar_month_rounded,
                 color: _gold,
               ),
@@ -154,7 +155,7 @@ class ProfileStatisticsCard extends StatelessWidget {
             Expanded(
               child: _buildMetricTile(
                 label: AppLocalizations.of(context).bonusPuzzle,
-                value: _formatNumber(summary.bonusSolved),
+                value: _formatNumber(context, summary.bonusSolved),
                 icon: Icons.bolt_rounded,
                 color: _purple,
               ),
@@ -192,7 +193,7 @@ class ProfileStatisticsCard extends StatelessWidget {
             return Semantics(
               label: AppLocalizations.of(context).puzzleDistribution,
               value:
-                  "${AppLocalizations.of(context).dailyPercentage(AppLocalizations.of(context).percentageValue(dailyPercentage))}, ${AppLocalizations.of(context).bonusPercentage(AppLocalizations.of(context).percentageValue(bonusPercentage))}",
+                  "${AppLocalizations.of(context).dailyPercentage(AppFormatters.percentValue(dailyPercentage, Localizations.localeOf(context)))}, ${AppLocalizations.of(context).bonusPercentage(AppFormatters.percentValue(bonusPercentage, Localizations.localeOf(context)))}",
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LayoutBuilder(
@@ -222,8 +223,12 @@ class ProfileStatisticsCard extends StatelessWidget {
           children: [
             Expanded(
               child: _buildLegendItem(
-                label: AppLocalizations.of(context)
-                    .dailyPercentage('%$dailyPercentage'),
+                label: AppLocalizations.of(context).dailyPercentage(
+                  AppFormatters.percentValue(
+                    dailyPercentage,
+                    Localizations.localeOf(context),
+                  ),
+                ),
                 color: _gold,
               ),
             ),
@@ -232,8 +237,12 @@ class ProfileStatisticsCard extends StatelessWidget {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: _buildLegendItem(
-                  label: AppLocalizations.of(context)
-                      .bonusPercentage('%$bonusPercentage'),
+                  label: AppLocalizations.of(context).bonusPercentage(
+                    AppFormatters.percentValue(
+                      bonusPercentage,
+                      Localizations.localeOf(context),
+                    ),
+                  ),
                   color: _purple,
                 ),
               ),
@@ -369,8 +378,8 @@ class ProfileStatisticsCard extends StatelessWidget {
             const SizedBox(width: 8),
 
             Text(
-              '${_formatNumber(value)} / '
-              '${_formatNumber(total)}',
+              '${_formatNumber(context, value)} / '
+              '${_formatNumber(context, total)}',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
@@ -397,8 +406,10 @@ class ProfileStatisticsCard extends StatelessWidget {
                 color: color,
                 backgroundColor: Colors.white12,
                 semanticsLabel: label,
-                semanticsValue: AppLocalizations.of(context)
-                    .percentageValue(percentage),
+                semanticsValue: AppFormatters.percentValue(
+                  percentage,
+                  Localizations.localeOf(context),
+                ),
               ),
             );
           },
@@ -409,7 +420,10 @@ class ProfileStatisticsCard extends StatelessWidget {
         Align(
           alignment: Alignment.centerRight,
           child: Text(
-            '%$percentage',
+            AppFormatters.percentValue(
+              percentage,
+              Localizations.localeOf(context),
+            ),
             style: TextStyle(
               color: color,
               fontSize: 11,
@@ -429,11 +443,15 @@ class ProfileStatisticsCard extends StatelessWidget {
     final hasSolutions = summary.solved > 0;
 
     final duration = hasSolutions
-        ? _formatDuration(summary.averageSeconds)
+        ? _formatDuration(context, summary.averageSeconds)
         : '—';
 
     final wrongMoves = hasSolutions
-        ? summary.averageWrongMoves.toStringAsFixed(1).replaceAll('.', ',')
+        ? AppFormatters.decimal(
+            summary.averageWrongMoves,
+            Localizations.localeOf(context),
+            decimalDigits: 1,
+          )
         : '—';
 
     return _buildSection(
@@ -602,38 +620,10 @@ class ProfileStatisticsCard extends StatelessWidget {
     return (value / total).clamp(0.0, 1.0).toDouble();
   }
 
-  String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+  String _formatNumber(BuildContext context, int value) {
+    return AppFormatters.integer(value, Localizations.localeOf(context));
   }
 
-  String _formatDuration(int seconds) {
-    final safeSeconds = seconds < 0 ? 0 : seconds;
-
-    if (safeSeconds < 60) {
-      return '$safeSeconds sn';
-    }
-
-    final minutes = safeSeconds ~/ 60;
-    final remainingSeconds = safeSeconds % 60;
-
-    if (minutes < 60) {
-      if (remainingSeconds == 0) {
-        return '$minutes dk';
-      }
-
-      return '$minutes dk $remainingSeconds sn';
-    }
-
-    final hours = minutes ~/ 60;
-    final remainingMinutes = minutes % 60;
-
-    if (remainingMinutes == 0) {
-      return '$hours sa';
-    }
-
-    return '$hours sa $remainingMinutes dk';
-  }
+  String _formatDuration(BuildContext context, int seconds) =>
+      AppFormatters.duration(seconds, Localizations.localeOf(context));
 }

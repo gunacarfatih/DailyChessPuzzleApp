@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import '../../../providers/auth_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
@@ -108,18 +109,16 @@ class HomePageState extends State<HomePage> {
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
-  String get _localeName => Localizations.localeOf(context).toString();
-
   String get _formattedDate {
-    return DateFormat.yMMMMd(_localeName).format(DateTime.now());
+    return AppFormatters.date(DateTime.now(), Localizations.localeOf(context));
   }
 
   String _formatNumber(int value) {
-    return NumberFormat.decimalPattern(_localeName).format(value);
+    return AppFormatters.integer(value, Localizations.localeOf(context));
   }
 
   String _formatPercent(double value) {
-    return NumberFormat.percentPattern(_localeName).format(value);
+    return AppFormatters.percent(value, Localizations.localeOf(context));
   }
 
   @override
@@ -472,7 +471,9 @@ class HomePageState extends State<HomePage> {
       }
       return ProfileErrorState(
         title: _l10n.profileProgressError,
-        message: profile.summaryError ?? _l10n.profileNotLoaded,
+        message: profile.summaryError == null
+            ? _l10n.profileNotLoaded
+            : ApiErrorLocalizer.message(_l10n, profile.summaryError!),
         compact: true,
         onRetry: () => profile.refresh(forceRefresh: true),
       );
@@ -517,7 +518,11 @@ class HomePageState extends State<HomePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _l10n.levelNumber(summary.level),
+                      AppFormatters.formatNumbersInText(
+                        _l10n.levelNumber(summary.level),
+                        [summary.level],
+                        Localizations.localeOf(context),
+                      ),
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -562,7 +567,11 @@ class HomePageState extends State<HomePage> {
             children: [
               Expanded(
                 child: Text(
-                  _l10n.nextLevelProgress(summary.level + 1),
+                  AppFormatters.formatNumbersInText(
+                    _l10n.nextLevelProgress(summary.level + 1),
+                    [summary.level + 1],
+                    Localizations.localeOf(context),
+                  ),
                   style: const TextStyle(color: Colors.white60, fontSize: 11),
                 ),
               ),
@@ -606,7 +615,11 @@ class HomePageState extends State<HomePage> {
                 child: _buildProgressMetric(
                   icon: Icons.local_fire_department_rounded,
                   color: const Color(0xFFFFA45B),
-                  value: _l10n.streakDays(summary.currentStreak),
+                  value: AppFormatters.formatNumbersInText(
+                    _l10n.streakDays(summary.currentStreak),
+                    [summary.currentStreak],
+                    Localizations.localeOf(context),
+                  ),
                   title: _l10n.currentStreak,
                 ),
               ),
@@ -615,7 +628,11 @@ class HomePageState extends State<HomePage> {
                 child: _buildProgressMetric(
                   icon: Icons.emoji_events_rounded,
                   color: _gold,
-                  value: _l10n.streakDays(summary.bestStreak),
+                  value: AppFormatters.formatNumbersInText(
+                    _l10n.streakDays(summary.bestStreak),
+                    [summary.bestStreak],
+                    Localizations.localeOf(context),
+                  ),
                   title: _l10n.bestStreak,
                 ),
               ),
@@ -626,7 +643,9 @@ class HomePageState extends State<HomePage> {
             const SizedBox(height: 14),
             ProfileRefreshNotice(
               isRefreshing: profile.summaryLoading,
-              error: profile.summaryError,
+              error: profile.summaryError == null
+                  ? null
+                  : ApiErrorLocalizer.message(_l10n, profile.summaryError!),
               refreshingMessage: _l10n.profileProgressRefreshing,
               onRetry: () => profile.refresh(forceRefresh: true),
             ),
@@ -704,7 +723,10 @@ class HomePageState extends State<HomePage> {
     final leaderboard = context.watch<LeaderboardProvider>();
     final data = leaderboard.leaderboardFor(null, period: 'alltime');
     final loading = leaderboard.isLoadingFor(null, period: 'alltime');
-    final error = leaderboard.errorFor(null, period: 'alltime');
+    final errorFailure = leaderboard.errorFor(null, period: 'alltime');
+    final error = errorFailure == null
+        ? null
+        : ApiErrorLocalizer.message(_l10n, errorFailure);
     void retry() {
       leaderboard.loadLeaderboard(period: 'alltime', forceRefresh: true);
     }
@@ -753,7 +775,9 @@ class HomePageState extends State<HomePage> {
     if (isLoading) {
       subtitle = _l10n.yourRankLoading;
     } else if (rank != null) {
-      subtitle = _l10n.yourGlobalRank(rank);
+      subtitle = AppFormatters.formatNumbersInText(_l10n.yourGlobalRank(rank), [
+        rank,
+      ], Localizations.localeOf(context));
     } else if (isLoggedIn && data == null) {
       subtitle = leaderboard.errorFor(null, period: 'alltime') != null
           ? _l10n.rankLoadFailed

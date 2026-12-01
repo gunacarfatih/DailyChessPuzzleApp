@@ -1,4 +1,6 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'dart:async';
 
@@ -232,10 +234,13 @@ class LeaderboardPageState extends State<LeaderboardPage> {
       period: 'all',
     );
 
-    final errorMessage = leaderboardProvider.errorFor(
+    final errorFailure = leaderboardProvider.errorFor(
       selectedCountryCode,
       period: 'all',
     );
+    final errorMessage = errorFailure == null
+        ? null
+        : ApiErrorLocalizer.message(AppLocalizations.of(context), errorFailure);
 
     return Scaffold(
       backgroundColor: const Color(0xFF101B16),
@@ -590,13 +595,21 @@ class LeaderboardPageState extends State<LeaderboardPage> {
         ),
         const SizedBox(height: 4),
         Text(
-          AppLocalizations.of(context).puzzleCount(entry.solvedCount),
+          AppFormatters.formatNumbersInText(
+            AppLocalizations.of(context).puzzleCount(entry.solvedCount),
+            [entry.solvedCount],
+            Localizations.localeOf(context),
+          ),
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 10, color: Colors.white70),
         ),
         const SizedBox(height: 3),
         Text(
-          AppLocalizations.of(context).pointsValue(entry.totalScore.round()),
+          AppFormatters.formatNumbersInText(
+            AppLocalizations.of(context).pointsValue(entry.totalScore.round()),
+            [entry.totalScore.round()],
+            Localizations.localeOf(context),
+          ),
           style: TextStyle(
             fontSize: isFirst ? 13 : 11,
             fontWeight: FontWeight.bold,
@@ -714,7 +727,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
           SizedBox(
             width: 34,
             child: Text(
-              '#${entry.rank}',
+              '#${AppFormatters.integer(entry.rank, Localizations.localeOf(context))}',
               style: TextStyle(
                 fontSize: isCurrentUser ? 16 : 14,
                 fontWeight: FontWeight.bold,
@@ -778,15 +791,22 @@ class LeaderboardPageState extends State<LeaderboardPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  AppLocalizations.of(context)
-                      .playerSolvedPuzzleCount(entry.solvedCount),
+                  AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context)
+                        .playerSolvedPuzzleCount(entry.solvedCount),
+                    [entry.solvedCount],
+                    Localizations.localeOf(context),
+                  ),
                   style: const TextStyle(fontSize: 11, color: Colors.white70),
                 ),
               ],
             ),
           ),
           Text(
-            '${entry.totalScore.round()}',
+            AppFormatters.integer(
+              entry.totalScore.round(),
+              Localizations.localeOf(context),
+            ),
             style: TextStyle(
               fontSize: isCurrentUser ? 18 : 16,
               fontWeight: FontWeight.bold,
@@ -863,8 +883,12 @@ class LeaderboardPageState extends State<LeaderboardPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  AppLocalizations.of(context)
-                      .yourSolvedPuzzleCount(entry.solvedCount),
+                  AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context)
+                        .yourSolvedPuzzleCount(entry.solvedCount),
+                    [entry.solvedCount],
+                    Localizations.localeOf(context),
+                  ),
                   style: const TextStyle(color: Colors.white70, fontSize: 11),
                 ),
               ],
@@ -874,7 +898,7 @@ class LeaderboardPageState extends State<LeaderboardPage> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '#${entry.rank}',
+                '#${AppFormatters.integer(entry.rank, Localizations.localeOf(context))}',
                 style: const TextStyle(
                   color: Color(0xFFD6B46A),
                   fontSize: 20,
@@ -882,8 +906,12 @@ class LeaderboardPageState extends State<LeaderboardPage> {
                 ),
               ),
               Text(
-                AppLocalizations.of(context)
-                    .pointsValue(entry.totalScore.round()),
+                AppFormatters.formatNumbersInText(
+                  AppLocalizations.of(context)
+                      .pointsValue(entry.totalScore.round()),
+                  [entry.totalScore.round()],
+                  Localizations.localeOf(context),
+                ),
                 style: const TextStyle(
                   color: Color(0xFFB7D7A8),
                   fontWeight: FontWeight.bold,

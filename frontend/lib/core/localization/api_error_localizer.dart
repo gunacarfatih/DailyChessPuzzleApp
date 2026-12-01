@@ -1,8 +1,21 @@
 import '../../l10n/generated/app_localizations.dart';
 import '../models/api_failure.dart';
+import '../models/api_response.dart';
 
 class ApiErrorLocalizer {
   const ApiErrorLocalizer._();
+
+  static String responseMessage(
+    AppLocalizations l10n,
+    ApiResponse<dynamic> response, {
+    String? fallback,
+  }) => message(l10n, ApiFailure.fromResponse(response), fallback: fallback);
+
+  static String exceptionMessage(
+    AppLocalizations l10n,
+    Object error, {
+    String? fallback,
+  }) => message(l10n, ApiFailure.fromException(error), fallback: fallback);
 
   static String message(
     AppLocalizations l10n,

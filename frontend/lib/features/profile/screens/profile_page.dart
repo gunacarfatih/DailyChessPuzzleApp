@@ -13,6 +13,7 @@ import '../widgets/profile_state_widgets.dart';
 import '../../../providers/locale_provider.dart';
 import '../../../core/widgets/language_picker.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
 import '../../../core/constants/country_catalog.dart';
 import '../../../core/localization/country_names.dart';
 import '../../../core/widgets/country_picker.dart';
@@ -188,8 +189,12 @@ class ProfilePageState extends State<ProfilePage> {
           content: Text(
             result.success
                 ? AppLocalizations.of(context).googleAccountLinked
-                : result.message ??
-                      AppLocalizations.of(context).googleAccountLinkFailed,
+                : ApiErrorLocalizer.responseMessage(
+                    AppLocalizations.of(context),
+                    result,
+                    fallback: AppLocalizations.of(context)
+                        .googleAccountLinkFailed,
+                  ),
           ),
         ),
       );
@@ -412,8 +417,11 @@ class ProfilePageState extends State<ProfilePage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              result.message ??
-                  AppLocalizations.of(context).accountDeletionFailed,
+              ApiErrorLocalizer.responseMessage(
+                AppLocalizations.of(context),
+                result,
+                fallback: AppLocalizations.of(context).accountDeletionFailed,
+              ),
             ),
           ),
         );
@@ -613,7 +621,10 @@ class ProfilePageState extends State<ProfilePage> {
   Widget _buildProgressCard() {
     final profile = context.watch<ProfileProvider>();
     final data = profile.summary;
-    final error = profile.summaryError;
+    final errorFailure = profile.summaryError;
+    final error = errorFailure == null
+        ? null
+        : ApiErrorLocalizer.message(AppLocalizations.of(context), errorFailure);
     final loading = profile.summaryLoading;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1073,7 +1084,13 @@ class ProfilePageState extends State<ProfilePage> {
       period: 'alltime',
     );
 
-    final leaderboardError = leaderboard.errorFor(null, period: 'alltime');
+    final leaderboardFailure = leaderboard.errorFor(null, period: 'alltime');
+    final leaderboardError = leaderboardFailure == null
+        ? null
+        : ApiErrorLocalizer.message(
+            AppLocalizations.of(context),
+            leaderboardFailure,
+          );
 
     final entry = _profileData;
 
@@ -1295,8 +1312,12 @@ class ProfilePageState extends State<ProfilePage> {
           content: Text(
             result.success
                 ? AppLocalizations.of(context).accountCountryUpdated
-                : result.message ??
-                      AppLocalizations.of(context).accountCountryUpdateFailed,
+                : ApiErrorLocalizer.responseMessage(
+                    AppLocalizations.of(context),
+                    result,
+                    fallback: AppLocalizations.of(context)
+                        .accountCountryUpdateFailed,
+                  ),
           ),
           backgroundColor: result.success
               ? const Color(0xFF26382D)

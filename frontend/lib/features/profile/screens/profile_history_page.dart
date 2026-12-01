@@ -1,4 +1,6 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/app_formatters.dart';
+import '../../../core/localization/api_error_localizer.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -95,10 +97,7 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
   // ---------------------------------------------------------
 
   String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+    return AppFormatters.integer(value, Localizations.localeOf(context));
   }
 
   // ---------------------------------------------------------
@@ -411,7 +410,10 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
       );
     }
 
-    final error = provider.historyError;
+    final errorFailure = provider.historyError;
+    final error = errorFailure == null
+        ? null
+        : ApiErrorLocalizer.message(AppLocalizations.of(context), errorFailure);
 
     if (error != null) {
       final paginationFailed =
@@ -427,7 +429,12 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
           errorTitle: paginationFailed
               ? (page == null
                     ? AppLocalizations.of(context).nextPageLoadFailed
-                    : AppLocalizations.of(context).historyPageLoadFailed(page))
+                    : AppFormatters.formatNumbersInText(
+                        AppLocalizations.of(context)
+                            .historyPageLoadFailed(page),
+                        [page],
+                        Localizations.localeOf(context),
+                      ))
               : AppLocalizations.of(context).solutionHistoryRefreshFailed,
           onRetry: _retryHistory,
         ),
@@ -500,7 +507,10 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
     ProfileProvider provider,
     BoxConstraints constraints,
   ) {
-    final error = provider.historyError;
+    final errorFailure = provider.historyError;
+    final error = errorFailure == null
+        ? null
+        : ApiErrorLocalizer.message(AppLocalizations.of(context), errorFailure);
     final Widget state;
 
     if (provider.historyLoading) {

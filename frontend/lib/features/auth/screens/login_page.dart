@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -48,7 +49,11 @@ class _LoginPageState extends State<LoginPage> {
         Navigator.pop(context, true);
       } else {
         _showError(
-          response.message ?? AppLocalizations.of(context).loginFailed,
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            response,
+            fallback: AppLocalizations.of(context).loginFailed,
+          ),
         );
       }
     } catch (e) {
@@ -68,7 +73,11 @@ class _LoginPageState extends State<LoginPage> {
         Navigator.pop(context, true);
       } else {
         _showError(
-          response.message ?? AppLocalizations.of(context).googleLoginFailed,
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            response,
+            fallback: AppLocalizations.of(context).googleLoginFailed,
+          ),
         );
       }
     } catch (e) {
@@ -78,17 +87,19 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   String _getExceptionMessage(Object error) {
-    return AppLocalizations.of(context).serverConnectionFailed;
+    return ApiErrorLocalizer.exceptionMessage(
+      AppLocalizations.of(context),
+      error,
+      fallback: AppLocalizations.of(context).serverConnectionFailed,
+    );
   }
 
   String _getGoogleExceptionMessage(Object error) {
-    final message = error.toString();
-
-    if (message.contains('GOOGLE_ACCOUNT_LINK_REQUIRED')) {
-      return AppLocalizations.of(context).googleAccountLinkRequired;
-    }
-
-    return AppLocalizations.of(context).googleLoginRetry;
+    return ApiErrorLocalizer.exceptionMessage(
+      AppLocalizations.of(context),
+      error,
+      fallback: AppLocalizations.of(context).googleLoginRetry,
+    );
   }
 
   void _showSuccess(String message) {

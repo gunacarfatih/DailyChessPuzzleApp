@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/constants/api_constants.dart';
@@ -16,6 +17,7 @@ import 'providers/locale_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting();
 
   if (kReleaseMode && !ApiConstants.baseUrl.startsWith('https://')) {
     throw StateError('Release builds require an HTTPS API_BASE_URL.');

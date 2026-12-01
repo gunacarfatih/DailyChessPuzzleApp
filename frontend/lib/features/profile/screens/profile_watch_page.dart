@@ -1,5 +1,7 @@
 import '../../../core/localization/chess_theme_localizer.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -267,10 +269,10 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
       if (!_isCurrentRequest(generation)) return;
 
       _setLoadError(
-        (_) => error.message,
+        (l10n) => ApiErrorLocalizer.message(l10n, error.failure),
         notFound:
-            error.status == 404 ||
-            error.errorCode == 'PROFILE_ATTEMPT_NOT_FOUND',
+            error.failure.status == 404 ||
+            error.failure.errorCode == 'PROFILE_ATTEMPT_NOT_FOUND',
       );
     } on DioException catch (error) {
       if (!_isCurrentRequest(generation)) return;
@@ -634,20 +636,14 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
   }
 
   String _formatDate(DateTime date) {
-    final local = date.toLocal();
-
-    final day = local.day.toString().padLeft(2, '0');
-
-    final month = local.month.toString().padLeft(2, '0');
-
-    return '$day.$month.${local.year}';
+    return AppFormatters.date(date, Localizations.localeOf(context));
   }
 
   String _speedLabel(double speed) {
     if (speed == 1.0) return '1x';
     if (speed == 2.0) return '2x';
 
-    return '${speed.toString().replaceAll('.', ',')}x';
+    return '${AppFormatters.decimal(speed, Localizations.localeOf(context))}x';
   }
 
   // ---------------------------------------------------------
@@ -826,7 +822,11 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
                     const SizedBox(height: 4),
 
                     Text(
-                      _l10n.puzzleNumber(data.puzzleId),
+                      AppFormatters.formatNumbersInText(
+                        _l10n.puzzleNumber(data.puzzleId),
+                        [data.puzzleId],
+                        Localizations.localeOf(context),
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppTheme.textMutedColor,
@@ -1096,7 +1096,10 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
               ),
 
               Text(
-                '%$progressPercentage',
+                AppFormatters.percentValue(
+                  progressPercentage,
+                  Localizations.localeOf(context),
+                ),
 
                 style: const TextStyle(
                   color: _gold,
@@ -1154,8 +1157,11 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
         value: _index.toDouble(),
 
         label: '$_index / ${_moves.length}',
-        semanticFormatterCallback: (value) =>
-            _l10n.moveProgress(value.round(), _moves.length),
+        semanticFormatterCallback: (value) => AppFormatters.formatNumbersInText(
+          _l10n.moveProgress(value.round(), _moves.length),
+          [value.round(), _moves.length],
+          Localizations.localeOf(context),
+        ),
 
         onChangeStart: _canNavigate ? (_) => _pausePlayback() : null,
 
@@ -1401,7 +1407,11 @@ class _ProfileWatchPageState extends State<ProfileWatchPage>
               ),
 
               Text(
-                _l10n.moveCount(_moves.length),
+                AppFormatters.formatNumbersInText(
+                  _l10n.moveCount(_moves.length),
+                  [_moves.length],
+                  Localizations.localeOf(context),
+                ),
 
                 style: const TextStyle(
                   color: AppTheme.textMutedColor,

@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'package:flutter/material.dart';
 
@@ -219,7 +220,11 @@ class ProfileStreakCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              AppLocalizations.of(context).streakDays(days),
+              AppFormatters.formatNumbersInText(
+                AppLocalizations.of(context).streakDays(days),
+                [days],
+                Localizations.localeOf(context),
+              ),
               style: TextStyle(
                 color: color,
                 fontSize: 24,
@@ -304,7 +309,11 @@ class ProfileStreakCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppLocalizations.of(context).streakTarget(target),
+                      AppFormatters.formatNumbersInText(
+                        AppLocalizations.of(context).streakTarget(target),
+                        [target],
+                        Localizations.localeOf(context),
+                      ),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
@@ -317,8 +326,12 @@ class ProfileStreakCard extends StatelessWidget {
                     Text(
                       isUnlocked
                           ? AppLocalizations.of(context).rewardUnlocked
-                          : AppLocalizations.of(context)
-                                .streakRemainingDays(remainingDays),
+                          : AppFormatters.formatNumbersInText(
+                              AppLocalizations.of(context)
+                                  .streakRemainingDays(remainingDays),
+                              [remainingDays],
+                              Localizations.localeOf(context),
+                            ),
                       style: TextStyle(
                         color: isUnlocked ? _green : AppTheme.textMutedColor,
                         fontSize: 11,
@@ -357,10 +370,17 @@ class ProfileStreakCard extends StatelessWidget {
                   minHeight: 7,
                   color: accent,
                   backgroundColor: Colors.white12,
-                  semanticsLabel: AppLocalizations.of(context)
-                      .streakRewardTarget(target),
-                  semanticsValue: AppLocalizations.of(context)
-                      .streakRewardProgress(completedDays, target),
+                  semanticsLabel: AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context).streakRewardTarget(target),
+                    [target],
+                    Localizations.localeOf(context),
+                  ),
+                  semanticsValue: AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context)
+                        .streakRewardProgress(completedDays, target),
+                    [completedDays, target],
+                    Localizations.localeOf(context),
+                  ),
                 ),
               );
             },
@@ -371,8 +391,12 @@ class ProfileStreakCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                AppLocalizations.of(context)
-                    .streakRewardProgress(completedDays, target),
+                AppFormatters.formatNumbersInText(
+                  AppLocalizations.of(context)
+                      .streakRewardProgress(completedDays, target),
+                  [completedDays, target],
+                  Localizations.localeOf(context),
+                ),
                 style: const TextStyle(
                   color: AppTheme.textMutedColor,
                   fontSize: 11,
@@ -382,7 +406,10 @@ class ProfileStreakCard extends StatelessWidget {
               const Spacer(),
 
               Text(
-                '%${(progress * 100).round()}',
+                AppFormatters.percent(
+                  progress,
+                  Localizations.localeOf(context),
+                ),
                 style: TextStyle(
                   color: accent,
                   fontSize: 11,

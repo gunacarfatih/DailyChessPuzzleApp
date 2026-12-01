@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'package:flutter/material.dart';
 
@@ -107,8 +108,12 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
                   const SizedBox(height: AppTheme.spacingXs),
 
                   Text(
-                    AppLocalizations.of(context)
-                        .achievementUnlockedCount(unlocked, total),
+                    AppFormatters.formatNumbersInText(
+                      AppLocalizations.of(context)
+                          .achievementUnlockedCount(unlocked, total),
+                      [unlocked, total],
+                      Localizations.localeOf(context),
+                    ),
                     style: const TextStyle(color: _secondaryText, fontSize: 12),
                   ),
 
@@ -152,9 +157,11 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
 
   Widget _buildPercentage(BuildContext context, int percentage) {
     return Text(
-      '%$percentage',
-      semanticsLabel: AppLocalizations.of(context)
-          .achievementCompletionPercentage(percentage),
+      AppFormatters.percentValue(percentage, Localizations.localeOf(context)),
+      semanticsLabel: AppFormatters.percentValue(
+        percentage,
+        Localizations.localeOf(context),
+      ),
       style: const TextStyle(
         color: _gold,
         fontSize: 18,
@@ -186,8 +193,10 @@ class ProfileAchievementSummaryCard extends StatelessWidget {
             color: _gold,
             backgroundColor: _border,
             semanticsLabel: AppLocalizations.of(context).achievementProgress,
-            semanticsValue: AppLocalizations.of(context)
-                .percentageValue(percentage),
+            semanticsValue: AppFormatters.percentValue(
+              percentage,
+              Localizations.localeOf(context),
+            ),
           ),
         );
       },

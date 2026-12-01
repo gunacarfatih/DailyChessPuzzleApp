@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -79,8 +80,11 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
 
       if (!result.success) {
         _showMessage(
-          result.message ??
-              AppLocalizations.of(context).passwordOperationFailed,
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            result,
+            fallback: AppLocalizations.of(context).passwordOperationFailed,
+          ),
         );
         return;
       }
@@ -109,48 +113,11 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
   }
 
   String _getDioErrorMessage(DioException error) {
-    final responseData = error.response?.data;
-
-    if (responseData is Map) {
-      final message = responseData['message']?.toString();
-
-      if (message != null && message.isNotEmpty) {
-        return _translateErrorMessage(message);
-      }
-
-      final errors = responseData['errors'];
-
-      if (errors is List && errors.isNotEmpty) {
-        return errors.first.toString();
-      }
-    }
-
-    if (error.response?.statusCode == 401) {
-      return AppLocalizations.of(context).invalidPasswordOrSession;
-    }
-
-    if (error.response?.statusCode == 400) {
-      return AppLocalizations.of(context).invalidSubmittedData;
-    }
-
-    return AppLocalizations.of(context).serverUnreachable;
-  }
-
-  String _translateErrorMessage(String message) {
-    switch (message) {
-      case 'INVALID_CURRENT_PASSWORD':
-        return AppLocalizations.of(context).invalidCurrentPassword;
-      case 'PASSWORD_ALREADY_SET':
-        return AppLocalizations.of(context).passwordAlreadySet;
-      case 'PASSWORD_NOT_SET':
-        return AppLocalizations.of(context).passwordNotSet;
-      case 'USER_NOT_FOUND':
-        return AppLocalizations.of(context).userNotFound;
-      case 'INVALID_AUTHENTICATED_USER':
-        return AppLocalizations.of(context).invalidSessionSignInAgain;
-      default:
-        return message;
-    }
+    return ApiErrorLocalizer.exceptionMessage(
+      AppLocalizations.of(context),
+      error,
+      fallback: AppLocalizations.of(context).passwordOperationError,
+    );
   }
 
   void _showMessage(String message) {

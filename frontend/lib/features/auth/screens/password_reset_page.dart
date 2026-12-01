@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,7 +36,11 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result.message ?? AppLocalizations.of(context).requestSendFailed,
+            ApiErrorLocalizer.responseMessage(
+              AppLocalizations.of(context),
+              result,
+              fallback: AppLocalizations.of(context).requestSendFailed,
+            ),
           ),
         ),
       );
@@ -67,7 +72,11 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result.message ?? AppLocalizations.of(context).passwordResetFailed,
+            ApiErrorLocalizer.responseMessage(
+              AppLocalizations.of(context),
+              result,
+              fallback: AppLocalizations.of(context).passwordResetFailed,
+            ),
           ),
         ),
       );

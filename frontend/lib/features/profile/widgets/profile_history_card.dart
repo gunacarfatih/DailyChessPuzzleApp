@@ -1,5 +1,6 @@
 import '../../../core/localization/chess_theme_localizer.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'package:flutter/material.dart';
 
@@ -164,7 +165,7 @@ class ProfileHistoryCard extends StatelessWidget {
                   const SizedBox(height: AppTheme.spacingXs),
 
                   Text(
-                    _formatDate(item.submittedAtLocal),
+                    _formatDate(context, item.submittedAtLocal),
                     style: const TextStyle(color: _mutedText, fontSize: 12),
                   ),
 
@@ -268,14 +269,14 @@ class ProfileHistoryCard extends StatelessWidget {
 
         final scoreTile = _buildMetricTile(
           label: AppLocalizations.of(context).score,
-          value: _formatNumber(item.displayScore),
+          value: _formatNumber(context, item.displayScore),
           icon: Icons.stars_rounded,
           color: _gold,
         );
 
         final xpTile = _buildMetricTile(
           label: AppLocalizations.of(context).earnedXp,
-          value: item.hasEarnedXp ? '+${_formatNumber(item.xp)}' : '0',
+          value: item.hasEarnedXp ? '+${_formatNumber(context, item.xp)}' : '0',
           icon: Icons.auto_awesome_rounded,
           color: item.hasEarnedXp ? _green : _mutedText,
         );
@@ -382,17 +383,21 @@ class ProfileHistoryCard extends StatelessWidget {
       children: [
         _buildDetail(
           icon: Icons.timer_outlined,
-          label: _formatDuration(item.seconds),
+          label: _formatDuration(context, item.seconds),
           color: _mutedText,
           semanticLabel: AppLocalizations.of(context)
-              .solutionDurationValue(_formatDuration(item.seconds)),
+              .solutionDurationValue(_formatDuration(context, item.seconds)),
         ),
 
         _buildDetail(
           icon: item.wrongMoves == 0
               ? Icons.check_circle_outline_rounded
               : Icons.cancel_outlined,
-          label: AppLocalizations.of(context).wrongMoveCount(item.wrongMoves),
+          label: AppFormatters.formatNumbersInText(
+            AppLocalizations.of(context).wrongMoveCount(item.wrongMoves),
+            [item.wrongMoves],
+            Localizations.localeOf(context),
+          ),
           color: item.wrongMoves == 0 ? _green : _red,
         ),
 
@@ -551,41 +556,14 @@ class ProfileHistoryCard extends StatelessWidget {
   // FORMATTING HELPERS
   // ---------------------------------------------------------
 
-  String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-
-    return '$day.$month.${date.year}';
+  String _formatDate(BuildContext context, DateTime date) {
+    return AppFormatters.date(date, Localizations.localeOf(context));
   }
 
-  String _formatNumber(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+  String _formatNumber(BuildContext context, int value) {
+    return AppFormatters.integer(value, Localizations.localeOf(context));
   }
 
-  String _formatDuration(int seconds) {
-    final safeSeconds = seconds < 0 ? 0 : seconds;
-
-    if (safeSeconds < 60) {
-      return '$safeSeconds sn';
-    }
-
-    final minutes = safeSeconds ~/ 60;
-    final remainingSeconds = safeSeconds % 60;
-
-    if (minutes < 60) {
-      return remainingSeconds == 0
-          ? '$minutes dk'
-          : '$minutes dk $remainingSeconds sn';
-    }
-
-    final hours = minutes ~/ 60;
-    final remainingMinutes = minutes % 60;
-
-    return remainingMinutes == 0
-        ? '$hours sa'
-        : '$hours sa $remainingMinutes dk';
-  }
+  String _formatDuration(BuildContext context, int seconds) =>
+      AppFormatters.duration(seconds, Localizations.localeOf(context));
 }

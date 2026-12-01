@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -59,7 +60,11 @@ class _RegisterPageState extends State<RegisterPage> {
         Navigator.pop(context, true);
       } else {
         _showError(
-          response.message ?? AppLocalizations.of(context).registrationFailed,
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            response,
+            fallback: AppLocalizations.of(context).registrationFailed,
+          ),
         );
       }
     } catch (e) {

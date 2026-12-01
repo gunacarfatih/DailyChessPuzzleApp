@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:daily_chess_puzzle/core/models/api_response.dart';
+import 'package:daily_chess_puzzle/core/models/api_failure.dart';
 import 'package:daily_chess_puzzle/features/leaderboard/models/leaderboard_period.dart';
 import 'package:daily_chess_puzzle/features/leaderboard/models/leaderboard_response.dart';
 import 'package:daily_chess_puzzle/features/leaderboard/services/leaderboard_api_service.dart';
@@ -132,7 +133,9 @@ void main() {
       final service = _FakeLeaderboardApiService(
         response: const ApiResponse<LeaderboardResponse>(
           success: false,
-          message: 'Leaderboard unavailable',
+          status: 503,
+          errorCode: 'INTERNAL_SERVER_ERROR',
+          message: 'server private detail',
         ),
       );
 
@@ -146,9 +149,10 @@ void main() {
 
       for (final period in _periods) {
         expect(
-          provider.errorFor(null, period: period),
-          'Leaderboard unavailable',
+          provider.errorFor(null, period: period)?.errorCode,
+          'INTERNAL_SERVER_ERROR',
         );
+        expect(provider.errorFor(null, period: period), isA<ApiFailure>());
 
         expect(
           provider.isLoadingFor(null, period: period),

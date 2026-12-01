@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/app_formatters.dart';
 
 import 'package:flutter/material.dart';
 
@@ -61,11 +62,8 @@ class ProfileProgressCard extends StatelessWidget {
     };
   }
 
-  String _formatXp(int value) {
-    return value.toString().replaceAllMapped(
-      RegExp(r'\B(?=(\d{3})+(?!\d))'),
-      (_) => '.',
-    );
+  String _formatXp(BuildContext context, int value) {
+    return AppFormatters.integer(value, Localizations.localeOf(context));
   }
 
   @override
@@ -200,7 +198,11 @@ class ProfileProgressCard extends StatelessWidget {
         const SizedBox(height: AppTheme.spacingXs),
 
         Text(
-          AppLocalizations.of(context).levelNumber(summary.level),
+          AppFormatters.formatNumbersInText(
+            AppLocalizations.of(context).levelNumber(summary.level),
+            [summary.level],
+            Localizations.localeOf(context),
+          ),
           style: const TextStyle(color: _secondaryText, fontSize: 13),
         ),
       ],
@@ -211,7 +213,7 @@ class ProfileProgressCard extends StatelessWidget {
     return Semantics(
       container: true,
       label: AppLocalizations.of(context).totalExperience,
-      value: _formatXp(summary.xp),
+      value: _formatXp(context, summary.xp),
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: compact
@@ -220,7 +222,7 @@ class ProfileProgressCard extends StatelessWidget {
           children: [
             if (compact)
               Text(
-                _formatXp(summary.xp),
+                _formatXp(context, summary.xp),
                 style: const TextStyle(
                   color: _gold,
                   fontSize: 24,
@@ -231,7 +233,7 @@ class ProfileProgressCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  _formatXp(summary.xp),
+                  _formatXp(context, summary.xp),
                   style: const TextStyle(
                     color: _gold,
                     fontSize: 24,
@@ -271,7 +273,11 @@ class ProfileProgressCard extends StatelessWidget {
             runSpacing: AppTheme.spacingXs,
             children: [
               Text(
-                AppLocalizations.of(context).levelNumber(summary.level),
+                AppFormatters.formatNumbersInText(
+                  AppLocalizations.of(context).levelNumber(summary.level),
+                  [summary.level],
+                  Localizations.localeOf(context),
+                ),
                 style: const TextStyle(
                   color: _primaryText,
                   fontSize: 13,
@@ -280,7 +286,11 @@ class ProfileProgressCard extends StatelessWidget {
               ),
 
               Text(
-                AppLocalizations.of(context).levelNumber(summary.level + 1),
+                AppFormatters.formatNumbersInText(
+                  AppLocalizations.of(context).levelNumber(summary.level + 1),
+                  [summary.level + 1],
+                  Localizations.localeOf(context),
+                ),
                 style: const TextStyle(
                   color: _secondaryText,
                   fontSize: 13,
@@ -311,8 +321,10 @@ class ProfileProgressCard extends StatelessWidget {
                 backgroundColor: _border,
                 valueColor: const AlwaysStoppedAnimation<Color>(_gold),
                 semanticsLabel: AppLocalizations.of(context).levelProgress,
-                semanticsValue: AppLocalizations.of(context)
-                    .percentageValue(percentage),
+                semanticsValue: AppFormatters.percentValue(
+                  percentage,
+                  Localizations.localeOf(context),
+                ),
               ),
             );
           },
@@ -334,7 +346,10 @@ class ProfileProgressCard extends StatelessWidget {
               ),
 
               Text(
-                '%$percentage',
+                AppFormatters.percentValue(
+                  percentage,
+                  Localizations.localeOf(context),
+                ),
                 style: const TextStyle(
                   color: _gold,
                   fontSize: 14,

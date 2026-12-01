@@ -129,6 +129,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$count jours',
       one: '1 jour',
+      zero: '0 jour',
     );
     return '$_temp0';
   }
@@ -598,6 +599,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$count puzzles',
       one: '1 puzzle',
+      zero: '0 puzzle',
     );
     return '$_temp0';
   }
@@ -609,6 +611,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$count puzzles résolus',
       one: '1 puzzle résolu',
+      zero: '0 puzzle résolu',
     );
     return '$_temp0';
   }
@@ -620,6 +623,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: 'Tu as résolu $count puzzles',
       one: 'Tu as résolu 1 puzzle',
+      zero: 'Tu n\'as résolu aucun puzzle',
     );
     return '$_temp0';
   }
@@ -631,6 +635,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$points points',
       one: '1 point',
+      zero: '0 point',
     );
     return '$_temp0';
   }

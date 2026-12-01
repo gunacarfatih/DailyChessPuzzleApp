@@ -44,6 +44,9 @@ class ApiFailure implements Exception {
     final clientCode = error.error is String ? error.error as String : null;
 
     const authenticationCodes = <String>{
+      'AUTH_REQUIRED',
+      'AUTHENTICATION_REQUIRED',
+      'UNAUTHORIZED',
       'AUTH_SESSION_CHANGED',
       'AUTH_SESSION_EXPIRED',
       'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE',
@@ -69,13 +72,29 @@ class ApiFailure implements Exception {
       );
     }
 
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.transformTimeout) {
+      return ApiFailure(
+        kind: ApiFailureKind.timeout,
+        status: status,
+        message: error.message,
+      );
+    }
+
     if (raw is Map) {
       final rawStatus = raw['status'];
+      final resolvedStatus =
+          status ?? (rawStatus is num ? rawStatus.toInt() : null);
+      final errorCode = raw['errorCode']?.toString();
 
       return ApiFailure(
-        kind: ApiFailureKind.api,
-        errorCode: raw['errorCode']?.toString(),
-        status: status ?? (rawStatus is num ? rawStatus.toInt() : null),
+        kind: resolvedStatus == 408 || resolvedStatus == 504
+            ? ApiFailureKind.timeout
+            : ApiFailureKind.api,
+        errorCode: errorCode,
+        status: resolvedStatus,
         message: raw['message']?.toString(),
         traceId: raw['traceId']?.toString(),
       );
@@ -90,11 +109,17 @@ class ApiFailure implements Exception {
       DioExceptionType.connectionError ||
       DioExceptionType.badCertificate => ApiFailureKind.connection,
 
-      DioExceptionType.badResponse => ApiFailureKind.api,
+      DioExceptionType.badResponse =>
+        status == 408 || status == 504
+            ? ApiFailureKind.timeout
+            : ApiFailureKind.api,
 
       DioExceptionType.cancel => ApiFailureKind.cancelled,
 
-      DioExceptionType.unknown => ApiFailureKind.unknown,
+      DioExceptionType.unknown =>
+        error.error is Exception
+            ? ApiFailureKind.connection
+            : ApiFailureKind.unknown,
     };
 
     return ApiFailure(kind: kind, status: status, message: error.message);
@@ -112,7 +137,8 @@ class ApiFailure implements Exception {
     if (error is StateError) {
       final code = error.message;
 
-      if (code == 'AUTH_SESSION_CHANGED' ||
+      if (code == 'AUTH_REQUIRED' ||
+          code == 'AUTH_SESSION_CHANGED' ||
           code == 'AUTH_SESSION_EXPIRED' ||
           code == 'AUTH_PROVIDER_DISPOSED') {
         return ApiFailure(kind: ApiFailureKind.authentication, errorCode: code);

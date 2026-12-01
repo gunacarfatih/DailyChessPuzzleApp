@@ -1,4 +1,5 @@
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -122,7 +123,11 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         );
       } else {
         _showMessage(
-          result.message ?? AppLocalizations.of(context).operationFailedRetry,
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            result,
+            fallback: AppLocalizations.of(context).operationFailedRetry,
+          ),
           isError: true,
         );
       }

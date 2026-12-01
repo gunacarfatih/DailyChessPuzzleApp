@@ -10,6 +10,8 @@ import 'package:daily_chess_puzzle/core/storage/auth_storage.dart';
 import 'package:daily_chess_puzzle/features/auth/models/auth_response.dart';
 import 'package:daily_chess_puzzle/providers/auth_provider.dart';
 import 'package:daily_chess_puzzle/core/models/api_response.dart';
+import 'package:daily_chess_puzzle/core/localization/api_error_localizer.dart';
+import 'package:daily_chess_puzzle/l10n/generated/app_localizations_tr.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.respond);
@@ -179,13 +181,6 @@ void main() {
       429: 'RATE_LIMIT_EXCEEDED',
     };
 
-    const messages = <int, String>{
-      400: 'Lütfen girdiğiniz bilgileri kontrol edin.',
-      403: 'Bu işlemi gerçekleştirmek için yetkiniz bulunmuyor.',
-      404: 'Bulmaca geçmişi kaydı bulunamadı.',
-      429: 'Çok fazla istek gönderdiniz. Biraz sonra tekrar deneyin.',
-    };
-
     for (final entry in errorCodes.entries) {
       test(
         'profile ${entry.key} preserves session without refresh',
@@ -239,7 +234,11 @@ void main() {
           expect(response.success, isFalse);
           expect(response.status, entry.key);
           expect(response.errorCode, entry.value);
-          expect(response.message, messages[entry.key]);
+          expect(response.message, 'Raw server message');
+          expect(
+            ApiErrorLocalizer.responseMessage(AppLocalizationsTr(), response),
+            isNot('Raw server message'),
+          );
           expect(response.data, isNull);
           expect(
             response.traceId,
@@ -313,13 +312,20 @@ void main() {
             500,
           )
               .having(
-                (error) => ApiResponse<Object>.fromJson(
-              error.response!.data
-              as Map<String, dynamic>,
-            ).message,
+                (error) => ApiErrorLocalizer.exceptionMessage(
+                  AppLocalizationsTr(),
+                  error,
+                ),
             'localized message',
             'Sunucuda bir hata oluştu. '
-                'Lütfen daha sonra tekrar deneyin.',
+                'Daha sonra tekrar dene.',
+          )
+              .having(
+                (error) => ApiResponse<Object>.fromJson(
+                  error.response!.data as Map<String, dynamic>,
+                ).message,
+                'backend diagnostic',
+                'Unexpected server error',
           )
               .having(
                 (error) => ApiResponse<Object>.fromJson(

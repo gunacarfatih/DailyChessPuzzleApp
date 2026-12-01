@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import '../core/models/api_response.dart';
+import '../core/models/api_failure.dart';
 import '../core/storage/auth_storage.dart';
 
 import '../features/profile/models/profile_summary.dart';
@@ -34,7 +34,7 @@ class ProfileProvider extends ChangeNotifier {
 
   ProfileSummary? _summary;
   bool _summaryLoading = false;
-  String? _summaryError;
+  ApiFailure? _summaryError;
 
   Future<void>? _summaryRequest;
   CancelToken? _summaryCancelToken;
@@ -50,7 +50,7 @@ class ProfileProvider extends ChangeNotifier {
   bool _historyLoading = false;
   bool _historyLoadingMore = false;
 
-  String? _historyError;
+  ApiFailure? _historyError;
   ProfileHistoryFailureKind? _historyFailureKind;
   int? _failedHistoryPage;
 
@@ -87,7 +87,7 @@ class ProfileProvider extends ChangeNotifier {
 
   bool get summaryLoading => _hasCurrentSession && _summaryLoading;
 
-  String? get summaryError => _hasCurrentSession ? _summaryError : null;
+  ApiFailure? get summaryError => _hasCurrentSession ? _summaryError : null;
 
   bool get hasSummary => summary != null;
 
@@ -98,7 +98,7 @@ class ProfileProvider extends ChangeNotifier {
 
   bool get historyLoadingMore => _hasCurrentSession && _historyLoadingMore;
 
-  String? get historyError => _hasCurrentSession ? _historyError : null;
+  ApiFailure? get historyError => _hasCurrentSession ? _historyError : null;
 
   ProfileHistoryFailureKind? get historyFailureKind =>
       _hasCurrentSession ? _historyFailureKind : null;
@@ -258,13 +258,13 @@ class ProfileProvider extends ChangeNotifier {
             _summary = result.data;
             _summaryError = null;
           } else {
-            _summaryError = result.message ?? 'Profil yüklenemedi.';
+            _summaryError = ApiFailure.fromResponse(result);
           }
         } catch (error, stackTrace) {
           if (!_isCurrentRequest(generation)) return;
 
           if (!_isCancelled(error)) {
-            _summaryError = _resolveError(error, 'Profil yüklenemedi.');
+            _summaryError = ApiFailure.fromException(error);
 
             _logError(error, stackTrace);
           }
@@ -367,8 +367,8 @@ class ProfileProvider extends ChangeNotifier {
     _failedHistoryPage = null;
   }
 
-  void _setHistoryFailure(String message, int page, bool append) {
-    _historyError = message;
+  void _setHistoryFailure(ApiFailure failure, int page, bool append) {
+    _historyError = failure;
     _failedHistoryPage = page;
     _historyFailureKind = append
         ? ProfileHistoryFailureKind.pagination
@@ -434,7 +434,7 @@ class ProfileProvider extends ChangeNotifier {
 
           if (!result.success || data == null) {
             _setHistoryFailure(
-              result.message ?? 'Çözüm geçmişi yüklenemedi.',
+              ApiFailure.fromResponse(result),
               requestedPage,
               shouldAppend,
             );
@@ -459,7 +459,7 @@ class ProfileProvider extends ChangeNotifier {
 
           if (!_isCancelled(error)) {
             _setHistoryFailure(
-              _resolveError(error, 'Çözüm geçmişi yüklenemedi.'),
+              ApiFailure.fromException(error),
               requestedPage,
               shouldAppend,
             );
@@ -520,11 +520,7 @@ class ProfileProvider extends ChangeNotifier {
       final data = result.data;
 
       if (!result.success || data == null) {
-        throw ProfileRequestException(
-          message: result.message ?? 'Bulmaca çözümü yüklenemedi.',
-          errorCode: result.errorCode,
-          status: result.status,
-        );
+        throw ProfileRequestException(failure: ApiFailure.fromResponse(result));
       }
 
       return data;
@@ -533,10 +529,7 @@ class ProfileProvider extends ChangeNotifier {
         rethrow;
       }
 
-      throw ProfileRequestException(
-        message: _resolveError(error, 'Bulmaca çözümü yüklenemedi.'),
-        status: error.response?.statusCode,
-      );
+      throw ProfileRequestException(failure: ApiFailure.fromException(error));
     } finally {
       _watchCancelTokens.remove(token);
     }
@@ -548,58 +541,6 @@ class ProfileProvider extends ChangeNotifier {
 
   bool _isCancelled(Object error) {
     return error is DioException && error.type == DioExceptionType.cancel;
-  }
-
-  String _resolveError(Object error, String fallback) {
-    if (error is ProfileRequestException) {
-      return error.message;
-    }
-
-    if (error is DioException) {
-      final raw = error.response?.data;
-
-      if (raw is Map) {
-        try {
-          final response = ApiResponse<dynamic>.fromJson(
-            Map<String, dynamic>.from(raw),
-          );
-
-          final message = response.message;
-
-          if (message != null && message.trim().isNotEmpty) {
-            return message;
-          }
-        } catch (_) {
-          // Use fallback error handling.
-        }
-      }
-
-      if (error.error == 'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE') {
-        return 'Oturum geçici olarak doğrulanamadı. '
-            'Lütfen tekrar deneyin.';
-      }
-
-      switch (error.type) {
-        case DioExceptionType.connectionTimeout:
-        case DioExceptionType.sendTimeout:
-        case DioExceptionType.receiveTimeout:
-          return 'Bağlantı zaman aşımına uğradı. '
-              'Lütfen tekrar deneyin.';
-
-        case DioExceptionType.connectionError:
-          return 'Sunucuya bağlanılamadı. '
-              'İnternet bağlantınızı kontrol edin.';
-
-        default:
-          return fallback;
-      }
-    }
-
-    if (error is FormatException || error is TypeError) {
-      return 'Sunucudan geçersiz veri alındı.';
-    }
-
-    return fallback;
   }
 
   void _logError(Object error, StackTrace stackTrace) {
@@ -627,16 +568,10 @@ class ProfileProvider extends ChangeNotifier {
 }
 
 class ProfileRequestException implements Exception {
-  final String message;
-  final String? errorCode;
-  final int? status;
+  final ApiFailure failure;
 
-  const ProfileRequestException({
-    required this.message,
-    this.errorCode,
-    this.status,
-  });
+  const ProfileRequestException({required this.failure});
 
   @override
-  String toString() => message;
+  String toString() => failure.toString();
 }
