@@ -10,6 +10,7 @@ using DailyChessPuzzleApi.Middlewares;
 using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Responses;
 using DailyChessPuzzleApi.Services;
+using DailyChessPuzzleApi.Services.Games;
 using DailyChessPuzzleApi.Services.Interfaces;
 using DailyChessPuzzleApi.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -517,6 +518,27 @@ builder.Services.AddOptions<ScoringSettings>()
     .ValidateOnStart();
 
 builder.Services.AddSingleton<IScoringService, ScoringService>();
+
+// Puzzle memory cache configuration
+builder.Services
+    .AddOptions<PuzzleCacheSettings>()
+    .Bind(builder.Configuration.GetSection(
+        PuzzleCacheSettings.SectionName))
+    .Validate(
+        settings =>
+            settings.MaxEntries > 0 &&
+            settings.SlidingExpirationMinutes > 0 &&
+            settings.AbsoluteExpirationMinutes >=
+                settings.SlidingExpirationMinutes,
+        "Invalid puzzle cache settings.")
+    .ValidateOnStart();
+
+// Shared puzzle services
+builder.Services.AddSingleton<
+    IPuzzleCacheService,
+    PuzzleCacheService>();
+
+builder.Services.AddSingleton<PuzzleMoveValidator>();
 
 // --------------------------------------------------
 // APPLICATION PIPELINE

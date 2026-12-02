@@ -1,4 +1,7 @@
 ﻿using System.Globalization;
+using System.Collections.Immutable;
+using DailyChessPuzzleApi.Models.Games;
+using DailyChessPuzzleApi.Services.Games;
 using System.Diagnostics;
 using DailyChessPuzzleApi.Settings;
 using Microsoft.Extensions.Options;
@@ -23,6 +26,8 @@ namespace DailyChessPuzzleApi.Services
         private readonly LeaderboardOutboxSignal? _outboxSignal;
         private readonly ScoringSettings _scoringSettings;
         private readonly IScoringService _scoringService;
+        private readonly IPuzzleCacheService? _puzzleCacheService;
+        private readonly PuzzleMoveValidator _moveValidator;
 
         public PuzzleService(
             ApplicationDbContext context,
@@ -30,9 +35,13 @@ namespace DailyChessPuzzleApi.Services
             IDailyPuzzleService dailyPuzzleService,
             LeaderboardOutboxSignal? outboxSignal = null,
             IOptions<ScoringSettings>? scoringOptions = null,
-            IScoringService? scoringService = null)
+            IScoringService? scoringService = null,
+            IPuzzleCacheService? puzzleCacheService = null,
+            PuzzleMoveValidator? moveValidator = null)
         {
             _context = context;
+            _puzzleCacheService = puzzleCacheService;
+            _moveValidator = moveValidator ?? new PuzzleMoveValidator();
             _logger = logger;
             _dailyPuzzleService = dailyPuzzleService;
             _outboxSignal = outboxSignal;
@@ -152,7 +161,8 @@ namespace DailyChessPuzzleApi.Services
             if (puzzle == null)
                 throw new KeyNotFoundException("Today's puzzle was not found.");
 
-            var moves = GetMoves(puzzle.Moves);
+            var cachedPuzzle = await GetCachedPuzzleAsync(puzzle.Id, cancellationToken);
+            var moves = cachedPuzzle.Moves;
 
             if (moves.Length < 2)
                 throw new AppException(500, "PUZZLE_MOVES_INVALID");
@@ -168,7 +178,8 @@ namespace DailyChessPuzzleApi.Services
             if (existingSession != null)
             {
                 await transaction.CommitAsync(cancellationToken);
-                return ToSessionResponse(existingSession);
+                return ToSessionResponse(existingSession,
+                    await GetCachedPuzzleAsync(existingSession.PuzzleId, cancellationToken));
             }
 
             string? countryCode = null;
@@ -219,13 +230,14 @@ namespace DailyChessPuzzleApi.Services
                 if (concurrentSession != null)
                 {
                     await transaction.CommitAsync(cancellationToken);
-                    return ToSessionResponse(concurrentSession);
+                    return ToSessionResponse(concurrentSession,
+                        await GetCachedPuzzleAsync(concurrentSession.PuzzleId, cancellationToken));
                 }
                 throw;
             }
 
             await transaction.CommitAsync(cancellationToken);
-            return ToSessionResponse(session);
+            return ToSessionResponse(session, cachedPuzzle);
         }
 
         // ---------------------------------------------------------
@@ -267,23 +279,24 @@ namespace DailyChessPuzzleApi.Services
                 if (session == null)
                     throw new AppException(404, "SESSION_NOT_FOUND");
 
+                var cachedPuzzle = await GetCachedPuzzleAsync(session.PuzzleId, cancellationToken);
+
                 // Tamamlanmış oturum tekrar gönderilirse
                 // aynı oturumun kendi puanı döndürülür.
                 if (session.IsCompleted)
                 {
                     var completedScore =
-                        CalculateDailySessionScore(session);
+                        CalculateDailySessionScore(session, cachedPuzzle);
 
                     await transaction.CommitAsync(cancellationToken);
                     await transaction.DisposeAsync();
                     await TryCreateBonusAfterDailyCommitAsync(session, cancellationToken);
 
-                    return ToSessionResponse(
-                        session,
+                    return ToSessionResponse(session, cachedPuzzle,
                         score: completedScore);
                 }
 
-                var moves = GetMoves(session.Puzzle.Moves);
+                var moves = cachedPuzzle.Moves;
 
                 if (moves.Length < 2)
                     throw new AppException(500, "PUZZLE_MOVES_INVALID");
@@ -300,6 +313,7 @@ namespace DailyChessPuzzleApi.Services
 
                     var (completedScore, outboxCreated) = await FinalizeDailySessionAsync(
                         session,
+                        cachedPuzzle,
                         session.PuzzleDate,
                         cancellationToken);
 
@@ -309,8 +323,7 @@ namespace DailyChessPuzzleApi.Services
                     await transaction.DisposeAsync();
                     await TryCreateBonusAfterDailyCommitAsync(session, cancellationToken);
 
-                    return ToSessionResponse(
-                        session,
+                    return ToSessionResponse(session, cachedPuzzle,
                         score: completedScore);
                 }
 
@@ -327,25 +340,21 @@ namespace DailyChessPuzzleApi.Services
                     {
                         await transaction.CommitAsync(cancellationToken);
 
-                        return ToSessionResponse(session);
+                        return ToSessionResponse(session, cachedPuzzle);
                     }
                 }
 
                 EnsureMoveAllowed(session.NextMoveAllowedAtUtc, receivedAtUtc);
                 var processingStarted = Stopwatch.GetTimestamp();
-                var expectedMove = moves[session.CurrentMoveIndex];
-
-                if (!string.Equals(
-                        request.Uci.Trim(),
-                        expectedMove,
-                        StringComparison.OrdinalIgnoreCase))
+                if (!_moveValidator.IsCorrectMove(
+                        moves, session.CurrentMoveIndex, request.Uci))
                 {
                     session.WrongMoves++;
 
                     await _context.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
 
-                    return ToSessionResponse(session);
+                    return ToSessionResponse(session, cachedPuzzle);
                 }
 
                 // Oyuncunun hamlesini ilerlet.
@@ -377,6 +386,7 @@ namespace DailyChessPuzzleApi.Services
                 {
                     (score, outboxCreatedForMove) = await FinalizeDailySessionAsync(
                         session,
+                        cachedPuzzle,
                         session.PuzzleDate,
                         cancellationToken);
                 }
@@ -391,8 +401,7 @@ namespace DailyChessPuzzleApi.Services
                     await TryCreateBonusAfterDailyCommitAsync(session, cancellationToken);
                 }
 
-                return ToSessionResponse(
-                    session,
+                return ToSessionResponse(session, cachedPuzzle,
                     score: score);
             }
             catch
@@ -436,12 +445,14 @@ namespace DailyChessPuzzleApi.Services
                 if (session == null)
                     throw new AppException(404, "SESSION_NOT_FOUND");
 
+                var cachedPuzzle = await GetCachedPuzzleAsync(session.PuzzleId, cancellationToken);
+
                 string? hintSquare = null;
 
                 if (!session.IsCompleted)
                 {
                     EnsureMoveAllowed(session.NextMoveAllowedAtUtc, DateTime.UtcNow);
-                    var moves = GetMoves(session.Puzzle.Moves);
+                    var moves = cachedPuzzle.Moves;
 
                     if (session.CurrentMoveIndex < moves.Length)
                     {
@@ -458,8 +469,7 @@ namespace DailyChessPuzzleApi.Services
 
                 await transaction.CommitAsync(cancellationToken);
 
-                return ToSessionResponse(
-                    session,
+                return ToSessionResponse(session, cachedPuzzle,
                     hintSquare);
             }
             catch
@@ -480,7 +490,6 @@ namespace DailyChessPuzzleApi.Services
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
             var assignment = await _context.BonusPuzzleAssignments
-                .Include(x => x.Puzzle)
                 .Include(x => x.PuzzleAttempt)
                 .FirstOrDefaultAsync(
                     x => x.UserId == userId &&
@@ -495,7 +504,8 @@ namespace DailyChessPuzzleApi.Services
                 };
             }
 
-            return CreateBonusResponse(assignment);
+            return CreateBonusResponse(assignment,
+                await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken));
         }
 
         public async Task<BonusPuzzleResponse> StartBonusAsync(
@@ -528,6 +538,8 @@ namespace DailyChessPuzzleApi.Services
                     };
                 }
 
+                var cachedPuzzle = await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken);
+
                 if (!assignment.StartedAtUtc.HasValue &&
                     !assignment.IsCompleted)
                 {
@@ -550,7 +562,7 @@ namespace DailyChessPuzzleApi.Services
 
                 await transaction.CommitAsync(cancellationToken);
 
-                return CreateBonusResponse(assignment);
+                return CreateBonusResponse(assignment, cachedPuzzle);
             }
             catch
             {
@@ -583,6 +595,8 @@ namespace DailyChessPuzzleApi.Services
                 if (assignment == null)
                     throw new KeyNotFoundException("BONUS_NOT_FOUND");
 
+                var cachedPuzzle = await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken);
+
                 if (assignment.CompletedAtUtc.HasValue)
                     throw new AppException(409, "BONUS_ALREADY_COMPLETED");
 
@@ -606,7 +620,7 @@ namespace DailyChessPuzzleApi.Services
                     throw new AppException(409, "BONUS_TIME_EXPIRED");
                 }
 
-                var moves = GetMoves(assignment.Puzzle.Moves);
+                var moves = cachedPuzzle.Moves;
 
                 if (moves.Length < 2)
                     throw new AppException(500, "PUZZLE_MOVES_INVALID");
@@ -618,7 +632,7 @@ namespace DailyChessPuzzleApi.Services
                     await _context.SaveChangesAsync(cancellationToken);
                     await transaction.CommitAsync(cancellationToken);
 
-                    return ToBonusSessionResponse(assignment);
+                    return ToBonusSessionResponse(assignment, cachedPuzzle);
                 }
 
                 if (request.ExpectedMoveIndex.HasValue)
@@ -634,18 +648,14 @@ namespace DailyChessPuzzleApi.Services
                     {
                         await transaction.CommitAsync(cancellationToken);
 
-                        return ToBonusSessionResponse(assignment);
+                        return ToBonusSessionResponse(assignment, cachedPuzzle);
                     }
                 }
 
                 EnsureMoveAllowed(assignment.NextMoveAllowedAtUtc, receivedAtUtc);
                 var processingStarted = Stopwatch.GetTimestamp();
-                var expectedMove = moves[assignment.CurrentMoveIndex];
-
-                if (!string.Equals(
-                        request.Uci.Trim(),
-                        expectedMove,
-                        StringComparison.OrdinalIgnoreCase))
+                if (!_moveValidator.IsCorrectMove(
+                        moves, assignment.CurrentMoveIndex, request.Uci))
                 {
                     assignment.WrongMoves++;
                 }
@@ -672,7 +682,7 @@ namespace DailyChessPuzzleApi.Services
                 await _context.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
 
-                return ToBonusSessionResponse(assignment);
+                return ToBonusSessionResponse(assignment, cachedPuzzle);
             }
             catch
             {
@@ -705,6 +715,8 @@ namespace DailyChessPuzzleApi.Services
                 if (assignment == null)
                     throw new KeyNotFoundException("BONUS_NOT_FOUND");
 
+                var cachedPuzzle = await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken);
+
                 if (assignment.IsCompleted)
                     throw new AppException(409, "BONUS_ALREADY_COMPLETED");
 
@@ -727,7 +739,7 @@ namespace DailyChessPuzzleApi.Services
                 }
 
                 EnsureMoveAllowed(assignment.NextMoveAllowedAtUtc, DateTime.UtcNow);
-                var moves = GetMoves(assignment.Puzzle.Moves);
+                var moves = cachedPuzzle.Moves;
 
                 string? hintSquare = null;
 
@@ -745,8 +757,7 @@ namespace DailyChessPuzzleApi.Services
 
                 await transaction.CommitAsync(cancellationToken);
 
-                return ToBonusSessionResponse(
-                    assignment,
+                return ToBonusSessionResponse(assignment, cachedPuzzle,
                     hintSquare);
             }
             catch
@@ -783,6 +794,8 @@ namespace DailyChessPuzzleApi.Services
 
                 if (assignment == null)
                     throw new KeyNotFoundException("BONUS_NOT_FOUND");
+
+                var cachedPuzzle = await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken);
 
                 if (assignment.PuzzleAttemptId.HasValue &&
                     assignment.PuzzleAttempt == null)
@@ -828,7 +841,7 @@ namespace DailyChessPuzzleApi.Services
                     if (!IsBonusTimeExpired(assignment, now))
                         throw new AppException(409, "BONUS_NOT_SOLVED");
 
-                    CalculateBonusScore(assignment, now, false);
+                    CalculateBonusScore(assignment, cachedPuzzle, now, false);
                     assignment.IsCompleted = true;
 
                     await _context.SaveChangesAsync(cancellationToken);
@@ -843,7 +856,7 @@ namespace DailyChessPuzzleApi.Services
                     };
                 }
 
-                var result = CalculateBonusScore(assignment, assignment.CompletedAtUtc.Value, true);
+                var result = CalculateBonusScore(assignment, cachedPuzzle, assignment.CompletedAtUtc.Value, true);
 
                 if (!result.IsSuccessful)
                 {
@@ -943,6 +956,7 @@ namespace DailyChessPuzzleApi.Services
 
         private async Task<(decimal Score, bool OutboxCreated)> FinalizeDailySessionAsync(
             PuzzleGameSession session,
+            CachedPuzzle cachedPuzzle,
             DateOnly today,
             CancellationToken cancellationToken)
         {
@@ -950,7 +964,7 @@ namespace DailyChessPuzzleApi.Services
                 throw new AppException(409, "SESSION_NOT_COMPLETED");
 
             // Her oturum kendi puanını alır.
-            decimal score = CalculateDailySessionScore(session);
+            decimal score = CalculateDailySessionScore(session, cachedPuzzle);
             await _context.SaveChangesAsync(cancellationToken);
 
             // Aynı bulmacayı tamamlayan oturumları sıraya al.
@@ -1134,9 +1148,9 @@ namespace DailyChessPuzzleApi.Services
         }
 
         private ScoringResult CalculateBonusScore(
-            BonusPuzzleAssignment assignment, DateTime endAtUtc, bool solved)
+            BonusPuzzleAssignment assignment, CachedPuzzle cachedPuzzle, DateTime endAtUtc, bool solved)
         {
-            int requiredPlayerMoves = GetMoves(assignment.Puzzle.Moves).Length / 2;
+            int requiredPlayerMoves = cachedPuzzle.Moves.Length / 2;
             if (requiredPlayerMoves <= 0)
                 throw new AppException(500, "PUZZLE_MOVES_INVALID");
 
@@ -1145,7 +1159,7 @@ namespace DailyChessPuzzleApi.Services
 
             var result = _scoringService.Calculate(new ScoringInput
             {
-                Rating = assignment.Puzzle.Rating,
+                Rating = cachedPuzzle.Rating,
                 RequiredPlayerMoves = requiredPlayerMoves,
                 WrongMoves = assignment.WrongMoves,
                 UsedHint = assignment.UsedHint,
@@ -1162,10 +1176,10 @@ namespace DailyChessPuzzleApi.Services
             return result;
         }
 
-        private decimal CalculateDailySessionScore(PuzzleGameSession session)
+        private decimal CalculateDailySessionScore(PuzzleGameSession session, CachedPuzzle cachedPuzzle)
         {
             if (session.CompletedScore.HasValue) return session.CompletedScore.Value;
-            var moves = GetMoves(session.Puzzle.Moves);
+            var moves = cachedPuzzle.Moves;
             int requiredPlayerMoves = moves.Length / 2;
             if (requiredPlayerMoves <= 0)
                 throw new AppException(500, "PUZZLE_MOVES_INVALID");
@@ -1176,7 +1190,7 @@ namespace DailyChessPuzzleApi.Services
 
             var result = _scoringService.Calculate(new ScoringInput
             {
-                Rating = session.Puzzle.Rating,
+                Rating = cachedPuzzle.Rating,
                 RequiredPlayerMoves = requiredPlayerMoves,
                 WrongMoves = session.WrongMoves,
                 UsedHint = session.UsedHint,
@@ -1496,7 +1510,6 @@ namespace DailyChessPuzzleApi.Services
             CancellationToken cancellationToken)
         {
             var query = _context.PuzzleGameSessions
-                .Include(x => x.Puzzle)
                 .Where(x => !x.IsCompleted && x.PuzzleDate == puzzleDate);
 
             query = userId.HasValue
@@ -1547,10 +1560,6 @@ namespace DailyChessPuzzleApi.Services
             if (session == null)
                 return null;
 
-            await _context.Entry(session)
-                .Reference(x => x.Puzzle)
-                .LoadAsync(cancellationToken);
-
             return session;
         }
 
@@ -1573,10 +1582,6 @@ namespace DailyChessPuzzleApi.Services
 
             if (assignment != null)
             {
-                await _context.Entry(assignment)
-                    .Reference(x => x.Puzzle)
-                    .LoadAsync(cancellationToken);
-
                 await _context.Entry(assignment)
                     .Reference(x => x.PuzzleAttempt)
                     .LoadAsync(cancellationToken);
@@ -1621,12 +1626,26 @@ namespace DailyChessPuzzleApi.Services
                 : countryCode.Trim().ToUpperInvariant();
         }
 
-        private static string[] GetMoves(string moves)
+        private async Task<CachedPuzzle> GetCachedPuzzleAsync(
+            int puzzleId, CancellationToken cancellationToken)
         {
-            return moves.Split(
-                ' ',
-                StringSplitOptions.RemoveEmptyEntries |
-                StringSplitOptions.TrimEntries);
+            if (_puzzleCacheService != null)
+            {
+                return await _puzzleCacheService.GetAsync(puzzleId, cancellationToken)
+                    ?? throw new KeyNotFoundException("PUZZLE_NOT_FOUND");
+            }
+
+            // Compatibility for callers constructing the service directly.
+            var puzzle = await _context.Puzzles.AsNoTracking()
+                .Where(x => x.Id == puzzleId)
+                .Select(x => new { x.Id, x.Fen, x.Moves, x.Rating, x.IsActive })
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new KeyNotFoundException("PUZZLE_NOT_FOUND");
+
+            return new CachedPuzzle(puzzle.Id, puzzle.Fen,
+                puzzle.Moves.Split(' ', StringSplitOptions.RemoveEmptyEntries |
+                    StringSplitOptions.TrimEntries).ToImmutableArray(),
+                puzzle.Rating, puzzle.IsActive);
         }
 
         private static bool IsUniqueViolation(DbUpdateException exception)
@@ -1637,10 +1656,11 @@ namespace DailyChessPuzzleApi.Services
 
         private PuzzleSessionResponse ToSessionResponse(
             PuzzleGameSession session,
+            CachedPuzzle cachedPuzzle,
             string? hintSquare = null,
             decimal? score = null)
         {
-            var moves = GetMoves(session.Puzzle.Moves);
+            var moves = cachedPuzzle.Moves;
 
             var playedMoveCount = Math.Clamp(
                 session.CurrentMoveIndex,
@@ -1651,7 +1671,7 @@ namespace DailyChessPuzzleApi.Services
             {
                 SessionId = session.Id,
                 PuzzleId = session.PuzzleId,
-                Fen = session.Puzzle.Fen,
+                Fen = cachedPuzzle.Fen,
                 PlayedMoves = moves.Take(playedMoveCount).ToList(),
                 CurrentMoveIndex = session.CurrentMoveIndex,
                 WrongMoves = session.WrongMoves,
@@ -1666,9 +1686,10 @@ namespace DailyChessPuzzleApi.Services
 
         private PuzzleSessionResponse ToBonusSessionResponse(
             BonusPuzzleAssignment assignment,
+            CachedPuzzle cachedPuzzle,
             string? hintSquare = null)
         {
-            var moves = GetMoves(assignment.Puzzle.Moves);
+            var moves = cachedPuzzle.Moves;
 
             var playedMoveCount = Math.Clamp(
                 assignment.CurrentMoveIndex,
@@ -1734,9 +1755,9 @@ namespace DailyChessPuzzleApi.Services
         }
 
         private BonusPuzzleResponse CreateBonusResponse(
-            BonusPuzzleAssignment assignment)
+            BonusPuzzleAssignment assignment, CachedPuzzle cachedPuzzle)
         {
-            var moves = GetMoves(assignment.Puzzle.Moves);
+            var moves = cachedPuzzle.Moves;
 
             var playedMoveCount = Math.Clamp(
                 assignment.CurrentMoveIndex,
@@ -1754,7 +1775,7 @@ namespace DailyChessPuzzleApi.Services
                 IsExpired = isExpired,
                 PuzzleId = assignment.PuzzleId,
                 Fen = assignment.StartedAtUtc.HasValue
-                    ? assignment.Puzzle.Fen
+                    ? cachedPuzzle.Fen
                     : null,
                 PlayedMoves = moves.Take(playedMoveCount).ToList(),
                 CurrentMoveIndex = assignment.CurrentMoveIndex,
