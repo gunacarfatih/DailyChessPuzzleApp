@@ -197,6 +197,7 @@ builder.Services
         };
     });
 
+builder.Services.AddMemoryCache();
 builder.Services.AddAuthorization();
 
 builder.Services.AddRateLimiter(options =>
