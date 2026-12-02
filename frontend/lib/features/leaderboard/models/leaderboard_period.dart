@@ -20,30 +20,23 @@ class LeaderboardPeriod {
 
     final rankings = rawRankings is List
         ? rawRankings
-        .whereType<Map>()
-        .map(
-          (item) => LeaderboardEntry.fromJson(
-        Map<String, dynamic>.from(item),
-      ),
-    )
-        .toList()
+              .whereType<Map>()
+              .map(
+                (item) =>
+                    LeaderboardEntry.fromJson(Map<String, dynamic>.from(item)),
+              )
+              .toList()
         : <LeaderboardEntry>[];
 
     final rawCurrentUser = json['currentUser'];
 
     return LeaderboardPeriod(
       period: json['period']?.toString() ?? '',
-      startDate: DateTime.tryParse(
-        json['startDate']?.toString() ?? '',
-      ),
-      endDate: DateTime.tryParse(
-        json['endDate']?.toString() ?? '',
-      ),
+      startDate: DateTime.tryParse(json['startDate']?.toString() ?? ''),
+      endDate: DateTime.tryParse(json['endDate']?.toString() ?? ''),
       rankings: rankings,
       currentUser: rawCurrentUser is Map
-          ? LeaderboardEntry.fromJson(
-        Map<String, dynamic>.from(rawCurrentUser),
-      )
+          ? LeaderboardEntry.fromJson(Map<String, dynamic>.from(rawCurrentUser))
           : null,
     );
   }

@@ -1,4 +1,3 @@
-
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_constants.dart';
@@ -18,9 +17,7 @@ class LeaderboardApiService {
     DateTime? endDate,
     String? period,
   }) async {
-    final queryParameters = <String, dynamic>{
-      'limit': limit,
-    };
+    final queryParameters = <String, dynamic>{'limit': limit};
 
     if (period != null && period != 'all') {
       queryParameters['period'] = period;
@@ -45,9 +42,8 @@ class LeaderboardApiService {
 
     return ApiResponse<LeaderboardResponse>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) => LeaderboardResponse.fromJson(
-        Map<String, dynamic>.from(json as Map),
-      ),
+      fromJsonT: (json) =>
+          LeaderboardResponse.fromJson(Map<String, dynamic>.from(json as Map)),
     );
   }
 

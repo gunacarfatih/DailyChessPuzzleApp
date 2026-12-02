@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/constants/country_catalog.dart';
+import '../core/models/api_failure.dart';
 import '../core/services/leaderboard_signalr_service.dart';
 import '../features/leaderboard/models/leaderboard_response.dart';
 import '../features/leaderboard/services/leaderboard_api_service.dart';
 
 class LeaderboardProvider extends ChangeNotifier {
-  LeaderboardProvider({
-    LeaderboardApiService? apiService,
-  }) : _apiService =
-      apiService ?? LeaderboardApiService();
+  LeaderboardProvider({LeaderboardApiService? apiService})
+    : _apiService = apiService ?? LeaderboardApiService();
 
   final LeaderboardApiService _apiService;
 
@@ -23,24 +23,44 @@ class LeaderboardProvider extends ChangeNotifier {
     'alltime',
   ];
 
-  static const Duration _refreshDelay =
-  Duration(milliseconds: 300);
+  static const Duration _refreshDelay = Duration(milliseconds: 300);
 
-  final Map<String, Map<String, LeaderboardResponse>>
-  _leaderboards = {};
+  final Map<String, Map<String, LeaderboardResponse>> _leaderboards = {};
 
   final Set<String> _loadingKeys = {};
 
-  final Map<String, String> _errors = {};
+  final Map<String, ApiFailure> _errors = {};
 
-  final Map<String, Future<void>>
-  _inFlightRequests = {};
+  final Map<String, Future<void>> _inFlightRequests = {};
 
   final Set<String> _pendingRefreshes = {};
 
   final Set<String> _dirtyCountries = {};
 
-  final Set<String> _knownCountries = {''};
+  String _activeCountryKey = '';
+
+  bool _isTrackedCountry(String countryKey) {
+    return countryKey.isEmpty || countryKey == _activeCountryKey;
+  }
+
+  void setActiveCountry(String? country) {
+    if (_disposed) return;
+
+    final nextCountry = CountryCatalog.normalize(country) ?? '';
+
+    if (_activeCountryKey == nextCountry) return;
+
+    _activeCountryKey = nextCountry;
+
+    _dirtyCountries.removeWhere((key) => !_isTrackedCountry(key));
+
+    _pendingRefreshes.removeWhere((key) => !_isTrackedCountry(key));
+
+    if (_dirtyCountries.isEmpty) {
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+    }
+  }
 
   Timer? _refreshTimer;
 
@@ -63,26 +83,17 @@ class LeaderboardProvider extends ChangeNotifier {
   }
 
   LeaderboardResponse? leaderboardFor(
-      String? country, {
-        String period = 'all',
-      }) {
-    return _leaderboards[_getCountryKey(country)]
-    ?[period];
+    String? country, {
+    String period = 'all',
+  }) {
+    return _leaderboards[_getCountryKey(country)]?[period];
   }
 
-  bool isLoadingFor(
-      String? country, {
-        String period = 'all',
-      }) {
-    return _loadingKeys.contains(
-      _getCountryKey(country),
-    );
+  bool isLoadingFor(String? country, {String period = 'all'}) {
+    return _loadingKeys.contains(_getCountryKey(country));
   }
 
-  String? errorFor(
-      String? country, {
-        String period = 'all',
-      }) {
+  ApiFailure? errorFor(String? country, {String period = 'all'}) {
     return _errors[_getCountryKey(country)];
   }
 
@@ -99,9 +110,7 @@ class LeaderboardProvider extends ChangeNotifier {
     _pendingRefreshes.clear();
     _dirtyCountries.clear();
 
-    _knownCountries
-      ..clear()
-      ..add('');
+    _activeCountryKey = '';
 
     _notifySafely();
   }
@@ -117,10 +126,7 @@ class LeaderboardProvider extends ChangeNotifier {
 
     final countryKey = _getCountryKey(country);
 
-    _knownCountries.add(countryKey);
-
-    final existingRequest =
-    _inFlightRequests[countryKey];
+    final existingRequest = _inFlightRequests[countryKey];
 
     if (existingRequest != null) {
       if (forceRefresh) {
@@ -131,9 +137,7 @@ class LeaderboardProvider extends ChangeNotifier {
     }
 
     final hasCachedData =
-        _leaderboards[countryKey]
-            ?.containsKey(period) ==
-            true;
+        _leaderboards[countryKey]?.containsKey(period) == true;
 
     if (!forceRefresh && hasCachedData) {
       return Future<void>.value();
@@ -143,8 +147,7 @@ class LeaderboardProvider extends ChangeNotifier {
 
     final completer = Completer<void>();
 
-    _inFlightRequests[countryKey] =
-        completer.future;
+    _inFlightRequests[countryKey] = completer.future;
 
     unawaited(
       _runRequest(
@@ -169,24 +172,18 @@ class LeaderboardProvider extends ChangeNotifier {
       _notifySafely();
 
       do {
-        if (_disposed ||
-            generation != _requestGeneration) {
+        if (_disposed || generation != _requestGeneration) {
           return;
         }
 
         _pendingRefreshes.remove(countryKey);
 
-        await _loadCountry(
-          countryKey: countryKey,
-          generation: generation,
-        );
-      } while (
-      !_disposed &&
+        await _loadCountry(countryKey: countryKey, generation: generation);
+      } while (!_disposed &&
           generation == _requestGeneration &&
           _pendingRefreshes.contains(countryKey));
     } finally {
-      if (!_disposed &&
-          generation == _requestGeneration) {
+      if (!_disposed && generation == _requestGeneration) {
         _loadingKeys.remove(countryKey);
 
         _inFlightRequests.remove(countryKey);
@@ -207,66 +204,47 @@ class LeaderboardProvider extends ChangeNotifier {
     required int generation,
   }) async {
     try {
-      final result =
-      await _apiService.getLeaderboard(
+      final result = await _apiService.getLeaderboard(
         country: _getApiCountry(countryKey),
         limit: _leaderboardLimit,
         period: 'all',
       );
 
-      if (_disposed ||
-          generation != _requestGeneration) {
+      if (_disposed || generation != _requestGeneration) {
         return;
       }
 
       if (result.success && result.data != null) {
         final data = result.data!;
 
-        final countryLeaderboards =
-        <String, LeaderboardResponse>{
-          'all': data,
-        };
+        final countryLeaderboards = <String, LeaderboardResponse>{'all': data};
 
         for (final period in _periods) {
           countryLeaderboards[period] = data;
         }
 
-        _leaderboards[countryKey] =
-            countryLeaderboards;
+        _leaderboards[countryKey] = countryLeaderboards;
 
         _errors.remove(countryKey);
       } else {
-        _errors[countryKey] =
-        result.message?.isNotEmpty == true
-            ? result.message!
-            : 'Liderlik tablosu yüklenemedi.';
+        _errors[countryKey] = ApiFailure.fromResponse(result);
       }
     } catch (error, stackTrace) {
-      if (_disposed ||
-          generation != _requestGeneration) {
+      if (_disposed || generation != _requestGeneration) {
         return;
       }
 
-      _errors[countryKey] =
-      'Liderlik tablosu yüklenirken '
-          'bir hata oluştu.';
+      _errors[countryKey] = ApiFailure.fromException(error);
 
       if (kDebugMode) {
-        debugPrint(
-          'Leaderboard yükleme hatası: $error',
-        );
+        debugPrint('Leaderboard yükleme hatası: $error');
 
-        debugPrintStack(
-          stackTrace: stackTrace,
-        );
+        debugPrintStack(stackTrace: stackTrace);
       }
     }
   }
 
-  Future<void> refreshLeaderboard({
-    String? country,
-    String period = 'all',
-  }) {
+  Future<void> refreshLeaderboard({String? country, String period = 'all'}) {
     return loadLeaderboard(
       country: country,
       period: period,
@@ -274,9 +252,7 @@ class LeaderboardProvider extends ChangeNotifier {
     );
   }
 
-  void handleLeaderboardEvent(
-      LeaderboardUpdateEvent event,
-      ) {
+  void handleLeaderboardEvent(LeaderboardUpdateEvent event) {
     if (_disposed) {
       return;
     }
@@ -289,10 +265,9 @@ class LeaderboardProvider extends ChangeNotifier {
       _markCountryDirty('');
     }
 
-    final countryKey =
-    _getCountryKey(event.countryCode);
+    final countryKey = _getCountryKey(event.countryCode);
 
-    if (countryKey.isNotEmpty) {
+    if (countryKey.isNotEmpty && _isTrackedCountry(countryKey)) {
       _markCountryDirty(countryKey);
     }
 
@@ -300,7 +275,7 @@ class LeaderboardProvider extends ChangeNotifier {
   }
 
   void _markCountryDirty(String countryKey) {
-    _knownCountries.add(countryKey);
+    if (!_isTrackedCountry(countryKey)) return;
 
     _dirtyCountries.add(countryKey);
 
@@ -320,19 +295,15 @@ class LeaderboardProvider extends ChangeNotifier {
 
     final generation = _requestGeneration;
 
-    _refreshTimer = Timer(
-      _refreshDelay,
-          () {
-        _refreshTimer = null;
+    _refreshTimer = Timer(_refreshDelay, () {
+      _refreshTimer = null;
 
-        if (_disposed ||
-            generation != _requestGeneration) {
-          return;
-        }
+      if (_disposed || generation != _requestGeneration) {
+        return;
+      }
 
-        unawaited(_flushDirtyCountries());
-      },
-    );
+      unawaited(_flushDirtyCountries());
+    });
   }
 
   Future<void> _flushDirtyCountries() async {
@@ -340,43 +311,32 @@ class LeaderboardProvider extends ChangeNotifier {
       return;
     }
 
-    final countries =
-    List<String>.from(_dirtyCountries);
+    final countries = _dirtyCountries.where(_isTrackedCountry).toList();
 
     _dirtyCountries.clear();
 
     await Future.wait(
       countries.map(
-            (countryKey) => refreshLeaderboard(
-          country: _getApiCountry(countryKey),
-        ),
+        (countryKey) => refreshLeaderboard(country: _getApiCountry(countryKey)),
       ),
     );
   }
 
-  Future<void> refreshAllKnownLeaderboards({
-    String? country,
-  }) async {
+  Future<void> refreshAllKnownLeaderboards({String? country}) async {
     if (_disposed) {
       return;
     }
 
-    _knownCountries.add('');
+    setActiveCountry(country);
 
-    if (country != null) {
-      _knownCountries.add(
-        _getCountryKey(country),
-      );
-    }
-
-    final countries =
-    List<String>.from(_knownCountries);
+    final countries = <String>{
+      '',
+      if (_activeCountryKey.isNotEmpty) _activeCountryKey,
+    };
 
     await Future.wait(
       countries.map(
-            (countryKey) => refreshLeaderboard(
-          country: _getApiCountry(countryKey),
-        ),
+        (countryKey) => refreshLeaderboard(country: _getApiCountry(countryKey)),
       ),
     );
   }

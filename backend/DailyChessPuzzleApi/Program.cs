@@ -2,31 +2,29 @@
 using System.Runtime.InteropServices;
 using System.Security.Claims;
 using System.Text;
-
+using System.Threading.RateLimiting;
 using DailyChessPuzzleApi.Data;
+using DailyChessPuzzleApi.HealthChecks;
+using DailyChessPuzzleApi.Hubs;
 using DailyChessPuzzleApi.Middlewares;
 using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Responses;
 using DailyChessPuzzleApi.Services;
 using DailyChessPuzzleApi.Services.Interfaces;
 using DailyChessPuzzleApi.Settings;
-using DailyChessPuzzleApi.Hubs;
-using DailyChessPuzzleApi.HealthChecks;
-
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-
 using ReusableCaching.Extensions;
 using Serilog;
 using StackExchange.Redis;
-using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -111,6 +109,7 @@ builder.Services
         };
 
         // SignalR WebSocket bağlantılarında token query string üzerinden gelebilir.
+        options.IncludeErrorDetails = false;
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
@@ -164,6 +163,35 @@ builder.Services
                 {
                     context.Fail("TOKEN_REVOKED");
                 }
+            },
+
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                var response = context.Response;
+                response.StatusCode = StatusCodes.Status401Unauthorized;
+                response.Headers["WWW-Authenticate"] = "Bearer";
+
+                await response.WriteAsJsonAsync(
+                    ResponseFactory.Failure<object>(
+                        context.HttpContext,
+                        "Authentication is required or invalid.",
+                        StatusCodes.Status401Unauthorized,
+                        "INVALID_ACCESS_TOKEN"),
+                    context.HttpContext.RequestAborted);
+            },
+
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+
+                await context.Response.WriteAsJsonAsync(
+                    ResponseFactory.Failure<object>(
+                        context.HttpContext,
+                        "Access is forbidden.",
+                        StatusCodes.Status403Forbidden,
+                        "FORBIDDEN"),
+                    context.HttpContext.RequestAborted);
             }
         };
     });
@@ -175,14 +203,16 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
-        context.HttpContext.Response.ContentType = "application/json";
-        await context.HttpContext.Response.WriteAsJsonAsync(new
-        {
-            success = false,
-            status = StatusCodes.Status429TooManyRequests,
-            errorCode = "RATE_LIMIT_EXCEEDED",
-            message = "Too many requests. Please try again later."
-        }, cancellationToken);
+        var response = context.HttpContext.Response;
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        await response.WriteAsJsonAsync(
+            ResponseFactory.Failure<object>(
+                context.HttpContext,
+                "Too many requests. Please try again later.",
+                StatusCodes.Status429TooManyRequests,
+                "RATE_LIMIT_EXCEEDED"),
+            cancellationToken);
     };
 
     AddIpPolicy(
@@ -220,10 +250,40 @@ builder.Services.AddRateLimiter(options =>
         "auth-sensitive",
         permitLimit: 10,
         window: TimeSpan.FromMinutes(1));
+    options.AddPolicy("auth-account-delete", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(5),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
     AddIpPolicy(options, "puzzle-write", permitLimit: 60, window: TimeSpan.FromMinutes(1));
     AddIpPolicy(options, "puzzle-move", permitLimit: 30, window: TimeSpan.FromMinutes(1));
     AddIpPolicy(options, "puzzle-read", permitLimit: 60, window: TimeSpan.FromMinutes(1));
     AddIpPolicy(options, "leaderboard", permitLimit: 30, window: TimeSpan.FromMinutes(1));
+
+    options.AddPolicy("profile", context =>
+    {
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var key = context.User.Identity?.IsAuthenticated == true &&
+                  int.TryParse(userId, out var id) && id > 0
+            ? $"user:{id}"
+            : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            key,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
 });
 
 static void AddIpPolicy(
@@ -446,6 +506,17 @@ builder.Services.AddSwaggerGen(options =>
             }
         });
 });
+
+builder.Services.AddSingleton<
+    IValidateOptions<ScoringSettings>,
+    ScoringSettingsValidator>();
+
+builder.Services.AddOptions<ScoringSettings>()
+    .Bind(builder.Configuration.GetRequiredSection(
+        ScoringSettings.SectionName))
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<IScoringService, ScoringService>();
 
 // --------------------------------------------------
 // APPLICATION PIPELINE

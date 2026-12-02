@@ -1,3 +1,6 @@
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -19,7 +22,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
-  TextEditingController();
+      TextEditingController();
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
@@ -34,7 +37,6 @@ class _RegisterPageState extends State<RegisterPage> {
     _confirmPasswordController.dispose();
     super.dispose();
   }
-
 
   Future<void> _register() async {
     if (!_formKey.currentState!.validate()) {
@@ -52,24 +54,23 @@ class _RegisterPageState extends State<RegisterPage> {
 
       if (!mounted) return;
 
-      if (response.success ||
-          response.errorCode == 'EMAIL_DELIVERY_FAILED') {
-        _showInfo(
-          'Hesabın oluşturuldu. Giriş yaptıktan sonra '
-              'profil ekranından e-postanı doğrulayabilirsin.',
-        );
+      if (response.success || response.errorCode == 'EMAIL_DELIVERY_FAILED') {
+        _showInfo(AppLocalizations.of(context).registrationSuccess);
 
         Navigator.pop(context, true);
       } else {
-        _showError(response.message ?? 'Kayıt işlemi başarısız.');
+        _showError(
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            response,
+            fallback: AppLocalizations.of(context).registrationFailed,
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
 
-      _showError(
-        'Sunucuya bağlanırken bir hata oluştu. '
-            'Lütfen tekrar deneyin.',
-      );
+      _showError(AppLocalizations.of(context).serverConnectionFailed);
     }
   }
 
@@ -89,11 +90,15 @@ class _RegisterPageState extends State<RegisterPage> {
     final name = value?.trim() ?? '';
 
     if (name.isEmpty) {
-      return '$fieldName gir.';
+      return fieldName == 'firstName'
+          ? AppLocalizations.of(context).firstNameRequired
+          : AppLocalizations.of(context).lastNameRequired;
     }
 
     if (name.length > 50) {
-      return '$fieldName en fazla 50 karakter olabilir.';
+      return fieldName == 'firstName'
+          ? AppLocalizations.of(context).firstNameLength
+          : AppLocalizations.of(context).lastNameLength;
     }
 
     return null;
@@ -104,7 +109,7 @@ class _RegisterPageState extends State<RegisterPage> {
     final isLoading = context.watch<AuthProvider>().isLoading;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Hesap Oluştur')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).createAccount)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -122,8 +127,8 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   const SizedBox(height: 20),
 
-                  const Text(
-                    'Aramıza Katıl!',
+                  Text(
+                    AppLocalizations.of(context).joinUs,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
                   ),
@@ -131,8 +136,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   const SizedBox(height: 8),
 
                   Text(
-                    'Hesabını oluştur ve satranç yolculuğuna '
-                        'kendi hesabınla devam et.',
+                    AppLocalizations.of(context).registrationDescription,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey.shade400),
                   ),
@@ -144,8 +148,8 @@ class _RegisterPageState extends State<RegisterPage> {
                     controller: _usernameController,
                     textCapitalization: TextCapitalization.none,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Kullanıcı adı',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).username,
                       prefixIcon: Icon(Icons.person_outline),
                       border: OutlineInputBorder(),
                     ),
@@ -153,11 +157,11 @@ class _RegisterPageState extends State<RegisterPage> {
                       final username = value?.trim() ?? '';
 
                       if (username.isEmpty) {
-                        return 'Kullanıcı adı gir.';
+                        return AppLocalizations.of(context).usernameRequired;
                       }
 
                       if (username.length < 3 || username.length > 50) {
-                        return 'Kullanıcı adı 3-50 karakter olmalı.';
+                        return AppLocalizations.of(context).usernameLength;
                       }
 
                       return null;
@@ -171,12 +175,12 @@ class _RegisterPageState extends State<RegisterPage> {
                     controller: _firstNameController,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Ad',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).firstName,
                       prefixIcon: Icon(Icons.badge_outlined),
                       border: OutlineInputBorder(),
                     ),
-                    validator: (value) => _validateName(value, 'Ad'),
+                    validator: (value) => _validateName(value, 'firstName'),
                   ),
 
                   const SizedBox(height: 16),
@@ -186,12 +190,12 @@ class _RegisterPageState extends State<RegisterPage> {
                     controller: _lastNameController,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Soyad',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).lastName,
                       prefixIcon: Icon(Icons.badge_outlined),
                       border: OutlineInputBorder(),
                     ),
-                    validator: (value) => _validateName(value, 'Soyad'),
+                    validator: (value) => _validateName(value, 'lastName'),
                   ),
 
                   const SizedBox(height: 16),
@@ -201,8 +205,8 @@ class _RegisterPageState extends State<RegisterPage> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'E-posta',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).email,
                       prefixIcon: Icon(Icons.email_outlined),
                       border: OutlineInputBorder(),
                     ),
@@ -210,12 +214,12 @@ class _RegisterPageState extends State<RegisterPage> {
                       final email = value?.trim() ?? '';
 
                       if (email.isEmpty) {
-                        return 'E-posta adresi gir.';
+                        return AppLocalizations.of(context).emailRequired;
                       }
 
                       if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                           .hasMatch(email)) {
-                        return 'Geçerli bir e-posta gir.';
+                        return AppLocalizations.of(context).invalidEmail;
                       }
 
                       return null;
@@ -230,7 +234,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     obscureText: _obscurePassword,
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
-                      labelText: 'Şifre',
+                      labelText: AppLocalizations.of(context).password,
                       prefixIcon: const Icon(Icons.lock_outline),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -248,11 +252,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return 'Şifre gir.';
+                        return AppLocalizations.of(context).passwordRequired;
                       }
 
                       if (value.length < 8 || value.length > 128) {
-                        return 'Şifre 8-128 karakter olmalı.';
+                        return AppLocalizations.of(context).passwordLength;
                       }
 
                       return null;
@@ -270,7 +274,7 @@ class _RegisterPageState extends State<RegisterPage> {
                       if (!isLoading) _register();
                     },
                     decoration: InputDecoration(
-                      labelText: 'Şifre tekrar',
+                      labelText: AppLocalizations.of(context).confirmPassword,
                       prefixIcon: const Icon(Icons.lock_outline),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -288,11 +292,12 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return 'Şifreni tekrar gir.';
+                        return AppLocalizations.of(context)
+                            .confirmPasswordRequired;
                       }
 
                       if (value != _passwordController.text) {
-                        return 'Şifreler eşleşmiyor.';
+                        return AppLocalizations.of(context).passwordsDoNotMatch;
                       }
 
                       return null;
@@ -307,24 +312,21 @@ class _RegisterPageState extends State<RegisterPage> {
                       onPressed: isLoading ? null : _register,
                       child: isLoading
                           ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
-                          : const Text(
-                        'Hesap Oluştur',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              AppLocalizations.of(context).createAccount,
+                              style: TextStyle(fontSize: 16),
+                            ),
                     ),
                   ),
 
                   const SizedBox(height: 16),
 
                   Text(
-                    'Yeni hesabın sıfırdan başlayacak. '
-                        'Misafir oyun geçmişin ve puanların ayrı kalacak.',
+                    AppLocalizations.of(context).guestProgressSeparate,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
                   ),

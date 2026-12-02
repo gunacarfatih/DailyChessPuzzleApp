@@ -1,0 +1,899 @@
+{
+    "@@locale":  "tr",
+    "appName":  "Checkrix",
+    "language":  "Dil",
+    "selectLanguage":  "Dil seç",
+    "cancel":  "Vazgeç",
+    "confirm":  "Onayla",
+    "save":  "Kaydet",
+    "close":  "Kapat",
+    "loading":  "Yükleniyor...",
+    "retry":  "Tekrar dene",
+    "home":  "Ana Sayfa",
+    "puzzle":  "Bulmaca",
+    "leaderboard":  "Liderlik Tablosu",
+    "profile":  "Profil",
+    "settings":  "Ayarlar",
+    "systemLanguage":  "Sistem dili",
+    "systemLanguageDescription":  "Cihazınızın dilini kullan",
+    "languageChangeFailed":  "Dil değiştirilemedi.",
+    "appSlogan":  "Checkrix - Düşün. Çöz. Ustalaş.",
+    "refreshStatistics":  "İstatistikleri yenile",
+    "yourStatistics":  "İstatistiklerin",
+    "statisticsSubtitle":  "Satranç yolculuğundaki ilerlemen",
+    "homeWelcome":  "Satranç dünyasına hoş geldin!",
+    "homeWelcomeDescription":  "Bugün kendini geliştir. Her hamle seni daha iyi bir oyuncu yapar.",
+    "dailyPuzzle":  "Günün bulmacası",
+    "findYourMove":  "Hamleni bul!",
+    "dailyPuzzleDescription":  "Bugünün satranç problemini çöz ve puanını kazan.",
+    "startPuzzle":  "Bulmacaya Başla",
+    "totalScore":  "Toplam Puan",
+    "solvedPuzzles":  "Çözülen",
+    "profileProgressLoading":  "Profil ilerlemen yükleniyor...",
+    "profileProgressError":  "Oyuncu ilerlemesi alınamadı",
+    "profileNotLoaded":  "Profil bilgileri henüz yüklenmedi.",
+    "levelNumber":  "Seviye {level}",
+    "@levelNumber":  {
+                         "placeholders":  {
+                                              "level":  {
+                                                            "type":  "int"
+                                                        }
+                                          }
+                     },
+    "totalExperience":  "Toplam deneyim",
+    "nextLevelProgress":  "Seviye {level} ilerlemesi",
+    "@nextLevelProgress":  {
+                               "placeholders":  {
+                                                    "level":  {
+                                                                  "type":  "int"
+                                                              }
+                                                }
+                           },
+    "streakDays":  "{count} gün",
+    "@streakDays":  {
+                        "placeholders":  {
+                                             "count":  {
+                                                           "type":  "int"
+                                                       }
+                                         }
+                    },
+    "currentStreak":  "Günlük seri",
+    "bestStreak":  "En iyi seri",
+    "profileProgressRefreshing":  "Oyuncu ilerlemesi güncelleniyor...",
+    "scoreRankRefreshing":  "Puan ve sıralama güncelleniyor...",
+    "scoreRankRefreshFailed":  "Puan ve sıralama güncellenemedi",
+    "scoreRankLoading":  "Puan ve sıralama yükleniyor...",
+    "scoreRankLoadFailed":  "Puan ve sıralama alınamadı",
+    "informationLoadFailed":  "Bilgiler alınamadı.",
+    "yourRankLoading":  "Sıralaman yükleniyor...",
+    "yourGlobalRank":  "Genel sıralaman: #{rank}",
+    "@yourGlobalRank":  {
+                            "placeholders":  {
+                                                 "rank":  {
+                                                              "type":  "int"
+                                                          }
+                                             }
+                        },
+    "rankLoadFailed":  "Sıralama bilgisi alınamadı.",
+    "rankNotLoaded":  "Sıralama bilgisi henüz yüklenmedi.",
+    "noRankYet":  "Henüz sıralama kaydın yok.",
+    "competeWithPlayers":  "Diğer oyuncularla yarış!",
+    "dailyTip":  "Günün tavsiyesi",
+    "dailyTipDescription":  "Hamle yapmadan önce rakibinin tehditlerini ve kendi taşlarının güvenliğini kontrol et.",
+    "bonusPuzzle":  "Bonus Bulmaca",
+    "wrongMoveWarning":  "Yanlış Hamle!",
+    "wrongMove":  "Yanlış hamle",
+    "wrongMoveRetry":  "Yanlış hamle. Tekrar dene!",
+    "correctMove":  "Doğru hamle!",
+    "correctMoveYourTurn":  "Doğru hamle! Sıra sende.",
+    "yourTurnFindMove":  "Sıra sende! Doğru hamleyi bul.",
+    "greatMove":  "Harika hamle!",
+    "hint":  "İpucu",
+    "getHint":  "İpucu Al",
+    "hintUsed":  "İpucu Kullanıldı",
+    "hintUsage":  "İpucu kullanımı",
+    "hintStartSquare":  "Doğru hamlenin başlangıç karesi:",
+    "refreshBoard":  "Tahtayı Yenile",
+    "refreshPuzzle":  "Bulmacayı yenile",
+    "returnToDailyPuzzle":  "Günlük Bulmacaya Dön",
+    "goBack":  "Geri Dön",
+    "solveAgain":  "Tekrar Çöz",
+    "time":  "Süre",
+    "remainingTime":  "Kalan süre",
+    "solutionTime":  "Çözüm süresi",
+    "completed":  "Tamamlandı",
+    "used":  "Kullanıldı",
+    "notUsed":  "Kullanılmadı",
+    "puzzleStatus":  "Bulmaca durumu",
+    "attemptStatistics":  "Deneme İstatistikleri",
+    "difficultyEasy":  "Kolay",
+    "difficultyMedium":  "Orta",
+    "difficultyHard":  "Zor",
+    "puzzleLoading":  "Bulmaca yükleniyor...",
+    "puzzleLoadFailed":  "Bulmaca yüklenemedi",
+    "puzzleNotFound":  "Bulmaca bulunamadı.",
+    "puzzleBoardFailed":  "Bulmaca tahtası oluşturulamadı.",
+    "puzzleCompleted":  "Bulmaca Tamamlandı!",
+    "bonusPuzzleCompleted":  "Bonus Bulmaca Tamamlandı!",
+    "operationFailed":  "İşlem tamamlanamadı",
+    "starting":  "Başlatılıyor...",
+    "puzzleNumber":  "Bulmaca #{id}",
+    "@puzzleNumber":  {
+                          "placeholders":  {
+                                               "id":  {
+                                                          "type":  "int"
+                                                      }
+                                           }
+                      },
+    "hintMovePiece":  "İpucu: {square} karesindeki taşı hareket ettir.",
+    "@hintMovePiece":  {
+                           "placeholders":  {
+                                                "square":  {
+                                                               "type":  "String"
+                                                           }
+                                            }
+                       },
+    "secondsShort":  "{seconds} sn",
+    "@secondsShort":  {
+                          "placeholders":  {
+                                               "seconds":  {
+                                                               "type":  "int"
+                                                           }
+                                           }
+                      },
+    "serverRemainingTime":  "Sunucudaki kalan süre: {seconds} saniye",
+    "@serverRemainingTime":  {
+                                 "placeholders":  {
+                                                      "seconds":  {
+                                                                      "type":  "int"
+                                                                  }
+                                                  }
+                             },
+    "bonusScoreValue":  "Bonus puanı: {score}",
+    "@bonusScoreValue":  {
+                             "placeholders":  {
+                                                  "score":  {
+                                                                "type":  "int"
+                                                            }
+                                              }
+                         },
+    "bonusPreparing":  "Bonus bulmaca hazırlanıyor...",
+    "puzzlePreviouslyCompleted":  "Bu bulmacayı daha önce tamamladın.",
+    "puzzleReady":  "Hazır olduğunda bulmacaya başlayabilirsin.",
+    "puzzleSessionStarting":  "Bulmaca oturumu başlatılıyor...",
+    "sessionAlreadyCompleted":  "Bu oturum zaten tamamlanmış.",
+    "puzzleStartFailed":  "Bulmaca başlatılamadı.",
+    "waitForOpponent":  "Rakip hamlesinin tamamlanmasını bekle.",
+    "moveSendFailed":  "Hamle gönderilemedi.",
+    "moveSendRetry":  "Hamle gönderilemedi. Tekrar deneyebilirsin.",
+    "replayCompleted":  "Tekrar çözümü başarıyla tamamladın!",
+    "puzzleSolvedCongratulations":  "Tebrikler! Bulmacayı başarıyla çözdün.",
+    "sessionContinues":  "Oturum sunucuda devam ediyor. Hamlelerini göndermeye devam edebilirsin.",
+    "bonusReady":  "Hazır olduğunda bonus bulmacaya başlayabilirsin.",
+    "bonusResumed":  "Bonus denemen kaldığı yerden devam ediyor.",
+    "bonusStarting":  "Bonus bulmaca başlatılıyor...",
+    "bonusTimerStarted":  "5 dakikalık süren başladı! Doğru hamleyi bul.",
+    "bonusStartFailed":  "Bonus başlatılamadı.",
+    "bonusExpirationChecking":  "Süre doldu! Bonus durumu kontrol ediliyor.",
+    "bonusExpirationUnconfirmed":  "Süre doldu. Sunucu durumu henüz doğrulanamadı.",
+    "bonusTimeExpired":  "Bonus süresi doldu.",
+    "bonusStatusChecked":  "Bonus durumu sunucudan kontrol edildi.",
+    "bonusAlreadyCompleted":  "Bonus bulmaca zaten tamamlandı.",
+    "bonusResultSaving":  "Bonus sonucu kaydediliyor...",
+    "bonusScoreSaved":  "Tebrikler! Bonus puanın kaydedildi.",
+    "bonusResultSaveFailed":  "Bonus çözüldü ancak sonuç kaydedilemedi.",
+    "bonusScreenExited":  "Bonus ekranından ayrıldın.",
+    "puzzleWaiting":  "Bulmaca seni bekliyor!",
+    "dailyPuzzleAlreadySolvedDescription":  "Günlük bulmacayı tamamladın. İstersen tekrar çözebilir veya bonus hakkını kullanabilirsin.",
+    "puzzleStartDescription":  "Hazır olduğunda başla. Süren butona bastığın anda başlayacak.",
+    "solutionScore":  "Çözüm puanın",
+    "serverCalculatesScore":  "Sunucu çözüm tamamlandığında puanı hesaplar.",
+    "maximumScoreTip":  "En yüksek puan için hızlı ve hatasız çöz!",
+    "replayCongratulations":  "Tekrar Tebrikler!",
+    "greatJob":  "Harika İş Çıkardın!",
+    "replayResultDescription":  "Bu oturumun puanı ayrıca hesaplandı. İlk günlük puanın ve liderlik tablosundaki kaydın korunuyor.",
+    "dailyPuzzleSuccessDescription":  "Günün bulmacasını başarıyla tamamladın.",
+    "sessionScore":  "Bu oturumun puanı",
+    "sessionScoreDescription":  "Bu denemenin süre, hata ve ipucu bilgilerine göre hesaplanan puanı.",
+    "acceptedDailyScore":  "Liderlik tablosuna kaydedilen günlük puanın",
+    "scoreUnavailable":  "Puan bilgisi alınamadı",
+    "replayScorePreserved":  "İlk günlük puanın korunuyor; bu tekrar denemesi liderlik tablosunu değiştirmedi.",
+    "firstDailyScoreDescription":  "Bu, liderlik tablosuna kaydedilen ilk günlük puanındır.",
+    "bonusLoadFailed":  "Bonus bulmaca yüklenemedi.",
+    "bonusTimeDescription":  "Ek puan kazanmak için 300 saniyen var.",
+    "bonusWaiting":  "Bonus Bulmaca Seni Bekliyor!",
+    "bonusStartDescription":  "Bonus bulmacayı çözerek ek puan kazanabilirsin. 5 dakikalık süren yalnızca başla butonuna bastığında başlayacak.",
+    "startBonusPuzzle":  "Bonus Bulmacaya Başla",
+    "bonusExpiredTitle":  "Bonus Süresi Doldu",
+    "bonusCompletedTitle":  "Bonus Tamamlandı!",
+    "bonusExpiredDescription":  "5 dakikalık bonus süresini tamamlayamadın.",
+    "bonusSuccessDescription":  "Bonus bulmacayı başarıyla çözdün.",
+    "yourBonusScore":  "Bonus puanın",
+    "bonusNoScore":  "Bu denemeden puan kazanamadın.",
+    "bonusScoreRecorded":  "Puanın sunucuya kaydedildi.",
+    "continueBonusPuzzle":  "Bonus Bulmacaya Devam Et",
+    "solveBonusPuzzle":  "Bonus Bulmacayı Çöz",
+    "todayBonusExpired":  "Bugünkü bonus süren doldu.",
+    "todayBonusCompleted":  "Bugünkü bonus bulmacanı tamamladın.",
+    "bonusActiveDescription":  "Bonus denemen başlatıldı. Süre işlemeye devam ediyor. Başlatılmış bir deneme yeniden başlatılamaz.",
+    "bonusEarnedDescription":  "Hatasız çözümün sayesinde 5 dakikalık bonus bulmaca hakkı kazandın. İstediğin zaman başlatabilirsin.",
+    "bonusPuzzleResult":  "Bonus Bulmaca Sonucu",
+    "bonusAttemptStarted":  "Bonus Denemen Başlatıldı",
+    "bonusPuzzleEarned":  "Bonus Bulmaca Kazandın!",
+    "openBonusPuzzle":  "Bonus Bulmacayı Aç",
+    "countryPreferenceUpdateFailed":  "Ülke tercihi güncellenemedi.",
+    "player":  "Oyuncu",
+    "noRankingData":  "Henüz sıralama verisi bulunmuyor.",
+    "topPlayers":  "En İyi Oyuncular",
+    "topPlayersDescription":  "En yüksek puana sahip oyuncular",
+    "global":  "Global",
+    "selectCountry":  "Ülke seç",
+    "periodDaily":  "Günlük",
+    "periodWeekly":  "Haftalık",
+    "periodMonthly":  "Aylık",
+    "periodAllTime":  "Tüm Zamanlar",
+    "youBadge":  "SEN",
+    "otherRankings":  "Diğer Sıralamalar",
+    "yourRanking":  "SENİN SIRALAMAN",
+    "leaderboardLoadFailed":  "Liderlik tablosu yüklenemedi.",
+    "searchCountry":  "Ülke ara",
+    "puzzleCount":  "{count} bulmaca",
+    "playerSolvedPuzzleCount":  "{count} bulmaca çözdü",
+    "yourSolvedPuzzleCount":  "{count} bulmaca çözdün",
+    "pointsValue":  "{points} puan",
+    "@puzzleCount":  {
+                         "placeholders":  {
+                                              "count":  {
+                                                            "type":  "int"
+                                                        }
+                                          }
+                     },
+    "@playerSolvedPuzzleCount":  {
+                                     "placeholders":  {
+                                                          "count":  {
+                                                                        "type":  "int"
+                                                                    }
+                                                      }
+                                 },
+    "@yourSolvedPuzzleCount":  {
+                                   "placeholders":  {
+                                                        "count":  {
+                                                                      "type":  "int"
+                                                                  }
+                                                    }
+                               },
+    "@pointsValue":  {
+                         "placeholders":  {
+                                              "points":  {
+                                                             "type":  "int"
+                                                         }
+                                          }
+                     },
+    "noCountriesFound":  "Ülke bulunamadı.",
+    "clearSearch":  "Aramayı temizle",
+    "login":  "Giriş Yap",
+    "register":  "Kayıt Ol",
+    "loginSuccess":  "Giriş başarılı. Hoş geldin!",
+    "loginFailed":  "Giriş yapılamadı.",
+    "googleLoginSuccess":  "Google ile giriş başarılı. Hoş geldin!",
+    "googleLoginFailed":  "Google ile giriş yapılamadı.",
+    "serverConnectionFailed":  "Sunucuya bağlanırken bir hata oluştu. Lütfen tekrar deneyin.",
+    "googleAccountLinkRequired":  "Bu e-posta adresiyle daha önce normal kayıt yapılmış. Önce e-posta ve şifrenle giriş yapmalısın.",
+    "googleLoginRetry":  "Google ile giriş sırasında bir hata oluştu. Lütfen tekrar deneyin.",
+    "welcomeBack":  "Tekrar Hoş Geldin!",
+    "loginDescription":  "Hesabına giriş yap ve satranç yolculuğuna devam et.",
+    "email":  "E-posta",
+    "emailRequired":  "E-posta adresini gir.",
+    "invalidEmail":  "Geçerli bir e-posta gir.",
+    "password":  "Şifre",
+    "passwordRequired":  "Şifreni gir.",
+    "forgotPassword":  "Şifremi unuttum",
+    "or":  "veya",
+    "signInWithGoogle":  "Google ile Giriş Yap",
+    "noAccountYet":  "Henüz hesabın yok mu?",
+    "registrationSuccess":  "Hesabın oluşturuldu. Giriş yaptıktan sonra profil ekranından e-postanı doğrulayabilirsin.",
+    "registrationFailed":  "Kayıt işlemi başarısız.",
+    "createAccount":  "Hesap Oluştur",
+    "joinUs":  "Aramıza Katıl!",
+    "registrationDescription":  "Hesabını oluştur ve satranç yolculuğuna kendi hesabınla devam et.",
+    "username":  "Kullanıcı adı",
+    "usernameRequired":  "Kullanıcı adı gir.",
+    "usernameLength":  "Kullanıcı adı 3-50 karakter olmalı.",
+    "firstName":  "Ad",
+    "lastName":  "Soyad",
+    "firstNameRequired":  "Ad gir.",
+    "lastNameRequired":  "Soyad gir.",
+    "firstNameLength":  "Ad en fazla 50 karakter olabilir.",
+    "lastNameLength":  "Soyad en fazla 50 karakter olabilir.",
+    "passwordLength":  "Şifre 8-128 karakter olmalı.",
+    "confirmPassword":  "Şifre tekrar",
+    "confirmPasswordRequired":  "Şifreni tekrar gir.",
+    "passwordsDoNotMatch":  "Şifreler eşleşmiyor.",
+    "guestProgressSeparate":  "Yeni hesabın sıfırdan başlayacak. Misafir oyun geçmişin ve puanların ayrı kalacak.",
+    "sessionChangedReturnToProfile":  "Oturum değişti. Lütfen profil ekranına dön.",
+    "verificationCodeRequired":  "6 haneli doğrulama kodunu gir.",
+    "verificationCodeRequestReceived":  "Kod gönderme isteği alındı. Gelen kutunu ve spam klasörünü kontrol et.",
+    "operationFailedRetry":  "İşlem başarısız. Lütfen tekrar dene.",
+    "operationNotCompleted":  "İşlem tamamlanamadı. Lütfen tekrar dene.",
+    "emailVerification":  "E-posta Doğrulama",
+    "verifyEmailAddress":  "E-posta adresini doğrula",
+    "emailVerificationDescription":  "E-posta adresine gönderilen 6 haneli doğrulama kodunu gir.",
+    "verificationCodeValidity":  "Doğrulama kodu 15 dakika geçerlidir.",
+    "verificationCode":  "Doğrulama kodu",
+    "verifyEmail":  "E-postayı Doğrula",
+    "resendCode":  "Tekrar Kod Gönder",
+    "later":  "Daha Sonra",
+    "requestSendFailed":  "İstek gönderilemedi.",
+    "passwordResetCodeSent":  "Hesap varsa sıfırlama kodu e-postayla gönderildi.",
+    "passwordResetSuccess":  "Şifren güncellendi. Giriş yapabilirsin.",
+    "passwordResetFailed":  "Şifre sıfırlanamadı.",
+    "emailSixDigitCode":  "E-postadaki 6 haneli kod",
+    "newPassword":  "Yeni şifre",
+    "pleaseWait":  "Lütfen bekle...",
+    "updatePassword":  "Şifreyi Güncelle",
+    "sendPasswordResetCode":  "Sıfırlama Kodu Gönder",
+    "changePassword":  "Şifre Değiştir",
+    "setPassword":  "Şifre Belirle",
+    "currentPasswordRequired":  "Mevcut şifreni girmelisin.",
+    "newPasswordLength":  "Yeni şifre 8-128 karakter arasında olmalıdır.",
+    "newPasswordsDoNotMatch":  "Yeni şifreler birbiriyle eşleşmiyor.",
+    "newPasswordMustDiffer":  "Yeni şifren mevcut şifrenle aynı olamaz.",
+    "passwordOperationFailed":  "Şifre işlemi gerçekleştirilemedi.",
+    "passwordChangedSignInAgain":  "Şifren değiştirildi. Lütfen yeniden giriş yap.",
+    "passwordSetSuccess":  "Şifren başarıyla oluşturuldu.",
+    "passwordOperationError":  "Şifre işlemi sırasında bir hata oluştu.",
+    "invalidPasswordOrSession":  "Mevcut şifren hatalı veya oturumun geçersiz.",
+    "invalidSubmittedData":  "Gönderilen bilgiler geçersiz. Lütfen kontrol et.",
+    "serverUnreachable":  "Sunucuya ulaşılamadı. Lütfen tekrar dene.",
+    "invalidCurrentPassword":  "Mevcut şifren hatalı.",
+    "passwordAlreadySet":  "Hesabında zaten bir şifre bulunuyor.",
+    "passwordNotSet":  "Henüz hesabına bir şifre belirlenmemiş.",
+    "userNotFound":  "Kullanıcı hesabı bulunamadı.",
+    "invalidSessionSignInAgain":  "Oturum bilgileri geçersiz. Tekrar giriş yap.",
+    "changePasswordDescription":  "Hesabının güvenliği için önce mevcut şifreni doğrula.",
+    "setPasswordDescription":  "Hesabına e-posta ve şifre ile de giriş yapabilmek için bir şifre oluştur.",
+    "currentPassword":  "Mevcut şifre",
+    "confirmNewPassword":  "Yeni şifre tekrar",
+    "passwordLengthDescription":  "Şifren en az 8, en fazla 128 karakter olmalıdır.",
+    "profileLoadError":  "Profil bilgileri alınırken bir hata oluştu.",
+    "linkGoogleAccount":  "Google hesabını bağla",
+    "continueAction":  "Devam et",
+    "googleAccountLinked":  "Google hesabı bağlandı.",
+    "googleAccountLinkFailed":  "Google hesabı bağlanamadı.",
+    "chessPlayer":  "Satranç Oyuncusu",
+    "logout":  "Çıkış Yap",
+    "logoutConfirmation":  "Hesabından çıkış yapmak istediğine emin misin? Misafir kimliğin bu cihazda korunacak.",
+    "deleteAccountConfirmation":  "Hesabı sil?",
+    "deleteAccountWarning":  "Hesabın ve ilerlemen kalıcı olarak silinecek.",
+    "googleReauthenticationRequired":  "Google hesabını yeniden doğrulaman gerekiyor.",
+    "deleteAccount":  "Hesabı Sil",
+    "accountDeletionFailed":  "Hesap silinemedi.",
+    "accountDeletionRetry":  "Hesap silinemedi. Lütfen tekrar dene.",
+    "signedOut":  "Oturum kapatıldı.",
+    "logoutFailed":  "Çıkış yapılırken bir hata oluştu.",
+    "sessionRefreshing":  "Oturum güncelleniyor...",
+    "myProfile":  "Profilim",
+    "refresh":  "Yenile",
+    "profileLoading":  "Profil yükleniyor...",
+    "playerInformationPreparing":  "Oyuncu bilgilerin hazırlanıyor.",
+    "statistics":  "İstatistikler",
+    "playerInformation":  "Oyuncu Bilgileri",
+    "achievements":  "Başarımlar",
+    "puzzleHistory":  "Bulmaca Geçmişi",
+    "refreshProgress":  "İlerlemeyi yenile",
+    "registeredPlayer":  "Kayıtlı oyuncu",
+    "guestPlayer":  "Misafir oyuncu",
+    "usingGuestAccount":  "Misafir hesabı kullanıyorsun.",
+    "guestAccountDescription":  "Hesap oluşturarak puanlarını kalıcı olarak saklayabilir ve farklı cihazlardan erişebilirsin.",
+    "emailVerified":  "E-posta doğrulandı",
+    "emailNotVerified":  "E-posta doğrulanmadı",
+    "emailVerifiedDescription":  "E-posta adresin başarıyla doğrulandı.",
+    "emailNotVerifiedDescription":  "Hesap güvenliğini artırmak için e-posta adresini doğrulayabilirsin.",
+    "accountActive":  "Hesabın aktif",
+    "loggingOut":  "Çıkış yapılıyor...",
+    "globalRanking":  "Genel Sıralama",
+    "notYetAvailable":  "Henüz yok",
+    "profileStatisticsPending":  "İstatistikler, profil bilgileri alındığında gösterilecek.",
+    "notLoadedYet":  "Henüz yüklenmedi",
+    "noScoreRecordYet":  "Henüz puan kaydı yok",
+    "activePlayer":  "Aktif oyuncu",
+    "notSetYet":  "Henüz belirlenmedi",
+    "changeAccountCountry":  "Hesap ülkesini değiştir",
+    "countryChangeDescription":  "Geçmiş puanların eski ülkende kalacaktır. Yeni bulmaca oturumların seçtiğin ülkeye göre değerlendirilecektir.",
+    "accountCountryUpdated":  "Hesap ülkesi güncellendi.",
+    "accountCountryUpdateFailed":  "Hesap ülkesi güncellenemedi.",
+    "accountCountryUpdateRetry":  "Hesap ülkesi güncellenemedi. Lütfen tekrar dene.",
+    "playerIdentity":  "Oyuncu kimliği",
+    "accountCountry":  "Hesap ülkesi",
+    "rankingPeriod":  "Sıralama dönemi",
+    "playerStatus":  "Oyuncu durumu",
+    "profileScoreUpdateDescription":  "Puan ve sıralama bilgilerin, çözdüğün bulmacalardan sonra sunucu üzerinden güncellenir.",
+    "profileLoadFailed":  "Profil yüklenemedi",
+    "profileInformationUnavailable":  "Profil bilgileri alınamadı.",
+    "informationLoading":  "Bilgiler yükleniyor...",
+    "informationRefreshing":  "Bilgiler güncelleniyor...",
+    "informationRefreshFailed":  "Bilgiler güncellenemedi",
+    "cachedDataDescription":  "Son alınan bilgiler gösteriliyor.",
+    "retrying":  "Yeniden deneniyor...",
+    "accountIdentity":  "Hesap #{id}",
+    "@accountIdentity":  {
+                             "placeholders":  {
+                                                  "id":  {
+                                                             "type":  "String"
+                                                         }
+                                              }
+                         },
+    "playerRank":  "Oyuncu rütbesi",
+    "totalXp":  "Toplam XP",
+    "levelProgress":  "Seviye ilerlemesi",
+    "rankBronze":  "Bronz",
+    "rankSilver":  "Gümüş",
+    "rankGold":  "Altın",
+    "rankPlatinum":  "Platin",
+    "rankDiamond":  "Elmas",
+    "rankMaster":  "Usta",
+    "rankGrandmaster":  "Büyükusta",
+    "rankLegend":  "Efsane",
+    "generalPerformance":  "Genel performans",
+    "puzzleStatistics":  "Bulmaca istatistikleri",
+    "totalSolvedPuzzles":  "Toplam çözülen bulmaca",
+    "puzzleDistribution":  "Bulmaca dağılımı",
+    "solutionQuality":  "Çözüm kalitesi",
+    "perfectSolution":  "Kusursuz çözüm",
+    "noWrongSolution":  "Hatasız çözüm",
+    "noHintSolution":  "İpuçsuz çözüm",
+    "hardPuzzleSolution":  "Zor bulmaca çözümü",
+    "solutionQualityDescription":  "Bir bulmaca birden fazla çözüm kalitesi kategorisine dahil olabilir.",
+    "solutionPerformance":  "Çözüm performansı",
+    "averageSolutionTime":  "Ortalama çözüm süresi",
+    "averageWrongMoves":  "Ortalama yanlış hamle",
+    "emptyPerformanceDescription":  "İlk bulmacanı çözdüğünde performans istatistiklerin burada görünecek.",
+    "percentageValue":  "Yüzde {percentage}",
+    "@percentageValue":  {
+                             "placeholders":  {
+                                                  "percentage":  {
+                                                                     "type":  "int"
+                                                                 }
+                                              }
+                         },
+    "dailyPercentage":  "Günlük {percentage}",
+    "@dailyPercentage":  {
+                             "placeholders":  {
+                                                  "percentage":  {
+                                                                     "type":  "String"
+                                                                 }
+                                              }
+                         },
+    "bonusPercentage":  "Bonus {percentage}",
+    "@bonusPercentage":  {
+                             "placeholders":  {
+                                                  "percentage":  {
+                                                                     "type":  "String"
+                                                                 }
+                                              }
+                         },
+    "achievementFirstSolveTitle":  "İlk Adım",
+    "achievementFirstSolveDescription":  "İlk bulmacanı çöz.",
+    "achievementDaily10Title":  "Alışkanlık",
+    "achievementDaily10Description":  "10 günlük bulmaca çöz.",
+    "achievementDaily50Title":  "Düzenli Oyuncu",
+    "achievementDaily50Description":  "50 günlük bulmaca çöz.",
+    "achievementDaily100Title":  "Yüzüncü Zafer",
+    "achievementDaily100Description":  "100 günlük bulmaca çöz.",
+    "achievementDaily365Title":  "Her Gün Tahta Başında",
+    "achievementDaily365Description":  "365 günlük bulmaca çöz.",
+    "achievementStreak3Title":  "Üç Günlük Seri",
+    "achievementStreak3Description":  "3 günlük seri yap.",
+    "achievementStreak7Title":  "Haftalık Seri",
+    "achievementStreak7Description":  "7 günlük seri yap.",
+    "achievementStreak30Title":  "Aylık Seri",
+    "achievementStreak30Description":  "30 günlük seri yap.",
+    "achievementStreak100Title":  "Demir Disiplin",
+    "achievementStreak100Description":  "100 günlük seri yap.",
+    "achievementBonus1Title":  "Ekstra Tur",
+    "achievementBonus1Description":  "İlk bonus bulmacanı çöz.",
+    "achievementBonus10Title":  "Bonus Avcısı",
+    "achievementBonus10Description":  "10 bonus bulmaca çöz.",
+    "achievementBonus50Title":  "Bonus Ustası",
+    "achievementBonus50Description":  "50 bonus bulmaca çöz.",
+    "achievementPerfect1Title":  "Temiz Çözüm",
+    "achievementPerfect1Description":  "Hata ve ipucu olmadan çöz.",
+    "achievementPerfect10Title":  "Keskin Görüş",
+    "achievementPerfect10Description":  "10 kusursuz çözüm yap.",
+    "achievementPerfect50Title":  "Hatasız Usta",
+    "achievementPerfect50Description":  "50 kusursuz çözüm yap.",
+    "achievementSolves25Title":  "Taktik Öğrencisi",
+    "achievementSolves25Description":  "25 bulmaca çöz.",
+    "achievementSolves250Title":  "Taktik Uzmanı",
+    "achievementSolves250Description":  "250 bulmaca çöz.",
+    "achievementSolves1000Title":  "Satranç Makinesi",
+    "achievementSolves1000Description":  "1000 bulmaca çöz.",
+    "achievementXp500Title":  "İlk Birikim",
+    "achievementXp500Description":  "500 XP kazan.",
+    "achievementXp2500Title":  "Tecrübe",
+    "achievementXp2500Description":  "2500 XP kazan.",
+    "achievementXp10000Title":  "Kıdemli",
+    "achievementXp10000Description":  "10000 XP kazan.",
+    "achievementXp50000Title":  "Efsane",
+    "achievementXp50000Description":  "50000 XP kazan.",
+    "achievementHard1Title":  "Zorlu Mücadele",
+    "achievementHard1Description":  "2001 ve üzeri rating bulmacayı çöz.",
+    "achievementHard10Title":  "Zorluk Tanımaz",
+    "achievementHard10Description":  "10 zor bulmaca çöz.",
+    "achievementHard50Title":  "Usta Taktikçi",
+    "achievementHard50Description":  "50 zor bulmaca çöz.",
+    "achievementNoHint25Title":  "Kendi Sezgine Güven",
+    "achievementNoHint25Description":  "25 bulmacayı ipucusuz çöz.",
+    "achievementNoWrong25Title":  "Soğukkanlı",
+    "achievementNoWrong25Description":  "25 bulmacayı hatasız çöz.",
+    "achievementMixed10Title":  "Çok Yönlü",
+    "achievementMixed10Description":  "10 bonus ve 10 günlük bulmaca çöz.",
+    "achievementStreak14Title":  "İki Haftalık Seri",
+    "achievementStreak14Description":  "14 günlük seri yap.",
+    "achievementStreak60Title":  "Tahtanın Daimîsi",
+    "achievementStreak60Description":  "60 günlük seri yap.",
+    "achievementsLoading":  "Başarımlar yükleniyor...",
+    "achievementsNotLoaded":  "Başarımlar henüz yüklenmedi",
+    "achievementsLoadFailed":  "Başarımlar alınamadı",
+    "achievementsRetryDescription":  "Bilgileri almak için tekrar dene.",
+    "achievementsRefreshing":  "Başarımlar güncelleniyor...",
+    "achievementsRefreshFailed":  "Başarımlar güncellenemedi",
+    "noAchievementsYet":  "Henüz başarım bulunmuyor.",
+    "allAchievementsUnlocked":  "Tebrikler! Tüm başarımları kazandın.",
+    "achievementCollection":  "Başarım koleksiyonu",
+    "unlockedAchievements":  "Kazanılan başarımlar",
+    "totalAchievementProgress":  "Toplam başarım ilerlemesi",
+    "filterAll":  "Tümü",
+    "filterUnlocked":  "Kazanılan",
+    "filterLocked":  "Kilitli",
+    "allAchievements":  "Tüm başarımlar",
+    "lockedAchievements":  "Kilitli başarımlar",
+    "noAchievementsFound":  "Başarım bulunmuyor",
+    "noAchievementsToDisplay":  "Henüz gösterilecek başarım bulunmuyor.",
+    "noAchievementsUnlockedYet":  "Henüz başarım kazanmadın",
+    "buildAchievementCollection":  "Bulmacaları çözerek koleksiyonunu oluştur!",
+    "noLockedAchievements":  "Kilitli başarım bulunmuyor",
+    "noAchievementsMatchFilter":  "Bu filtreye uygun başarım bulunmuyor.",
+    "achievementProgress":  "Başarım ilerlemesi",
+    "achievementUnlocked":  "Başarım kazanıldı",
+    "remainingAchievements":  "{count} başarım keşfedilmeyi bekliyor.",
+    "@remainingAchievements":  {
+                                   "placeholders":  {
+                                                        "count":  {
+                                                                      "type":  "int"
+                                                                  }
+                                                    }
+                               },
+    "achievementUnlockedCount":  "{total} başarımdan {unlocked} tanesi kazanıldı",
+    "@achievementUnlockedCount":  {
+                                      "placeholders":  {
+                                                           "unlocked":  {
+                                                                            "type":  "int"
+                                                                        },
+                                                           "total":  {
+                                                                         "type":  "int"
+                                                                     }
+                                                       }
+                                  },
+    "achievementCompletionPercentage":  "Yüzde {percentage} tamamlandı",
+    "@achievementCompletionPercentage":  {
+                                             "placeholders":  {
+                                                                  "percentage":  {
+                                                                                     "type":  "int"
+                                                                                 }
+                                                              }
+                                         },
+    "achievementCount":  "{count} başarım",
+    "@achievementCount":  {
+                              "placeholders":  {
+                                                   "count":  {
+                                                                 "type":  "int"
+                                                             }
+                                               }
+                          },
+    "achievementUnlockedOn":  "Kazanıldı: {date}",
+    "@achievementUnlockedOn":  {
+                                   "placeholders":  {
+                                                        "date":  {
+                                                                     "type":  "String"
+                                                                 }
+                                                    }
+                               },
+    "streakRewards":  "Seri ödülleri",
+    "solutionStreak":  "Çözüm Serisi",
+    "keepStreakGoing":  "Serini devam ettir!",
+    "startNewStreak":  "Yeni bir seri başlat!",
+    "statusActive":  "Aktif",
+    "statusInactive":  "Pasif",
+    "rewardUnlocked":  "Ödül kazanıldı",
+    "streakRewardsDescription":  "Günlük bulmacaları art arda çözerek serini artır. Seri ödülleri her hesap için yalnızca bir kez kazanılır.",
+    "streakTarget":  "{days} günlük seri",
+    "@streakTarget":  {
+                          "placeholders":  {
+                                               "days":  {
+                                                            "type":  "int"
+                                                        }
+                                           }
+                      },
+    "streakRemainingDays":  "{days} gün kaldı",
+    "@streakRemainingDays":  {
+                                 "placeholders":  {
+                                                      "days":  {
+                                                                   "type":  "int"
+                                                               }
+                                                  }
+                             },
+    "streakRewardTarget":  "{days} günlük seri ödülü",
+    "@streakRewardTarget":  {
+                                "placeholders":  {
+                                                     "days":  {
+                                                                  "type":  "int"
+                                                              }
+                                                 }
+                            },
+    "streakRewardProgress":  "{completed} / {target} gün",
+    "@streakRewardProgress":  {
+                                  "placeholders":  {
+                                                       "completed":  {
+                                                                         "type":  "int"
+                                                                     },
+                                                       "target":  {
+                                                                      "type":  "int"
+                                                                  }
+                                                   }
+                              },
+    "solutionHistory":  "Çözüm Geçmişi",
+    "historyLoading":  "Geçmiş yükleniyor...",
+    "totalSolutionHistory":  "Toplam çözüm geçmişi",
+    "solutionHistoryRefreshing":  "Çözüm geçmişi yenileniyor...",
+    "loadedHistoryRecords":  "Yüklenen geçmiş kayıtları",
+    "nextRecordsLoading":  "Sonraki kayıtlar yükleniyor...",
+    "nextPageLoadFailed":  "Sonraki sayfa yüklenemedi",
+    "solutionHistoryRefreshFailed":  "Çözüm geçmişi güncellenemedi",
+    "loadMore":  "Daha Fazla Yükle",
+    "allHistoryDisplayed":  "Tüm çözüm geçmişi gösteriliyor.",
+    "solutionHistoryLoading":  "Çözüm geçmişi yükleniyor...",
+    "solutionHistoryLoadFailed":  "Çözüm geçmişi alınamadı",
+    "noSolutionHistoryYet":  "Henüz çözüm geçmişi yok",
+    "solutionHistoryEmptyDescription":  "Bulmacaları çözdükçe kayıtların burada görünecek.",
+    "solutionHistoryNotLoaded":  "Çözüm geçmişi henüz yüklenmedi",
+    "loadHistoryDescription":  "Kayıtlarını görmek için geçmişi yükle.",
+    "score":  "Puan",
+    "earnedXp":  "Kazanılan XP",
+    "hintAvailable":  "İpucu: Var",
+    "hintUnavailable":  "İpucu: Yok",
+    "puzzleThemes":  "Bulmaca temaları",
+    "watchSolutionAgain":  "Çözümü tekrar izle",
+    "totalSolutionRecords":  "Toplam {count} çözüm kaydı",
+    "@totalSolutionRecords":  {
+                                  "placeholders":  {
+                                                       "count":  {
+                                                                     "type":  "String"
+                                                                 }
+                                                   }
+                              },
+    "displayedHistoryRecords":  "{loaded} / {total} kayıt gösteriliyor",
+    "@displayedHistoryRecords":  {
+                                     "placeholders":  {
+                                                          "loaded":  {
+                                                                         "type":  "String"
+                                                                     },
+                                                          "total":  {
+                                                                        "type":  "String"
+                                                                    }
+                                                      }
+                                 },
+    "historyPageLoadFailed":  "{page}. sayfa yüklenemedi",
+    "@historyPageLoadFailed":  {
+                                   "placeholders":  {
+                                                        "page":  {
+                                                                     "type":  "int"
+                                                                 }
+                                                    }
+                               },
+    "difficultyValue":  "Zorluk: {difficulty}",
+    "@difficultyValue":  {
+                             "placeholders":  {
+                                                  "difficulty":  {
+                                                                     "type":  "String"
+                                                                 }
+                                              }
+                         },
+    "puzzleRatingValue":  "Bulmaca reytingi: {rating}",
+    "@puzzleRatingValue":  {
+                               "placeholders":  {
+                                                    "rating":  {
+                                                                   "type":  "int"
+                                                               }
+                                                }
+                           },
+    "solutionDurationValue":  "Çözüm süresi: {duration}",
+    "@solutionDurationValue":  {
+                                   "placeholders":  {
+                                                        "duration":  {
+                                                                         "type":  "String"
+                                                                     }
+                                                    }
+                               },
+    "wrongMoveCount":  "{count} hata",
+    "@wrongMoveCount":  {
+                            "placeholders":  {
+                                                 "count":  {
+                                                               "type":  "int"
+                                                           }
+                                             }
+                        },
+    "watchSolution":  "Çözümü İzle",
+    "flipBoard":  "Tahtayı çevir",
+    "puzzleSolution":  "Bulmaca çözümü",
+    "whiteSide":  "Beyaz",
+    "blackSide":  "Siyah",
+    "solvedWithWhite":  "Beyaz ile çözüm",
+    "solvedWithBlack":  "Siyah ile çözüm",
+    "solverSide":  "Çözen taraf",
+    "initialPosition":  "Başlangıç konumu",
+    "finalPosition":  "Son konum",
+    "checkmate":  "Şah mat",
+    "solutionCompleted":  "Çözüm tamamlandı",
+    "previousMove":  "Önceki hamle",
+    "nextMove":  "Sonraki hamle",
+    "pausePlayback":  "Duraklat",
+    "replayPlayback":  "Yeniden oynat",
+    "playPlayback":  "Oynat",
+    "playbackSpeed":  "Oynatma hızı",
+    "moveList":  "Hamle listesi",
+    "moveNumberHeader":  "No",
+    "watchLoginRequired":  "Çözümü izlemek için giriş yapmalısınız.",
+    "watchLoadCancelled":  "Çözüm yükleme işlemi iptal edildi.",
+    "watchLoadFailed":  "Çözüm yüklenemedi",
+    "watchInvalidPuzzle":  "Bulmaca konumu veya hamle dizisi geçersiz.",
+    "watchPositionFailed":  "Bulmaca konumu gösterilemedi.",
+    "watchDataNotFound":  "Çözüm bilgileri bulunamadı.",
+    "watchPreparing":  "Bulmaca çözümü hazırlanıyor...",
+    "watchSolutionNotFound":  "Çözüm bulunamadı",
+    "watchSessionChanged":  "Oturum değişti",
+    "watchSessionChangedDescription":  "Oturumunuz değişti. Çözüm geçmişini yeniden açın.",
+    "watchInformationNote":  "Bu ekran bulmacanın doğru çözüm dizisini gösterir. Oynatma işlemi puanınızı, XP miktarınızı veya çözüm geçmişinizi değiştirmez.",
+    "lastMoveValue":  "Son hamle: {move}",
+    "@lastMoveValue":  {
+                           "placeholders":  {
+                                                "move":  {
+                                                             "type":  "String"
+                                                         }
+                                            }
+                       },
+    "moveCount":  "{count} hamle",
+    "@moveCount":  {
+                       "placeholders":  {
+                                            "count":  {
+                                                          "type":  "int"
+                                                      }
+                                        }
+                   },
+    "moveProgress":  "{current} / {total} hamle",
+    "@moveProgress":  {
+                          "placeholders":  {
+                                               "current":  {
+                                                               "type":  "int"
+                                                           },
+                                               "total":  {
+                                                             "type":  "int"
+                                                         }
+                                           }
+                      },
+    "chessTurn":  "{side, select, white{Sıra: Beyaz} black{Sıra: Siyah} other{Hamle sırası}}",
+    "@chessTurn":  {
+                       "placeholders":  {
+                                            "side":  {
+                                                         "type":  "String"
+                                                     }
+                                        }
+                   },
+    "chessSideInCheck":  "{side, select, white{Beyaz şah altında} black{Siyah şah altında} other{Şah altında}}",
+    "@chessSideInCheck":  {
+                              "placeholders":  {
+                                                   "side":  {
+                                                                "type":  "String"
+                                                            }
+                                               }
+                          },
+    "themeAdvantage":  "Avantaj",
+    "themeAnastasiaMate":  "Anastasia matı",
+    "themeArabianMate":  "Arap matı",
+    "themeAttackingF2F7":  "f2/f7 saldırısı",
+    "themeAttraction":  "Çekme",
+    "themeBackRankMate":  "Arka sıra matı",
+    "themeBishopEndgame":  "Fil oyun sonu",
+    "themeBodenMate":  "Boden matı",
+    "themeCapturingDefender":  "Savunucuyu alma",
+    "themeCastling":  "Rok",
+    "themeClearance":  "Hat açma",
+    "themeCrushing":  "Ezici avantaj",
+    "themeDefensiveMove":  "Savunma hamlesi",
+    "themeDeflection":  "Saptırma",
+    "themeDiscoveredAttack":  "Açarak saldırı",
+    "themeDoubleBishopMate":  "Çift fil matı",
+    "themeDoubleCheck":  "Çifte şah",
+    "themeDovetailMate":  "Kırlangıç kuyruğu matı",
+    "themeEnPassant":  "Geçerken alma",
+    "themeEndgame":  "Oyun sonu",
+    "themeEquality":  "Eşitlik",
+    "themeExposedKing":  "Savunmasız şah",
+    "themeFork":  "Çatal",
+    "themeHangingPiece":  "Boşta taş",
+    "themeHookMate":  "Kanca matı",
+    "themeInterference":  "Hat kesme",
+    "themeIntermezzo":  "Ara hamle",
+    "themeKingsideAttack":  "Şah kanadı saldırısı",
+    "themeKnightEndgame":  "At oyun sonu",
+    "themeLong":  "Uzun çözüm",
+    "themeMaster":  "Usta oyunu",
+    "themeMasterVsMaster":  "Ustalar arası oyun",
+    "themeMate":  "Mat",
+    "themeMateIn1":  "1 hamlede mat",
+    "themeMateIn2":  "2 hamlede mat",
+    "themeMateIn3":  "3 hamlede mat",
+    "themeMateIn4":  "4 hamlede mat",
+    "themeMateIn5":  "5 veya daha fazla hamlede mat",
+    "themeMiddlegame":  "Oyun ortası",
+    "themeOneMove":  "Tek hamle",
+    "themeOpening":  "Açılış",
+    "themePawnEndgame":  "Piyon oyun sonu",
+    "themePin":  "Açmaz",
+    "themePromotion":  "Terfi",
+    "themeQueenEndgame":  "Vezir oyun sonu",
+    "themeQueenRookEndgame":  "Vezir ve kale oyun sonu",
+    "themeQueensideAttack":  "Vezir kanadı saldırısı",
+    "themeQuietMove":  "Sessiz hamle",
+    "themeRookEndgame":  "Kale oyun sonu",
+    "themeSacrifice":  "Feda",
+    "themeShort":  "Kısa çözüm",
+    "themeSkewer":  "Şiş",
+    "themeSmotheredMate":  "Boğmaca matı",
+    "themeSuperGM":  "Süper büyükusta oyunu",
+    "themeTrappedPiece":  "Sıkışmış taş",
+    "themeUnderPromotion":  "Eksik terfi",
+    "themeVeryLong":  "Çok uzun çözüm",
+    "themeXRayAttack":  "Röntgen saldırısı",
+    "themeZugzwang":  "Zugzwang",
+    "apiInvalidCredentials":  "E-posta veya şifre hatalı.",
+    "apiAuthenticationRequired":  "Bu işlem için giriş yapmalısın.",
+    "apiSessionExpired":  "Oturumunun süresi doldu. Lütfen yeniden giriş yap.",
+    "apiSessionRefreshFailed":  "Oturum geçici olarak yenilenemedi. Tekrar dene.",
+    "apiForbidden":  "Bu işlemi gerçekleştirme yetkin yok.",
+    "apiInvalidUsername":  "Kullanıcı adı geçersiz.",
+    "apiUsernameAlreadyExists":  "Bu kullanıcı adı zaten kullanılıyor.",
+    "apiEmailAlreadyExists":  "Bu e-posta adresi zaten kullanılıyor.",
+    "apiInvalidCountryCode":  "Seçilen ülke geçersiz.",
+    "apiEmailMismatch":  "E-posta adresi hesap bilgileriyle eşleşmiyor.",
+    "apiVerificationCodeInvalid":  "Doğrulama kodu geçersiz veya süresi dolmuş.",
+    "apiEmailDeliveryFailed":  "E-posta gönderilemedi. Daha sonra tekrar dene.",
+    "apiPasswordResetCodeInvalid":  "Şifre sıfırlama kodu geçersiz veya süresi dolmuş.",
+    "apiGoogleEmailNotVerified":  "Google hesabındaki e-posta adresi doğrulanmamış.",
+    "apiGoogleUnavailable":  "Google ile giriş geçici olarak kullanılamıyor. Daha sonra tekrar dene.",
+    "apiGoogleEmailMismatch":  "Google hesabının e-posta adresi eşleşmiyor.",
+    "apiGoogleAlreadyLinked":  "Google hesabı zaten bir hesaba bağlı.",
+    "apiInvalidGoogleToken":  "Google doğrulaması başarısız. Tekrar dene.",
+    "apiGoogleAccountMismatch":  "Seçilen Google hesabı eşleşmiyor.",
+    "apiPuzzleSessionRequired":  "Geçerli bir bulmaca oturumu gerekli.",
+    "apiPuzzleSessionNotFound":  "Bulmaca oturumu bulunamadı.",
+    "apiPuzzleSessionNotCompleted":  "Bulmaca oturumu henüz tamamlanmadı.",
+    "apiInvalidMove":  "Geçersiz hamle.",
+    "apiInvalidMoveIndex":  "Hamle sırası geçersiz.",
+    "apiInvalidClientIdentity":  "Cihaz kimliği doğrulanamadı. Tekrar dene.",
+    "apiInvalidPuzzleMoves":  "Bulmacanın hamle dizisi geçersiz.",
+    "apiBonusNotFound":  "Bonus bulmaca bulunamadı.",
+    "apiBonusAlreadySolved":  "Bonus bulmaca zaten çözüldü.",
+    "apiBonusNotStarted":  "Bonus bulmaca henüz başlatılmadı.",
+    "apiBonusNotSolved":  "Bonus bulmaca henüz çözülmedi.",
+    "apiBonusAttemptNotFound":  "Bonus denemesi bulunamadı.",
+    "apiInvalidLeaderboardPeriod":  "Seçilen sıralama dönemi geçersiz.",
+    "apiLeaderboardRangeTooLarge":  "Seçilen tarih aralığı çok geniş.",
+    "apiResourceNotFound":  "İstenen bilgi bulunamadı.",
+    "apiInternalServerError":  "Sunucuda bir hata oluştu. Daha sonra tekrar dene.",
+    "apiRateLimitExceeded":  "Çok fazla istek gönderdin. Bir süre sonra tekrar dene.",
+    "apiTimeout":  "İşlem zaman aşımına uğradı. Tekrar dene.",
+    "apiInvalidResponse":  "Sunucudan geçersiz bir yanıt alındı. Tekrar dene.",
+    "apiRequestCancelled":  "İşlem iptal edildi.",
+    "apiAuthenticationFailed":  "Oturum doğrulanamadı. Tekrar dene."
+}

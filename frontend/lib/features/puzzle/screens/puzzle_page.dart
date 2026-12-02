@@ -8,14 +8,23 @@ import 'package:flutter/foundation.dart';
 
 import 'package:provider/provider.dart';
 
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+import '../../../core/localization/app_formatters.dart';
+import '../../../core/models/api_failure.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
+import '../../../providers/profile_provider.dart';
 
 import '../../../core/storage/client_id_storage.dart';
 import '../models/puzzle.dart';
 import '../models/bonus_puzzle.dart';
 import '../models/puzzle_action_result.dart';
 import '../services/puzzle_api_service.dart';
+
+enum _PuzzleFeedbackKind { info, success, wrong }
+
+typedef _PuzzleFeedbackMessage = String Function(AppLocalizations l10n);
 
 class PuzzlePage extends StatefulWidget {
   const PuzzlePage({super.key, this.puzzleApiService, this.clientIdStorage});
@@ -37,6 +46,9 @@ class PuzzlePageState extends State<PuzzlePage> {
   static const _opponentReplyDelay = Duration(milliseconds: 600);
   static const _opponentAnimationDelay = Duration(milliseconds: 300);
 
+  String _failureMessage(ApiFailure failure) =>
+      ApiErrorLocalizer.message(AppLocalizations.of(context), failure);
+
   late final PuzzleApiService _puzzleApiService =
       widget.puzzleApiService ?? PuzzleApiService();
   late final ClientIdStorage _clientIdStorage =
@@ -46,8 +58,26 @@ class PuzzlePageState extends State<PuzzlePage> {
   // Önceki oturumlardan dönen asenkron cevaplar böylece geçersiz olur.
   int _puzzleGeneration = 0;
 
+  int? _puzzleAuthGeneration;
+  int? _puzzleUserId;
+  bool _puzzleSessionAuthenticated = false;
+
+  void _bindPuzzleSession(AuthProvider authProvider) {
+    _puzzleAuthGeneration = authProvider.sessionGeneration;
+    _puzzleUserId = authProvider.userId;
+    _puzzleSessionAuthenticated = authProvider.isLoggedIn;
+  }
+
   bool _isCurrentGeneration(int generation) {
-    return mounted && generation == _puzzleGeneration;
+    if (!mounted || generation != _puzzleGeneration) {
+      return false;
+    }
+
+    final authProvider = context.read<AuthProvider>();
+
+    return _puzzleAuthGeneration == authProvider.sessionGeneration &&
+        _puzzleUserId == authProvider.userId &&
+        _puzzleSessionAuthenticated == authProvider.isLoggedIn;
   }
 
   // Günlük bulmaca
@@ -61,10 +91,13 @@ class PuzzlePageState extends State<PuzzlePage> {
   bool _isAuthenticated = false;
   bool _showCompletionAnimation = false;
 
-  String? _errorMessage;
-  String? _submissionError;
+  _PuzzleFeedbackKind _feedbackKind = _PuzzleFeedbackKind.info;
+  _PuzzleFeedbackKind _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+
+  ApiFailure? _errorMessage;
+  ApiFailure? _submissionError;
   String? _hintSquare;
-  String _feedback = 'Bulmaca yükleniyor...';
+  _PuzzleFeedbackMessage _feedback = (l10n) => l10n.puzzleLoading;
 
   Puzzle? _puzzle;
 
@@ -87,10 +120,10 @@ class PuzzlePageState extends State<PuzzlePage> {
 
   // Her günlük çözüm oturumunun kendine ait ID ve puanı vardır.
   int? _sessionId;
-  int? _sessionScore;
+  double? _sessionScore;
 
   // İlk başarılı günlük çözümün liderlik tablosuna kaydedilen puanı.
-  int? _acceptedScore;
+  double? _acceptedScore;
 
   // Bonus bulmaca
   BonusPuzzle? _bonusPuzzle;
@@ -104,9 +137,9 @@ class PuzzlePageState extends State<PuzzlePage> {
   bool _isBonusEligible = false;
   bool _showBonusCompletionAnimation = false;
 
-  String? _bonusError;
+  ApiFailure? _bonusError;
   String? _bonusHintSquare;
-  String _bonusFeedback = 'Bonus bulmaca hazırlanıyor...';
+  _PuzzleFeedbackMessage _bonusFeedback = (l10n) => l10n.bonusPreparing;
 
   Position? _bonusPosition;
   Position? _bonusStartingPosition;
@@ -117,17 +150,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   int _bonusRemainingSeconds = _bonusDurationSeconds;
   int _bonusWrongMoves = 0;
   int _bonusNextMoveIndex = 0;
-  int? _bonusScore;
-
-  int get _liveScore {
-    final score =
-        1000 -
-        (_elapsedSeconds * 2) -
-        (_wrongMoves * 150) -
-        (_usedHint ? 250 : 0);
-
-    return score < 0 ? 0 : score;
-  }
+  double? _bonusScore;
 
   Side get _playerSide => _startingPosition?.turn ?? Side.white;
 
@@ -230,6 +253,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     _clearWrongMoveHighlight();
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() => _wrongMoveUci = move.uci);
     _wrongMoveTimer = Timer(_wrongMoveDuration, () {
       if (!_isCurrentGeneration(generation)) return;
@@ -284,14 +309,18 @@ class PuzzlePageState extends State<PuzzlePage> {
                 color: const Color(0xFF8B2020).withValues(alpha: 0.96),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.cancel_outlined, color: Colors.white, size: 24),
-                  SizedBox(width: 10),
+                  const Icon(
+                    Icons.cancel_outlined,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                  const SizedBox(width: 10),
                   Text(
-                    'Yanlış Hamle!',
-                    style: TextStyle(
+                    AppLocalizations.of(context).wrongMoveWarning,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -346,11 +375,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   String _formatTime(int seconds) {
-    final minutes = seconds ~/ 60;
-    final remainingSeconds = seconds % 60;
-
-    return '${minutes.toString().padLeft(2, '0')}:'
-        '${remainingSeconds.toString().padLeft(2, '0')}';
+    return AppFormatters.duration(seconds, Localizations.localeOf(context));
   }
 
   // Liderlik tablosunu güvenli şekilde yeniler.
@@ -374,6 +399,28 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
   }
 
+  Future<void> _refreshProfileSafely({required int generation}) async {
+    if (!_isCurrentGeneration(generation) ||
+        !_isAuthenticated ||
+        !_puzzleSessionAuthenticated ||
+        _puzzleUserId == null) {
+      return;
+    }
+
+    try {
+      final profileProvider = context.read<ProfileProvider>();
+
+      if (!_isCurrentGeneration(generation)) return;
+
+      await profileProvider.refreshAfterPuzzleCompletion();
+    } catch (error, stackTrace) {
+      if (!_isCurrentGeneration(generation)) return;
+
+      _debugLog('Profil güncelleme hatası: $error');
+      _debugLog('$stackTrace');
+    }
+  }
+
   // ------------------------------------------------------------
   // GÜNLÜK BULMACA
   // ------------------------------------------------------------
@@ -381,8 +428,14 @@ class PuzzlePageState extends State<PuzzlePage> {
   Future<void> _loadTodayPuzzle() async {
     if (!mounted) return;
 
-    // Yeni yükleme başlatılır; önceki isteklerin cevapları geçersiz olur.
+    final authProvider = context.read<AuthProvider>();
+
     final generation = ++_puzzleGeneration;
+
+    _bindPuzzleSession(authProvider);
+
+    final initialAuthGeneration = authProvider.sessionGeneration;
+
     _clearWrongMoveHighlight();
 
     _stopTimer();
@@ -421,13 +474,15 @@ class PuzzlePageState extends State<PuzzlePage> {
       _bonusLastMove = null;
       _bonusNextMoveIndex = 0;
       _bonusWrongMoves = 0;
-      _bonusFeedback = 'Bonus bulmaca hazırlanıyor...';
+      _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+      _bonusFeedback = (l10n) => l10n.bonusPreparing;
 
       _errorMessage = null;
       _submissionError = null;
       _hintSquare = null;
 
-      _feedback = 'Bulmaca yükleniyor...';
+      _feedbackKind = _PuzzleFeedbackKind.info;
+      _feedback = (l10n) => l10n.puzzleLoading;
 
       _puzzle = null;
       _position = null;
@@ -448,9 +503,15 @@ class PuzzlePageState extends State<PuzzlePage> {
     });
 
     try {
-      final authProvider = context.read<AuthProvider>();
-
       await authProvider.initialize();
+
+      if (!mounted ||
+          generation != _puzzleGeneration ||
+          initialAuthGeneration != authProvider.sessionGeneration) {
+        return;
+      }
+
+      _bindPuzzleSession(authProvider);
 
       if (!_isCurrentGeneration(generation)) return;
 
@@ -467,7 +528,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bulmaca bilgisi alınamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final puzzle = response.data!;
@@ -488,9 +549,9 @@ class PuzzlePageState extends State<PuzzlePage> {
 
         _acceptedScore = isAuthenticated ? puzzle.previousScore : null;
 
-        _feedback = puzzle.isSolved
-            ? 'Bu bulmacayı daha önce tamamladın.'
-            : 'Hazır olduğunda bulmacaya başlayabilirsin.';
+        _feedbackKind = _PuzzleFeedbackKind.info;
+        _feedback = (l10n) =>
+            puzzle.isSolved ? l10n.puzzlePreviouslyCompleted : l10n.puzzleReady;
       });
 
       if (isAuthenticated && puzzle.isSolved) {
@@ -504,7 +565,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isLoading = false;
-        _errorMessage = error.toString();
+        _errorMessage = ApiFailure.fromException(error);
       });
     }
   }
@@ -516,10 +577,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
-    // Best effort only; puzzle start never waits for location or network.
-    if (_isAuthenticated) {
-      unawaited(context.read<AuthProvider>().syncCountryFromDevice());
-    }
+    if (!_isCurrentGeneration(generation)) return;
 
     _clearWrongMoveHighlight();
     final isReplay = _hasSubmitted;
@@ -547,7 +605,8 @@ class PuzzlePageState extends State<PuzzlePage> {
       _nextMoveIndex = 0;
 
       _submissionError = null;
-      _feedback = 'Bulmaca oturumu başlatılıyor...';
+      _feedbackKind = _PuzzleFeedbackKind.info;
+      _feedback = (l10n) => l10n.puzzleSessionStarting;
     });
 
     try {
@@ -564,7 +623,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       _debugLog("START PUZZLE DATA: ${response.data}");
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bulmaca oturumu başlatılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final data = response.data!;
@@ -636,7 +695,8 @@ class PuzzlePageState extends State<PuzzlePage> {
             _acceptedScore = sessionScore;
           }
 
-          _feedback = 'Bu oturum zaten tamamlanmış.';
+          _feedbackKind = _PuzzleFeedbackKind.info;
+          _feedback = (l10n) => l10n.sessionAlreadyCompleted;
         });
 
         return;
@@ -645,7 +705,8 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isSubmitting = false;
         _hasStarted = true;
-        _feedback = 'Sıra sende! Doğru hamleyi bul.';
+        _feedbackKind = _PuzzleFeedbackKind.success;
+        _feedback = (l10n) => l10n.yourTurnFindMove;
       });
 
       _dailyElapsedClock
@@ -661,8 +722,9 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isSubmitting = false;
         _hasStarted = false;
-        _submissionError = error.toString();
-        _feedback = 'Bulmaca başlatılamadı.';
+        _submissionError = ApiFailure.fromException(error);
+        _feedbackKind = _PuzzleFeedbackKind.info;
+        _feedback = (l10n) => l10n.puzzleStartFailed;
       });
     }
   }
@@ -671,6 +733,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     _timer?.cancel();
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_isCurrentGeneration(generation) || _isSolved || !_hasStarted) {
@@ -738,6 +802,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
     final expectedMoveIndex = _nextMoveIndex;
 
     setState(() {
@@ -765,12 +831,21 @@ class PuzzlePageState extends State<PuzzlePage> {
         setState(() {
           _isSubmitting = false;
 
-          if (errorCode == 'PUZZLE_ALREADY_COMPLETED') {
+          if (errorCode == 'ANIMATION_IN_PROGRESS') {
+            _feedbackKind = _PuzzleFeedbackKind.info;
+            _feedback = (l10n) => l10n.waitForOpponent;
+          } else if (errorCode == 'PUZZLE_ALREADY_COMPLETED') {
             _isSolved = true;
             _hasSubmitted = true;
-            _feedback = 'Bu oturum zaten tamamlanmış.';
+            _feedbackKind = _PuzzleFeedbackKind.info;
+            _feedback = (l10n) => l10n.sessionAlreadyCompleted;
           } else {
-            _feedback = response.message ?? 'Hamle gönderilemedi.';
+            _feedbackKind = _PuzzleFeedbackKind.info;
+            _feedback = (l10n) => ApiErrorLocalizer.responseMessage(
+              l10n,
+              response,
+              fallback: l10n.moveSendFailed,
+            );
           }
         });
 
@@ -800,7 +875,8 @@ class PuzzlePageState extends State<PuzzlePage> {
           _isSubmitting = false;
           _wrongMoves = serverWrongMoves;
           _usedHint = serverUsedHint;
-          _feedback = 'Yanlış hamle. Tekrar dene!';
+          _feedbackKind = _PuzzleFeedbackKind.wrong;
+          _feedback = (l10n) => l10n.wrongMoveRetry;
         });
 
         _restoreBoard();
@@ -870,7 +946,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isSubmitting = false;
-        _feedback = 'Doğru hamle! Sıra sende.';
+        _feedbackKind = _PuzzleFeedbackKind.success;
+        _feedback = (l10n) => l10n.correctMoveYourTurn;
         _hintSquare = null;
       });
     } catch (error, stackTrace) {
@@ -881,7 +958,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isSubmitting = false;
-        _feedback = 'Hamle gönderilemedi. Tekrar deneyebilirsin.';
+        _feedbackKind = _PuzzleFeedbackKind.info;
+        _feedback = (l10n) => l10n.moveSendRetry;
       });
 
       _restoreBoard();
@@ -907,6 +985,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() {
       _clearWrongMoveHighlight();
       _isSubmitting = true;
@@ -925,7 +1005,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'İpucu kullanılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final data = response.data!;
@@ -939,7 +1019,8 @@ class PuzzlePageState extends State<PuzzlePage> {
         _isSubmitting = false;
         _usedHint = true;
         _hintSquare = hintSquare;
-        _feedback = 'İpucu: $_hintSquare karesindeki taşı hareket ettir.';
+        _feedbackKind = _PuzzleFeedbackKind.info;
+        _feedback = (l10n) => l10n.hintMovePiece(hintSquare);
       });
     } catch (error, stackTrace) {
       _debugLog('Günlük ipucu hatası: $error');
@@ -949,7 +1030,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isSubmitting = false;
-        _feedback = error.toString();
+        _feedbackKind = _PuzzleFeedbackKind.info;
+        _feedback = (l10n) => ApiErrorLocalizer.exceptionMessage(l10n, error);
       });
     }
   }
@@ -962,9 +1044,14 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     _stopTimer();
 
+    if (_isAuthenticated && !_isReplay) {
+      unawaited(_refreshProfileSafely(generation: generation));
+    }
+
     setState(() {
       _showCompletionAnimation = true;
-      _feedback = 'Bulmaca tamamlandı!';
+      _feedbackKind = _PuzzleFeedbackKind.info;
+      _feedback = (l10n) => l10n.puzzleCompleted;
     });
 
     await Future.delayed(_completionDuration);
@@ -988,9 +1075,10 @@ class PuzzlePageState extends State<PuzzlePage> {
         _acceptedScore = score;
       }
 
+      _feedbackKind = _PuzzleFeedbackKind.info;
       _feedback = _isReplay
-          ? 'Tekrar çözümü başarıyla tamamladın!'
-          : 'Tebrikler! Bulmacayı başarıyla çözdün.';
+          ? (l10n) => l10n.replayCompleted
+          : (l10n) => l10n.puzzleSolvedCongratulations;
 
       _submissionError = null;
     });
@@ -1012,7 +1100,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     if (position == null || _isSubmitting) return;
 
     setState(() {
-      _feedback = 'Oturum sunucuda devam ediyor. Hamlelerini göndermeye devam edebilirsin.';
+      _feedbackKind = _PuzzleFeedbackKind.info;
+      _feedback = (l10n) => l10n.sessionContinues;
     });
 
     _restoreBoard();
@@ -1029,6 +1118,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() {
       _isBonusLoading = true;
     });
@@ -1042,7 +1133,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         setState(() {
           _isBonusLoading = false;
           _isBonusEligible = false;
-          _bonusError = response.message;
+          _bonusError = ApiFailure.fromResponse(response);
         });
         return;
       }
@@ -1072,7 +1163,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isBonusLoading = false;
         _isBonusEligible = false;
-        _bonusError = error.toString();
+        _bonusError = ApiFailure.fromException(error);
       });
     }
   }
@@ -1088,11 +1179,14 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() {
       _isBonusLoading = true;
       _bonusError = null;
       _clearWrongMoveHighlight();
-      _bonusFeedback = 'Bonus bulmaca hazırlanıyor...';
+      _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+      _bonusFeedback = (l10n) => l10n.bonusPreparing;
     });
 
     try {
@@ -1101,7 +1195,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bonus bulmaca bilgisi alınamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final bonus = response.data!;
@@ -1144,7 +1238,8 @@ class PuzzlePageState extends State<PuzzlePage> {
           _isBonusCompleted = false;
           _isBonusExpired = false;
           _isBonusLoading = false;
-          _bonusFeedback = 'Hazır olduğunda bonus bulmacaya başlayabilirsin.';
+          _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+          _bonusFeedback = (l10n) => l10n.bonusReady;
         });
 
         return;
@@ -1188,7 +1283,8 @@ class PuzzlePageState extends State<PuzzlePage> {
         _isBonusCompleted = false;
         _isBonusExpired = false;
         _isBonusLoading = false;
-        _bonusFeedback = 'Bonus denemen kaldığı yerden devam ediyor.';
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) => l10n.bonusResumed;
       });
 
       _startBonusTimer();
@@ -1200,7 +1296,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusLoading = false;
-        _bonusError = error.toString();
+        _bonusError = ApiFailure.fromException(error);
       });
     }
   }
@@ -1217,12 +1313,13 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
-    unawaited(context.read<AuthProvider>().syncCountryFromDevice());
+    if (!_isCurrentGeneration(generation)) return;
 
     setState(() {
       _isBonusLoading = true;
       _bonusError = null;
-      _bonusFeedback = 'Bonus bulmaca başlatılıyor...';
+      _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+      _bonusFeedback = (l10n) => l10n.bonusStarting;
     });
 
     try {
@@ -1231,7 +1328,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bonus bulmaca başlatılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final bonus = response.data!;
@@ -1292,7 +1389,8 @@ class PuzzlePageState extends State<PuzzlePage> {
         _bonusRemainingSeconds =
             bonus.remainingSeconds ?? _bonusDurationSeconds;
         _isBonusLoading = false;
-        _bonusFeedback = '5 dakikalık süren başladı! Doğru hamleyi bul.';
+        _bonusFeedbackKind = _PuzzleFeedbackKind.success;
+        _bonusFeedback = (l10n) => l10n.bonusTimerStarted;
       });
 
       _startBonusTimer();
@@ -1304,8 +1402,9 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusLoading = false;
-        _bonusError = error.toString();
-        _bonusFeedback = 'Bonus başlatılamadı.';
+        _bonusError = ApiFailure.fromException(error);
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) => l10n.bonusStartFailed;
       });
     }
   }
@@ -1330,6 +1429,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     _bonusTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_isCurrentGeneration(generation) ||
           !_isBonusStarted ||
@@ -1343,7 +1444,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
         setState(() {
           _bonusRemainingSeconds = 0;
-          _bonusFeedback = 'Süre doldu! Bonus durumu kontrol ediliyor.';
+          _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+          _bonusFeedback = (l10n) => l10n.bonusExpirationChecking;
         });
 
         _checkBonusExpiration();
@@ -1368,6 +1470,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     try {
       final response = await _puzzleApiService.getBonusPuzzle();
 
@@ -1375,7 +1479,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!response.success || response.data == null) {
         setState(() {
-          _bonusFeedback = 'Süre doldu. Sunucu durumu henüz doğrulanamadı.';
+          _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+          _bonusFeedback = (l10n) => l10n.bonusExpirationUnconfirmed;
         });
         return;
       }
@@ -1395,11 +1500,12 @@ class PuzzlePageState extends State<PuzzlePage> {
         _bonusRemainingSeconds = bonus.remainingSeconds ?? 0;
         _bonusScore = bonus.score;
 
-        _bonusFeedback = bonus.isExpired
-            ? 'Bonus süresi doldu.'
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) => bonus.isExpired
+            ? l10n.bonusTimeExpired
             : bonus.isCompleted
-            ? 'Bonus bulmaca tamamlandı.'
-            : 'Bonus durumu sunucudan kontrol edildi.';
+            ? l10n.bonusPuzzleCompleted
+            : l10n.bonusStatusChecked;
       });
 
       if (bonus.isExpired || bonus.isCompleted) {
@@ -1424,6 +1530,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     final generation = _puzzleGeneration;
+
+    if (!_isCurrentGeneration(generation)) return;
     final expectedMoveIndex = _bonusNextMoveIndex;
 
     final position = _bonusPosition;
@@ -1455,15 +1563,25 @@ class PuzzlePageState extends State<PuzzlePage> {
         setState(() {
           _isBonusLoading = false;
 
-          if (errorCode == 'BONUS_TIME_EXPIRED') {
+          if (errorCode == 'ANIMATION_IN_PROGRESS') {
+            _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+            _bonusFeedback = (l10n) => l10n.waitForOpponent;
+          } else if (errorCode == 'BONUS_TIME_EXPIRED') {
             _bonusRemainingSeconds = 0;
             _isBonusExpired = true;
-            _bonusFeedback = 'Bonus süresi doldu.';
+            _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+            _bonusFeedback = (l10n) => l10n.bonusTimeExpired;
           } else if (errorCode == 'BONUS_ALREADY_COMPLETED') {
             _isBonusCompleted = true;
-            _bonusFeedback = 'Bonus bulmaca zaten tamamlandı.';
+            _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+            _bonusFeedback = (l10n) => l10n.bonusAlreadyCompleted;
           } else {
-            _bonusFeedback = response.message ?? 'Hamle gönderilemedi.';
+            _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+            _bonusFeedback = (l10n) => ApiErrorLocalizer.responseMessage(
+              l10n,
+              response,
+              fallback: l10n.moveSendFailed,
+            );
           }
         });
 
@@ -1495,7 +1613,8 @@ class PuzzlePageState extends State<PuzzlePage> {
         setState(() {
           _isBonusLoading = false;
           _bonusWrongMoves = serverWrongMoves;
-          _bonusFeedback = 'Yanlış hamle. Tekrar dene!';
+          _bonusFeedbackKind = _PuzzleFeedbackKind.wrong;
+          _bonusFeedback = (l10n) => l10n.wrongMoveRetry;
         });
 
         _restoreBonusBoard();
@@ -1561,7 +1680,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusLoading = false;
-        _bonusFeedback = 'Doğru hamle!';
+        _bonusFeedbackKind = _PuzzleFeedbackKind.success;
+        _bonusFeedback = (l10n) => l10n.correctMove;
         _isBonusExpired = serverExpired;
         _isBonusCompleted = serverCompleted;
       });
@@ -1582,7 +1702,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusLoading = false;
-        _bonusFeedback = 'Hamle gönderilemedi. Tekrar deneyebilirsin.';
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) => l10n.moveSendRetry;
       });
 
       _restoreBonusBoard();
@@ -1606,6 +1727,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final generation = _puzzleGeneration;
 
+    if (!_isCurrentGeneration(generation)) return;
+
     setState(() {
       _isBonusLoading = true;
     });
@@ -1616,7 +1739,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success || response.data == null) {
-        throw Exception(response.message ?? 'Bonus ipucu kullanılamadı.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final data = response.data!;
@@ -1629,8 +1752,8 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isBonusLoading = false;
         _bonusHintSquare = hintSquare;
-        _bonusFeedback =
-            'İpucu: $_bonusHintSquare karesindeki taşı hareket ettir.';
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) => l10n.hintMovePiece(hintSquare);
       });
     } catch (error, stackTrace) {
       _debugLog('Bonus ipucu hatası: $error');
@@ -1640,7 +1763,9 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusLoading = false;
-        _bonusFeedback = error.toString();
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) =>
+            ApiErrorLocalizer.exceptionMessage(l10n, error);
       });
     }
   }
@@ -1656,7 +1781,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     setState(() {
       _isBonusSubmitting = true;
-      _bonusFeedback = 'Bonus sonucu kaydediliyor...';
+      _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+      _bonusFeedback = (l10n) => l10n.bonusResultSaving;
     });
 
     try {
@@ -1665,7 +1791,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       if (!response.success) {
-        throw Exception(response.message ?? 'Bonus sonucu kaydedilemedi.');
+        throw ApiFailure.fromResponse(response);
       }
 
       final score = response.data?.score;
@@ -1677,14 +1803,16 @@ class PuzzlePageState extends State<PuzzlePage> {
         _isBonusSubmitting = false;
         _isBonusLoading = false;
         _bonusRemainingSeconds = 0;
-        _bonusFeedback = score != null
-            ? 'Tebrikler! Bonus puanın kaydedildi.'
-            : 'Bonus tamamlandı.';
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) =>
+            score != null ? l10n.bonusScoreSaved : l10n.bonusPuzzleCompleted;
 
         _showBonusCompletionAnimation = true;
       });
 
       unawaited(_refreshLeaderboardSafely(generation: generation));
+
+      unawaited(_refreshProfileSafely(generation: generation));
 
       await Future.delayed(_completionDuration);
 
@@ -1701,7 +1829,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _isBonusSubmitting = false;
-        _bonusFeedback = 'Bonus çözüldü ancak sonuç kaydedilemedi: $error';
+        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusFeedback = (l10n) => l10n.bonusResultSaveFailed;
       });
     }
   }
@@ -1721,7 +1850,8 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     setState(() {
       _isBonusMode = false;
-      _bonusFeedback = 'Bonus ekranından ayrıldın.';
+      _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+      _bonusFeedback = (l10n) => l10n.bonusScreenExited;
     });
 
     if (_isAuthenticated) {
@@ -1735,10 +1865,21 @@ class PuzzlePageState extends State<PuzzlePage> {
 
   @override
   Widget build(BuildContext context) {
+    context.watch<AuthProvider>();
+
+    if (!_isCurrentGeneration(_puzzleGeneration)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(AppLocalizations.of(context).dailyPuzzle)),
+        body: const Center(child: CircularProgressIndicator(color: _primary)),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isBonusMode ? 'Bonus Bulmaca' : 'Günün Bulmacası',
+          _isBonusMode
+              ? AppLocalizations.of(context).bonusPuzzle
+              : AppLocalizations.of(context).dailyPuzzle,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         leading: _isBonusMode
@@ -1747,7 +1888,7 @@ class PuzzlePageState extends State<PuzzlePage> {
                     ? null
                     : _returnToDailyPuzzle,
                 icon: const Icon(Icons.arrow_back),
-                tooltip: 'Günlük bulmacaya dön',
+                tooltip: AppLocalizations.of(context).returnToDailyPuzzle,
               )
             : null,
         actions: [
@@ -1755,7 +1896,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             IconButton(
               onPressed: _isLoading || _isSubmitting ? null : _loadTodayPuzzle,
               icon: const Icon(Icons.refresh),
-              tooltip: 'Bulmacayı yenile',
+              tooltip: AppLocalizations.of(context).refreshPuzzle,
             ),
           const SizedBox(width: 8),
         ],
@@ -1786,7 +1927,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     if (_puzzle == null) {
-      return const Center(child: Text('Bulmaca bulunamadı.'));
+      return Center(child: Text(AppLocalizations.of(context).puzzleNotFound));
     }
 
     if (!_hasStarted && (_position == null || _controller == null)) {
@@ -1794,7 +1935,9 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     if (_position == null || _controller == null) {
-      return const Center(child: Text('Bulmaca tahtası oluşturulamadı.'));
+      return Center(
+        child: Text(AppLocalizations.of(context).puzzleBoardFailed),
+      );
     }
 
     if (_isSolved) {
@@ -1848,7 +1991,7 @@ class PuzzlePageState extends State<PuzzlePage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Harika hamle!',
+                  AppLocalizations.of(context).greatMove,
                   style: TextStyle(color: Colors.green.shade200, fontSize: 16),
                 ),
               ],
@@ -1905,7 +2048,8 @@ class PuzzlePageState extends State<PuzzlePage> {
                               _buildCompletionOverlay(
                                 boardSize: boardSize,
                                 visible: _showCompletionAnimation,
-                                title: 'Bulmaca Tamamlandı!',
+                                title: AppLocalizations.of(context)
+                                    .puzzleCompleted,
                               ),
                             ],
                           ),
@@ -1963,7 +2107,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       return Center(
         child: _isBonusLoading
             ? const CircularProgressIndicator(color: _primary)
-            : const Text('Bonus bulmaca yüklenemedi.'),
+            : Text(AppLocalizations.of(context).bonusLoadFailed),
       );
     }
 
@@ -1990,21 +2134,22 @@ class PuzzlePageState extends State<PuzzlePage> {
                         children: [
                           const Icon(Icons.bolt, color: _secondary, size: 30),
                           const SizedBox(width: 12),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Bonus Bulmaca',
-                                  style: TextStyle(
+                                  AppLocalizations.of(context).bonusPuzzle,
+                                  style: const TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 17,
                                   ),
                                 ),
-                                SizedBox(height: 4),
+                                const SizedBox(height: 4),
                                 Text(
-                                  'Ek puan kazanmak için 300 saniyen var.',
-                                  style: TextStyle(
+                                  AppLocalizations.of(context)
+                                      .bonusTimeDescription,
+                                  style: const TextStyle(
                                     color: Colors.white60,
                                     fontSize: 12,
                                   ),
@@ -2013,7 +2158,12 @@ class PuzzlePageState extends State<PuzzlePage> {
                             ),
                           ),
                           Text(
-                            '$_bonusRemainingSeconds sn',
+                            AppFormatters.formatNumbersInText(
+                              AppLocalizations.of(context)
+                                  .secondsShort(_bonusRemainingSeconds),
+                              [_bonusRemainingSeconds],
+                              Localizations.localeOf(context),
+                            ),
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -2052,7 +2202,8 @@ class PuzzlePageState extends State<PuzzlePage> {
                           _buildCompletionOverlay(
                             boardSize: boardSize,
                             visible: _showBonusCompletionAnimation,
-                            title: 'Bonus Bulmaca Tamamlandı!',
+                            title: AppLocalizations.of(context)
+                                .bonusPuzzleCompleted,
                           ),
                         ],
                       ),
@@ -2077,8 +2228,15 @@ class PuzzlePageState extends State<PuzzlePage> {
                                   Expanded(
                                     child: _buildMiniStatistic(
                                       icon: Icons.timer_outlined,
-                                      label: 'Kalan süre',
-                                      value: '$_bonusRemainingSeconds sn',
+                                      label: AppLocalizations.of(context)
+                                          .remainingTime,
+                                      value: AppFormatters.formatNumbersInText(
+                                        AppLocalizations.of(
+                                          context,
+                                        ).secondsShort(_bonusRemainingSeconds),
+                                        [_bonusRemainingSeconds],
+                                        Localizations.localeOf(context),
+                                      ),
                                       color: _secondary,
                                     ),
                                   ),
@@ -2086,7 +2244,8 @@ class PuzzlePageState extends State<PuzzlePage> {
                                   Expanded(
                                     child: _buildMiniStatistic(
                                       icon: Icons.close_rounded,
-                                      label: 'Yanlış hamle',
+                                      label: AppLocalizations.of(context)
+                                          .wrongMove,
                                       value: '$_bonusWrongMoves',
                                       color: const Color(0xFFE69A91),
                                     ),
@@ -2110,7 +2269,9 @@ class PuzzlePageState extends State<PuzzlePage> {
                                           ? null
                                           : _returnToDailyPuzzle,
                                       icon: const Icon(Icons.arrow_back),
-                                      label: const Text('Geri Dön'),
+                                      label: Text(
+                                        AppLocalizations.of(context).goBack,
+                                      ),
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor: Colors.white70,
                                         padding: const EdgeInsets.symmetric(
@@ -2126,7 +2287,9 @@ class PuzzlePageState extends State<PuzzlePage> {
                                           ? _useBonusHint
                                           : null,
                                       icon: const Icon(Icons.lightbulb_outline),
-                                      label: const Text('İpucu Al'),
+                                      label: Text(
+                                        AppLocalizations.of(context).getHint,
+                                      ),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: _secondary,
                                         foregroundColor: _background,
@@ -2196,18 +2359,16 @@ class PuzzlePageState extends State<PuzzlePage> {
               child: const Icon(Icons.bolt, color: _secondary, size: 36),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Bonus Bulmaca Seni Bekliyor!',
+            Text(
+              AppLocalizations.of(context).bonusWaiting,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Bonus bulmacayı çözerek ek puan kazanabilirsin. '
-              '5 dakikalık süren yalnızca başla butonuna '
-              'bastığında başlayacak.',
+            Text(
+              AppLocalizations.of(context).bonusStartDescription,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white70,
                 fontSize: 13,
                 height: 1.5,
@@ -2230,7 +2391,9 @@ class PuzzlePageState extends State<PuzzlePage> {
                       )
                     : const Icon(Icons.play_arrow_rounded, size: 27),
                 label: Text(
-                  _isBonusLoading ? 'Başlatılıyor...' : 'Bonus Bulmacaya Başla',
+                  _isBonusLoading
+                      ? AppLocalizations.of(context).starting
+                      : AppLocalizations.of(context).startBonusPuzzle,
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -2252,14 +2415,14 @@ class PuzzlePageState extends State<PuzzlePage> {
               child: TextButton.icon(
                 onPressed: _isBonusLoading ? null : _returnToDailyPuzzle,
                 icon: const Icon(Icons.arrow_back),
-                label: const Text('Günlük Bulmacaya Dön'),
+                label: Text(AppLocalizations.of(context).returnToDailyPuzzle),
                 style: TextButton.styleFrom(foregroundColor: Colors.white70),
               ),
             ),
             if (_bonusError != null) ...[
               const SizedBox(height: 12),
               Text(
-                _bonusError!,
+                _failureMessage(_bonusError!),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
               ),
@@ -2271,7 +2434,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   Widget _buildBonusFeedback() {
-    final isWrong = _bonusFeedback.toLowerCase().contains('yanlış');
+    final isWrong = _bonusFeedbackKind == _PuzzleFeedbackKind.wrong;
     final color = isWrong ? const Color(0xFFE69A91) : _primary;
 
     return Container(
@@ -2289,7 +2452,10 @@ class PuzzlePageState extends State<PuzzlePage> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(_bonusFeedback, style: const TextStyle(fontSize: 13)),
+            child: Text(
+              _bonusFeedback(AppLocalizations.of(context)),
+              style: const TextStyle(fontSize: 13),
+            ),
           ),
         ],
       ),
@@ -2307,7 +2473,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         children: [
           const Icon(Icons.lightbulb, color: _secondary),
           const SizedBox(width: 10),
-          const Expanded(child: Text('Doğru hamlenin başlangıç karesi:')),
+          Expanded(child: Text(AppLocalizations.of(context).hintStartSquare)),
           Text(
             _bonusHintSquare!,
             style: const TextStyle(
@@ -2336,14 +2502,16 @@ class PuzzlePageState extends State<PuzzlePage> {
           ),
           const SizedBox(height: 20),
           Text(
-            expired ? 'Bonus Süresi Doldu' : 'Bonus Tamamlandı!',
+            expired
+                ? AppLocalizations.of(context).bonusExpiredTitle
+                : AppLocalizations.of(context).bonusCompletedTitle,
             style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           Text(
             expired
-                ? '5 dakikalık bonus süresini tamamlayamadın.'
-                : 'Bonus bulmacayı başarıyla çözdün.',
+                ? AppLocalizations.of(context).bonusExpiredDescription
+                : AppLocalizations.of(context).bonusSuccessDescription,
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white70, fontSize: 14),
           ),
@@ -2358,13 +2526,16 @@ class PuzzlePageState extends State<PuzzlePage> {
             ),
             child: Column(
               children: [
-                const Text(
-                  'Bonus puanın',
-                  style: TextStyle(color: Colors.white70, fontSize: 15),
+                Text(
+                  AppLocalizations.of(context).yourBonusScore,
+                  style: const TextStyle(color: Colors.white70, fontSize: 15),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  '${_bonusScore ?? 0}',
+                  AppFormatters.integer(
+                    (_bonusScore ?? 0).round(),
+                    Localizations.localeOf(context),
+                  ),
                   style: const TextStyle(
                     color: _secondary,
                     fontSize: 42,
@@ -2374,8 +2545,8 @@ class PuzzlePageState extends State<PuzzlePage> {
                 const SizedBox(height: 8),
                 Text(
                   expired
-                      ? 'Bu denemeden puan kazanamadın.'
-                      : 'Puanın sunucuya kaydedildi.',
+                      ? AppLocalizations.of(context).bonusNoScore
+                      : AppLocalizations.of(context).bonusScoreRecorded,
                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                 ),
               ],
@@ -2390,13 +2561,13 @@ class PuzzlePageState extends State<PuzzlePage> {
                   ? null
                   : _returnToDailyPuzzle,
               icon: const Icon(Icons.arrow_back),
-              label: const Text('Günlük Bulmacaya Dön'),
+              label: Text(AppLocalizations.of(context).returnToDailyPuzzle),
             ),
           ),
-          if (_bonusFeedback.isNotEmpty) ...[
+          if (_bonusFeedback(AppLocalizations.of(context)).isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              _bonusFeedback,
+              _bonusFeedback(AppLocalizations.of(context)),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white54, fontSize: 12),
             ),
@@ -2417,13 +2588,13 @@ class PuzzlePageState extends State<PuzzlePage> {
     String bonusButtonText;
 
     if (_isBonusCompleted) {
-      bonusButtonText = 'Bonus Bulmaca Tamamlandı';
+      bonusButtonText = AppLocalizations.of(context).bonusPuzzleCompleted;
     } else if (_isBonusExpired) {
-      bonusButtonText = 'Bonus Süresi Doldu';
+      bonusButtonText = AppLocalizations.of(context).bonusExpiredTitle;
     } else if (_isBonusStarted) {
-      bonusButtonText = 'Bonus Bulmacaya Devam Et';
+      bonusButtonText = AppLocalizations.of(context).continueBonusPuzzle;
     } else {
-      bonusButtonText = 'Bonus Bulmacayı Çöz';
+      bonusButtonText = AppLocalizations.of(context).solveBonusPuzzle;
     }
 
     return Container(
@@ -2462,16 +2633,17 @@ class PuzzlePageState extends State<PuzzlePage> {
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Bulmaca seni bekliyor!',
+            Text(
+              AppLocalizations.of(context).puzzleWaiting,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             Text(
               _hasSubmitted
-                  ? 'Günlük bulmacayı tamamladın. İstersen tekrar çözebilir veya bonus hakkını kullanabilirsin.'
-                  : 'Hazır olduğunda başla. Süren butona bastığın anda başlayacak.',
+                  ? AppLocalizations.of(context)
+                        .dailyPuzzleAlreadySolvedDescription
+                  : AppLocalizations.of(context).puzzleStartDescription,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white70,
@@ -2487,7 +2659,9 @@ class PuzzlePageState extends State<PuzzlePage> {
                 onPressed: _isSubmitting ? null : _startPuzzle,
                 icon: const Icon(Icons.replay_rounded, size: 24),
                 label: Text(
-                  _hasSubmitted ? 'Tekrar Çöz' : 'Bulmacaya Başla',
+                  _hasSubmitted
+                      ? AppLocalizations.of(context).solveAgain
+                      : AppLocalizations.of(context).startPuzzle,
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -2519,7 +2693,9 @@ class PuzzlePageState extends State<PuzzlePage> {
                         : Icons.bolt,
                   ),
                   label: Text(
-                    _isBonusLoading ? 'Yükleniyor...' : bonusButtonText,
+                    _isBonusLoading
+                        ? AppLocalizations.of(context).loading
+                        : bonusButtonText,
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -2542,7 +2718,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             if (_submissionError != null) ...[
               const SizedBox(height: 12),
               Text(
-                _submissionError!,
+                _failureMessage(_submissionError!),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
               ),
@@ -2550,7 +2726,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             if (_bonusError != null) ...[
               const SizedBox(height: 12),
               Text(
-                _bonusError!,
+                _failureMessage(_bonusError!),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
               ),
@@ -2592,13 +2768,20 @@ class PuzzlePageState extends State<PuzzlePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Günün Bulmacası',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                Text(
+                  AppLocalizations.of(context).dailyPuzzle,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Bulmaca #${_puzzle!.id}',
+                  AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context).puzzleNumber(_puzzle!.id),
+                    [_puzzle!.id],
+                    Localizations.localeOf(context),
+                  ),
                   style: const TextStyle(fontSize: 12, color: Colors.white54),
                 ),
               ],
@@ -2611,7 +2794,14 @@ class PuzzlePageState extends State<PuzzlePage> {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              _puzzle!.difficulty,
+              switch (_puzzle!.difficulty.trim().toLowerCase()) {
+                'kolay' ||
+                'easy' => AppLocalizations.of(context).difficultyEasy,
+                'orta' ||
+                'medium' => AppLocalizations.of(context).difficultyMedium,
+                'zor' || 'hard' => AppLocalizations.of(context).difficultyHard,
+                _ => _puzzle!.difficulty,
+              },
               style: const TextStyle(
                 color: _secondary,
                 fontWeight: FontWeight.bold,
@@ -2630,7 +2820,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         Expanded(
           child: _buildMiniStatistic(
             icon: Icons.timer_outlined,
-            label: 'Süre',
+            label: AppLocalizations.of(context).time,
             value: _formatTime(_elapsedSeconds),
             color: _primary,
           ),
@@ -2639,7 +2829,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         Expanded(
           child: _buildMiniStatistic(
             icon: Icons.close_rounded,
-            label: 'Yanlış hamle',
+            label: AppLocalizations.of(context).wrongMove,
             value: '$_wrongMoves',
             color: const Color(0xFFE69A91),
           ),
@@ -2708,25 +2898,28 @@ class PuzzlePageState extends State<PuzzlePage> {
             child: const Icon(Icons.stars_rounded, color: _primary, size: 25),
           ),
           const SizedBox(width: 13),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Canlı puanın',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  AppLocalizations.of(context).solutionScore,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Süre, yanlış hamle ve ipuçlarına göre güncellenir.',
-                  style: TextStyle(fontSize: 11, color: Colors.white60),
+                  AppLocalizations.of(context).serverCalculatesScore,
+                  style: const TextStyle(fontSize: 11, color: Colors.white60),
                 ),
               ],
             ),
           ),
-          Text(
-            '$_liveScore',
-            style: const TextStyle(
+          const Text(
+            '—',
+            style: TextStyle(
               fontSize: 27,
               fontWeight: FontWeight.bold,
               color: _primary,
@@ -2738,8 +2931,8 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   Widget _buildFeedback() {
-    final isWrong = _feedback.toLowerCase().contains('yanlış');
-    final isSuccess = _feedback.toLowerCase().contains('doğru');
+    final isWrong = _feedbackKind == _PuzzleFeedbackKind.wrong;
+    final isSuccess = _feedbackKind == _PuzzleFeedbackKind.success;
 
     final color = isWrong
         ? const Color(0xFFE69A91)
@@ -2768,7 +2961,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           const SizedBox(width: 11),
           Expanded(
             child: Text(
-              _feedback,
+              _feedback(AppLocalizations.of(context)),
               style: const TextStyle(fontSize: 13, height: 1.4),
             ),
           ),
@@ -2789,21 +2982,21 @@ class PuzzlePageState extends State<PuzzlePage> {
         children: [
           const Icon(Icons.lightbulb, color: _secondary, size: 27),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'İpucu',
-                  style: TextStyle(
+                  AppLocalizations.of(context).hint,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: _secondary,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Doğru hamlenin başlangıç karesi:',
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
+                  AppLocalizations.of(context).hintStartSquare,
+                  style: const TextStyle(fontSize: 12, color: Colors.white70),
                 ),
               ],
             ),
@@ -2835,7 +3028,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           child: OutlinedButton.icon(
             onPressed: _isSubmitting ? null : _restartPuzzle,
             icon: const Icon(Icons.restart_alt),
-            label: const Text('Tahtayı Yenile'),
+            label: Text(AppLocalizations.of(context).refreshBoard),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white70,
               side: const BorderSide(color: Colors.white24),
@@ -2848,7 +3041,11 @@ class PuzzlePageState extends State<PuzzlePage> {
           child: ElevatedButton.icon(
             onPressed: _canUseHint ? _useHint : null,
             icon: const Icon(Icons.lightbulb_outline),
-            label: Text(_usedHint ? 'İpucu Kullanıldı' : 'İpucu Al'),
+            label: Text(
+              _usedHint
+                  ? AppLocalizations.of(context).hintUsed
+                  : AppLocalizations.of(context).getHint,
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: _secondary,
               foregroundColor: _background,
@@ -2873,10 +3070,10 @@ class PuzzlePageState extends State<PuzzlePage> {
         children: [
           const Icon(Icons.emoji_events_outlined, color: _secondary, size: 22),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Text(
-              'En yüksek puan için hızlı ve hatasız çöz!',
-              style: TextStyle(fontSize: 12, color: Colors.white70),
+              AppLocalizations.of(context).maximumScoreTip,
+              style: const TextStyle(fontSize: 12, color: Colors.white70),
             ),
           ),
           if (_usedHint)
@@ -2920,16 +3117,17 @@ class PuzzlePageState extends State<PuzzlePage> {
           ),
           const SizedBox(height: 24),
           Text(
-            _isReplay ? 'Tekrar Tebrikler!' : 'Harika İş Çıkardın!',
+            _isReplay
+                ? AppLocalizations.of(context).replayCongratulations
+                : AppLocalizations.of(context).greatJob,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
           Text(
             _isReplay
-                ? 'Bu oturumun puanı ayrıca hesaplandı. '
-                      'İlk günlük puanın ve liderlik tablosundaki kaydın korunuyor.'
-                : 'Günün bulmacasını başarıyla tamamladın.',
+                ? AppLocalizations.of(context).replayResultDescription
+                : AppLocalizations.of(context).dailyPuzzleSuccessDescription,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 14, color: Colors.white70),
           ),
@@ -2955,9 +3153,12 @@ class PuzzlePageState extends State<PuzzlePage> {
             child: ElevatedButton.icon(
               onPressed: _isLoading ? null : _loadTodayPuzzle,
               icon: const Icon(Icons.arrow_back),
-              label: const Text(
-                'Günlük Bulmacaya Dön',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              label: Text(
+                AppLocalizations.of(context).returnToDailyPuzzle,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -2973,17 +3174,13 @@ class PuzzlePageState extends State<PuzzlePage> {
     String description;
 
     if (_isBonusExpired) {
-      description = 'Bugünkü bonus süren doldu.';
+      description = AppLocalizations.of(context).todayBonusExpired;
     } else if (_isBonusCompleted) {
-      description = 'Bugünkü bonus bulmacanı tamamladın.';
+      description = AppLocalizations.of(context).todayBonusCompleted;
     } else if (alreadyStarted) {
-      description =
-          'Bonus denemen başlatıldı. Süre işlemeye devam ediyor. '
-          'Başlatılmış bir deneme yeniden başlatılamaz.';
+      description = AppLocalizations.of(context).bonusActiveDescription;
     } else {
-      description =
-          'Hatasız çözümün sayesinde 5 dakikalık bonus bulmaca '
-          'hakkı kazandın. İstediğin zaman başlatabilirsin.';
+      description = AppLocalizations.of(context).bonusEarnedDescription;
     }
 
     return Container(
@@ -3007,10 +3204,10 @@ class PuzzlePageState extends State<PuzzlePage> {
           const SizedBox(height: 10),
           Text(
             alreadyClosed
-                ? 'Bonus Bulmaca Sonucu'
+                ? AppLocalizations.of(context).bonusPuzzleResult
                 : alreadyStarted
-                ? 'Bonus Denemen Başlatıldı'
-                : 'Bonus Bulmaca Kazandın!',
+                ? AppLocalizations.of(context).bonusAttemptStarted
+                : AppLocalizations.of(context).bonusPuzzleEarned,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 18,
@@ -3031,7 +3228,12 @@ class PuzzlePageState extends State<PuzzlePage> {
           if (alreadyStarted) ...[
             const SizedBox(height: 14),
             Text(
-              'Sunucudaki kalan süre: $_bonusRemainingSeconds saniye',
+              AppFormatters.formatNumbersInText(
+                AppLocalizations.of(context)
+                    .serverRemainingTime(_bonusRemainingSeconds),
+                [_bonusRemainingSeconds],
+                Localizations.localeOf(context),
+              ),
               style: const TextStyle(
                 color: _secondary,
                 fontWeight: FontWeight.bold,
@@ -3048,7 +3250,9 @@ class PuzzlePageState extends State<PuzzlePage> {
                 onPressed: _isBonusLoading ? null : _startBonusPuzzle,
                 icon: const Icon(Icons.play_arrow),
                 label: Text(
-                  _isBonusLoading ? 'Yükleniyor...' : 'Bonus Bulmacayı Aç',
+                  _isBonusLoading
+                      ? AppLocalizations.of(context).loading
+                      : AppLocalizations.of(context).openBonusPuzzle,
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _secondary,
@@ -3060,7 +3264,12 @@ class PuzzlePageState extends State<PuzzlePage> {
           if (alreadyClosed && _bonusScore != null) ...[
             const SizedBox(height: 12),
             Text(
-              'Bonus puanı: $_bonusScore',
+              AppFormatters.formatNumbersInText(
+                AppLocalizations.of(context)
+                    .bonusScoreValue(_bonusScore?.round() ?? 0),
+                [_bonusScore?.round() ?? 0],
+                Localizations.localeOf(context),
+              ),
               style: const TextStyle(
                 color: _primary,
                 fontWeight: FontWeight.bold,
@@ -3071,7 +3280,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           if (_bonusError != null) ...[
             const SizedBox(height: 10),
             Text(
-              _bonusError!,
+              _failureMessage(_bonusError!),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFFE69A91), fontSize: 12),
             ),
@@ -3093,13 +3302,16 @@ class PuzzlePageState extends State<PuzzlePage> {
         children: [
           const Icon(Icons.stars, size: 36, color: _secondary),
           const SizedBox(height: 12),
-          const Text(
-            'Bu oturumun puanı',
-            style: TextStyle(fontSize: 15, color: Colors.white70),
+          Text(
+            AppLocalizations.of(context).sessionScore,
+            style: const TextStyle(fontSize: 15, color: Colors.white70),
           ),
           const SizedBox(height: 8),
           Text(
-            '${_sessionScore ?? 0}',
+            AppFormatters.integer(
+              (_sessionScore ?? 0).round(),
+              Localizations.localeOf(context),
+            ),
             style: const TextStyle(
               fontSize: 42,
               fontWeight: FontWeight.bold,
@@ -3107,25 +3319,25 @@ class PuzzlePageState extends State<PuzzlePage> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Bu denemenin süre, hata ve ipucu bilgilerine göre hesaplanan puanı.',
+          Text(
+            AppLocalizations.of(context).sessionScoreDescription,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Colors.white60),
+            style: const TextStyle(fontSize: 12, color: Colors.white60),
           ),
           if (_isAuthenticated) ...[
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
               child: Divider(color: Colors.white12),
             ),
-            const Text(
-              'Liderlik tablosuna kaydedilen günlük puanın',
+            Text(
+              AppLocalizations.of(context).acceptedDailyScore,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Colors.white70),
+              style: const TextStyle(fontSize: 14, color: Colors.white70),
             ),
             const SizedBox(height: 8),
             if (_acceptedScore != null)
               Text(
-                '$_acceptedScore',
+                '${_acceptedScore?.round() ?? 0}',
                 style: const TextStyle(
                   fontSize: 34,
                   fontWeight: FontWeight.bold,
@@ -3133,16 +3345,16 @@ class PuzzlePageState extends State<PuzzlePage> {
                 ),
               )
             else
-              const Text(
-                'Puan bilgisi alınamadı',
+              Text(
+                AppLocalizations.of(context).scoreUnavailable,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: Colors.white60),
+                style: const TextStyle(fontSize: 14, color: Colors.white60),
               ),
             const SizedBox(height: 8),
             Text(
               _isReplay
-                  ? 'İlk günlük puanın korunuyor; bu tekrar denemesi liderlik tablosunu değiştirmedi.'
-                  : 'Bu, liderlik tablosuna kaydedilen ilk günlük puanındır.',
+                  ? AppLocalizations.of(context).replayScorePreserved
+                  : AppLocalizations.of(context).firstDailyScoreDescription,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: Colors.white54),
             ),
@@ -3161,36 +3373,38 @@ class PuzzlePageState extends State<PuzzlePage> {
       ),
       child: Column(
         children: [
-          const Align(
+          Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'Deneme İstatistikleri',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              AppLocalizations.of(context).attemptStatistics,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(height: 18),
           _buildStatisticRow(
             icon: Icons.timer_outlined,
-            label: 'Çözüm süresi',
+            label: AppLocalizations.of(context).solutionTime,
             value: _formatTime(_elapsedSeconds),
           ),
           const Divider(height: 24, color: Colors.white12),
           _buildStatisticRow(
             icon: Icons.close,
-            label: 'Yanlış hamle',
+            label: AppLocalizations.of(context).wrongMove,
             value: '$_wrongMoves',
           ),
           const Divider(height: 24, color: Colors.white12),
           _buildStatisticRow(
             icon: Icons.lightbulb_outline,
-            label: 'İpucu kullanımı',
-            value: _usedHint ? 'Kullanıldı' : 'Kullanılmadı',
+            label: AppLocalizations.of(context).hintUsage,
+            value: _usedHint
+                ? AppLocalizations.of(context).used
+                : AppLocalizations.of(context).notUsed,
           ),
           const Divider(height: 24, color: Colors.white12),
           _buildStatisticRow(
             icon: Icons.check_circle_outline,
-            label: 'Bulmaca durumu',
-            value: 'Tamamlandı',
+            label: AppLocalizations.of(context).puzzleStatus,
+            value: AppLocalizations.of(context).completed,
             valueColor: _primary,
           ),
         ],
@@ -3208,14 +3422,14 @@ class PuzzlePageState extends State<PuzzlePage> {
       ),
       child: Column(
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.error_outline, color: Colors.redAccent),
-              SizedBox(width: 8),
+              const Icon(Icons.error_outline, color: Colors.redAccent),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'İşlem tamamlanamadı',
-                  style: TextStyle(
+                  AppLocalizations.of(context).operationFailed,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: Colors.redAccent,
                   ),
@@ -3225,7 +3439,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           ),
           const SizedBox(height: 8),
           Text(
-            _submissionError!,
+            _failureMessage(_submissionError!),
             style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 12),
@@ -3234,7 +3448,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             child: ElevatedButton.icon(
               onPressed: _isSubmitting ? null : _loadTodayPuzzle,
               icon: const Icon(Icons.refresh),
-              label: const Text('Tekrar Dene'),
+              label: Text(AppLocalizations.of(context).retry),
             ),
           ),
         ],
@@ -3274,16 +3488,19 @@ class PuzzlePageState extends State<PuzzlePage> {
           children: [
             const Icon(Icons.error_outline, size: 56, color: Color(0xFFE69A91)),
             const SizedBox(height: 16),
-            const Text(
-              'Bulmaca yüklenemedi',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Text(
+              AppLocalizations.of(context).puzzleLoadFailed,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            SelectableText(_errorMessage!, textAlign: TextAlign.center),
+            SelectableText(
+              _failureMessage(_errorMessage!),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _loadTodayPuzzle,
-              child: const Text('Tekrar Dene'),
+              child: Text(AppLocalizations.of(context).retry),
             ),
           ],
         ),

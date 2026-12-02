@@ -1,3 +1,5 @@
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -8,26 +10,20 @@ import '../../../providers/auth_provider.dart';
 class PasswordManagementPage extends StatefulWidget {
   final bool hasPassword;
 
-  const PasswordManagementPage({
-    super.key,
-    required this.hasPassword,
-  });
+  const PasswordManagementPage({super.key, required this.hasPassword});
 
   @override
-  State<PasswordManagementPage> createState() =>
-      _PasswordManagementPageState();
+  State<PasswordManagementPage> createState() => _PasswordManagementPageState();
 }
 
-class _PasswordManagementPageState
-    extends State<PasswordManagementPage> {
+class _PasswordManagementPageState extends State<PasswordManagementPage> {
   final TextEditingController _currentPasswordController =
-  TextEditingController();
+      TextEditingController();
 
-  final TextEditingController _newPasswordController =
-  TextEditingController();
+  final TextEditingController _newPasswordController = TextEditingController();
 
   final TextEditingController _confirmPasswordController =
-  TextEditingController();
+      TextEditingController();
 
   bool _obscureCurrentPassword = true;
   bool _obscureNewPassword = true;
@@ -41,8 +37,9 @@ class _PasswordManagementPageState
     super.dispose();
   }
 
-  String get _pageTitle =>
-      widget.hasPassword ? 'Şifre Değiştir' : 'Şifre Belirle';
+  String get _pageTitle => widget.hasPassword
+      ? AppLocalizations.of(context).changePassword
+      : AppLocalizations.of(context).setPassword;
 
   Future<void> _submit() async {
     final currentPassword = _currentPasswordController.text;
@@ -50,22 +47,22 @@ class _PasswordManagementPageState
     final confirmPassword = _confirmPasswordController.text;
 
     if (widget.hasPassword && currentPassword.isEmpty) {
-      _showMessage('Mevcut şifreni girmelisin.');
+      _showMessage(AppLocalizations.of(context).currentPasswordRequired);
       return;
     }
 
     if (newPassword.length < 8 || newPassword.length > 128) {
-      _showMessage('Yeni şifre 8-128 karakter arasında olmalıdır.');
+      _showMessage(AppLocalizations.of(context).newPasswordLength);
       return;
     }
 
     if (confirmPassword != newPassword) {
-      _showMessage('Yeni şifreler birbiriyle eşleşmiyor.');
+      _showMessage(AppLocalizations.of(context).newPasswordsDoNotMatch);
       return;
     }
 
     if (widget.hasPassword && currentPassword == newPassword) {
-      _showMessage('Yeni şifren mevcut şifrenle aynı olamaz.');
+      _showMessage(AppLocalizations.of(context).newPasswordMustDiffer);
       return;
     }
 
@@ -74,18 +71,20 @@ class _PasswordManagementPageState
 
       final result = widget.hasPassword
           ? await authProvider.changePassword(
-        currentPassword: currentPassword,
-        newPassword: newPassword,
-      )
-          : await authProvider.setPassword(
-        newPassword: newPassword,
-      );
+              currentPassword: currentPassword,
+              newPassword: newPassword,
+            )
+          : await authProvider.setPassword(newPassword: newPassword);
 
       if (!mounted) return;
 
       if (!result.success) {
         _showMessage(
-          result.message ?? 'Şifre işlemi gerçekleştirilemedi.',
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            result,
+            fallback: AppLocalizations.of(context).passwordOperationFailed,
+          ),
         );
         return;
       }
@@ -94,8 +93,8 @@ class _PasswordManagementPageState
         SnackBar(
           content: Text(
             widget.hasPassword
-                ? 'Şifren değiştirildi. Lütfen yeniden giriş yap.'
-                : 'Şifren başarıyla oluşturuldu.',
+                ? AppLocalizations.of(context).passwordChangedSignInAgain
+                : AppLocalizations.of(context).passwordSetSuccess,
           ),
           backgroundColor: Colors.green,
         ),
@@ -109,61 +108,21 @@ class _PasswordManagementPageState
     } catch (error) {
       if (!mounted) return;
 
-      _showMessage('Şifre işlemi sırasında bir hata oluştu.');
+      _showMessage(AppLocalizations.of(context).passwordOperationError);
     }
   }
 
   String _getDioErrorMessage(DioException error) {
-    final responseData = error.response?.data;
-
-    if (responseData is Map) {
-      final message = responseData['message']?.toString();
-
-      if (message != null && message.isNotEmpty) {
-        return _translateErrorMessage(message);
-      }
-
-      final errors = responseData['errors'];
-
-      if (errors is List && errors.isNotEmpty) {
-        return errors.first.toString();
-      }
-    }
-
-    if (error.response?.statusCode == 401) {
-      return 'Mevcut şifren hatalı veya oturumun geçersiz.';
-    }
-
-    if (error.response?.statusCode == 400) {
-      return 'Gönderilen bilgiler geçersiz. Lütfen kontrol et.';
-    }
-
-    return 'Sunucuya ulaşılamadı. Lütfen tekrar dene.';
-  }
-
-  String _translateErrorMessage(String message) {
-    switch (message) {
-      case 'INVALID_CURRENT_PASSWORD':
-        return 'Mevcut şifren hatalı.';
-      case 'PASSWORD_ALREADY_SET':
-        return 'Hesabında zaten bir şifre bulunuyor.';
-      case 'PASSWORD_NOT_SET':
-        return 'Henüz hesabına bir şifre belirlenmemiş.';
-      case 'USER_NOT_FOUND':
-        return 'Kullanıcı hesabı bulunamadı.';
-      case 'INVALID_AUTHENTICATED_USER':
-        return 'Oturum bilgileri geçersiz. Tekrar giriş yap.';
-      default:
-        return message;
-    }
+    return ApiErrorLocalizer.exceptionMessage(
+      AppLocalizations.of(context),
+      error,
+      fallback: AppLocalizations.of(context).passwordOperationError,
+    );
   }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
     );
   }
 
@@ -184,9 +143,7 @@ class _PasswordManagementPageState
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
           onPressed: isLoading ? null : onVisibilityChanged,
-          icon: Icon(
-            obscureText ? Icons.visibility : Icons.visibility_off,
-          ),
+          icon: Icon(obscureText ? Icons.visibility : Icons.visibility_off),
         ),
         filled: true,
         fillColor: const Color(0xFF1B2923),
@@ -206,9 +163,7 @@ class _PasswordManagementPageState
       appBar: AppBar(
         title: Text(
           _pageTitle,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -239,8 +194,8 @@ class _PasswordManagementPageState
                   const SizedBox(height: 8),
                   Text(
                     widget.hasPassword
-                        ? 'Hesabının güvenliği için önce mevcut şifreni doğrula.'
-                        : 'Hesabına e-posta ve şifre ile de giriş yapabilmek için bir şifre oluştur.',
+                        ? AppLocalizations.of(context).changePasswordDescription
+                        : AppLocalizations.of(context).setPasswordDescription,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white70,
@@ -257,13 +212,12 @@ class _PasswordManagementPageState
             if (widget.hasPassword) ...[
               _buildPasswordField(
                 controller: _currentPasswordController,
-                label: 'Mevcut şifre',
+                label: AppLocalizations.of(context).currentPassword,
                 obscureText: _obscureCurrentPassword,
                 isLoading: isLoading,
                 onVisibilityChanged: () {
                   setState(() {
-                    _obscureCurrentPassword =
-                    !_obscureCurrentPassword;
+                    _obscureCurrentPassword = !_obscureCurrentPassword;
                   });
                 },
               ),
@@ -272,7 +226,7 @@ class _PasswordManagementPageState
 
             _buildPasswordField(
               controller: _newPasswordController,
-              label: 'Yeni şifre',
+              label: AppLocalizations.of(context).newPassword,
               obscureText: _obscureNewPassword,
               isLoading: isLoading,
               onVisibilityChanged: () {
@@ -286,25 +240,21 @@ class _PasswordManagementPageState
 
             _buildPasswordField(
               controller: _confirmPasswordController,
-              label: 'Yeni şifre tekrar',
+              label: AppLocalizations.of(context).confirmNewPassword,
               obscureText: _obscureConfirmPassword,
               isLoading: isLoading,
               onVisibilityChanged: () {
                 setState(() {
-                  _obscureConfirmPassword =
-                  !_obscureConfirmPassword;
+                  _obscureConfirmPassword = !_obscureConfirmPassword;
                 });
               },
             ),
 
             const SizedBox(height: 12),
 
-            const Text(
-              'Şifren en az 8, en fazla 128 karakter olmalıdır.',
-              style: TextStyle(
-                color: Colors.white54,
-                fontSize: 12,
-              ),
+            Text(
+              AppLocalizations.of(context).passwordLengthDescription,
+              style: TextStyle(color: Colors.white54, fontSize: 12),
             ),
 
             const SizedBox(height: 26),
@@ -315,12 +265,10 @@ class _PasswordManagementPageState
                 onPressed: isLoading ? null : _submit,
                 child: isLoading
                     ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                  ),
-                )
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : Text(_pageTitle),
               ),
             ),

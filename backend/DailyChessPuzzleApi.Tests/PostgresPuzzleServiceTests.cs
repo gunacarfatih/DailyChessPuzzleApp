@@ -67,7 +67,7 @@ public sealed class PostgresPuzzleServiceTests
             userId: null);
 
         Assert.True(completed.IsCompleted);
-        Assert.InRange(completed.Score!.Value, 0, 600);
+        Assert.InRange(completed.Score!.Value, 100m, 1000m);
 
         var replayedCompletion = await service.SubmitMoveAsync(
             new PuzzleMoveRequest
@@ -397,6 +397,46 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(
             1,
             await verificationContext.PuzzleGameSessions.CountAsync());
+
+        var progress = Assert.Single(
+            await verificationContext.ProfileProgress
+                .AsNoTracking()
+                .ToListAsync());
+
+        Assert.Equal(user.Id, progress.UserId);
+        Assert.Equal("daily", progress.Kind);
+        Assert.Equal(175, progress.Xp);
+        var streak = await verificationContext.UserStreaks.SingleAsync();
+        Assert.Equal(user.Id, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(progress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
+
+        var attempt = await verificationContext.PuzzleAttempts
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal(attempt.Id, progress.PuzzleAttemptId);
+
+        var achievements = await verificationContext.UserAchievements
+            .AsNoTracking()
+            .OrderBy(x => x.AchievementId)
+            .ToListAsync();
+
+        Assert.Equal(
+            new[] { "first_solve", "perfect_1" },
+            achievements.Select(x => x.AchievementId).ToArray());
+
+        Assert.All(achievements, achievement =>
+        {
+            Assert.Equal(user.Id, achievement.UserId);
+
+            Assert.Equal(
+                progress.CreatedAtUtc,
+                achievement.UnlockedAtUtc);
+        });
     }
 
     [PostgresFact]
@@ -457,23 +497,41 @@ public sealed class PostgresPuzzleServiceTests
 
         var userId = await SeedConcurrencyScenarioAsync(
             database,
-            "e2e4 e7e5 g1f3 b8c6");
+            dailyMoves: "e2e4 e7e5 g1f3 b8c6");
 
         var sessionId = await StartRegisteredSessionAsync(
             database,
             userId);
 
+        var hintAccepted = false;
+
         await RunConcurrentlyAsync(
             database,
-            service => service.UseHintAsync(
-                sessionId,
-                userId,
-                null),
+            async service =>
+            {
+                try
+                {
+                    var response = await service.UseHintAsync(
+                        sessionId,
+                        userId,
+                        null);
+
+                    hintAccepted = true;
+
+                    return response;
+                }
+                catch (AppException exception)
+                    when (exception.Message == "ANIMATION_IN_PROGRESS")
+                {
+                    return null!;
+                }
+            },
             service => service.SubmitMoveAsync(
                 new PuzzleMoveRequest
                 {
                     SessionId = sessionId,
-                    Uci = "e7e5"
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
                 },
                 userId));
 
@@ -483,7 +541,7 @@ public sealed class PostgresPuzzleServiceTests
             .AsNoTracking()
             .SingleAsync(x => x.Id == sessionId);
 
-        Assert.True(session.UsedHint);
+        Assert.Equal(hintAccepted, session.UsedHint);
         Assert.False(session.IsCompleted);
         Assert.Equal(3, session.CurrentMoveIndex);
         Assert.Equal(0, session.WrongMoves);
@@ -646,6 +704,62 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(
             8,
             await context.LeaderboardCacheOutboxDeliveries.CountAsync());
+
+        var progress = await context.ProfileProgress
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, progress.Count);
+
+        var dailyProgress = Assert.Single(
+            progress, x => x.Kind == "daily");
+
+        var bonusProgress = Assert.Single(
+            progress, x => x.Kind == "bonus");
+
+        Assert.Equal(175, dailyProgress.Xp);
+        var streak = await context.UserStreaks.SingleAsync();
+        Assert.Equal(userId, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(dailyProgress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
+        Assert.Equal(200, bonusProgress.Xp);
+        Assert.Equal(375, progress.Sum(x => x.Xp));
+
+        Assert.Equal(
+            bonusAttempt.Id,
+            bonusProgress.PuzzleAttemptId);
+
+        var achievements = await context.UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.AchievementId)
+            .ToListAsync();
+
+        Assert.Equal(
+            new[]
+            {
+        "bonus_1",
+        "first_solve",
+        "hard_1",
+        "perfect_1"
+            },
+            achievements.Select(x => x.AchievementId).ToArray());
+
+        Assert.All(achievements, achievement =>
+        {
+            var expectedTime =
+                achievement.AchievementId is "bonus_1" or "hard_1"
+                    ? bonusProgress.CreatedAtUtc
+                    : dailyProgress.CreatedAtUtc;
+
+            Assert.Equal(
+                expectedTime,
+                achievement.UnlockedAtUtc);
+        });
     }
 
     [PostgresFact]
@@ -792,7 +906,7 @@ public sealed class PostgresPuzzleServiceTests
         await using var database = await PostgresTestDatabase.CreateAsync();
         var userId = await SeedConcurrencyScenarioAsync(database);
         await CompleteRegisteredDailyPuzzleAsync(database, userId);
-        int originalScore;
+        decimal originalScore;
         int originalSeconds;
         await using (var context = database.CreateContext())
         {
@@ -1175,7 +1289,7 @@ public sealed class PostgresPuzzleServiceTests
                 assignment.StartedAtUtc);
         }
 
-        int bonusScore;
+        decimal bonusScore;
 
         await using (var context = database.CreateContext())
         {
@@ -1361,7 +1475,7 @@ public sealed class PostgresPuzzleServiceTests
 
         await SetTestCountryAsync(database, userId, "DE");
 
-        int originalBonusScore;
+        decimal originalBonusScore;
 
         await using (var context = database.CreateContext())
         {
@@ -1488,6 +1602,1241 @@ public sealed class PostgresPuzzleServiceTests
         Assert.DoesNotContain(
             deliveries,
             x => x.CountryCode == "GB");
+    }
+
+
+    [PostgresFact]
+    public async Task Registered_daily_completion_unlocks_expected_achievements()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        await CompleteRegisteredDailyPuzzleAsync(
+            database,
+            userId);
+
+        await using var context = database.CreateContext();
+
+        var achievements = await context.UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.AchievementId)
+            .ToListAsync();
+
+        Assert.Equal(
+            new[] { "first_solve", "perfect_1" },
+            achievements.Select(x => x.AchievementId).ToArray());
+
+        var progress = Assert.Single(
+            await context.ProfileProgress
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToListAsync());
+
+        Assert.Equal("daily", progress.Kind);
+        Assert.Equal(175, progress.Xp);
+        var streak = await context.UserStreaks.SingleAsync();
+        Assert.Equal(userId, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(progress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
+
+        Assert.All(achievements, achievement =>
+        {
+            Assert.Equal(
+                progress.CreatedAtUtc,
+                achievement.UnlockedAtUtc);
+        });
+    }
+
+
+    [PostgresFact]
+    public async Task Registered_bonus_completion_unlocks_expected_achievements()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        await CompleteRegisteredDailyPuzzleAsync(
+            database,
+            userId);
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var bonus = await service.StartBonusAsync(userId);
+
+            Assert.True(bonus.IsEligible);
+
+            var move = await service.SubmitBonusMoveAsync(
+                new PuzzleMoveRequest
+                {
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
+                },
+                userId);
+
+            Assert.True(move.IsSolved);
+
+            var result =
+                await service.SubmitBonusAsync(userId);
+
+            Assert.True(result.IsCompleted);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        var achievements = await verificationContext
+            .UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.AchievementId)
+            .ToListAsync();
+
+        Assert.Equal(
+            new[]
+            {
+            "bonus_1",
+            "first_solve",
+            "hard_1",
+            "perfect_1"
+            },
+            achievements.Select(x => x.AchievementId).ToArray());
+
+        var progress = await verificationContext
+            .ProfileProgress
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, progress.Count);
+
+        var daily = Assert.Single(
+            progress, x => x.Kind == "daily");
+
+        var bonusProgress = Assert.Single(
+            progress, x => x.Kind == "bonus");
+
+        Assert.Equal(175, daily.Xp);
+        Assert.Equal(200, bonusProgress.Xp);
+        Assert.Equal(375, progress.Sum(x => x.Xp));
+
+        Assert.All(achievements, achievement =>
+        {
+            var expectedTime =
+                achievement.AchievementId is "bonus_1" or "hard_1"
+                    ? bonusProgress.CreatedAtUtc
+                    : daily.CreatedAtUtc;
+
+            Assert.Equal(
+                expectedTime,
+                achievement.UnlockedAtUtc);
+        });
+    }
+
+    [PostgresFact]
+    public async Task Guest_completion_does_not_award_profile_progress_or_achievements()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        await database.SeedDailyPuzzleAsync(
+            PuzzleAudience.Guest);
+
+        const string clientId = "guest-achievement-test";
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var session = await service.StartSessionAsync(
+                null,
+                clientId);
+
+            Assert.NotNull(session.SessionId);
+
+            var result = await service.SubmitMoveAsync(
+                new PuzzleMoveRequest
+                {
+                    SessionId = session.SessionId,
+                    ClientId = clientId,
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
+                },
+                userId: null);
+
+            Assert.True(result.IsCompleted);
+            Assert.NotNull(result.Score);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        var attempt = Assert.Single(
+            await verificationContext.PuzzleAttempts
+                .AsNoTracking()
+                .ToListAsync());
+
+        Assert.Null(attempt.UserId);
+        Assert.Empty(await verificationContext.UserStreaks.ToListAsync());
+
+        Assert.Empty(
+            await verificationContext.ProfileProgress
+                .AsNoTracking()
+                .ToListAsync());
+
+        Assert.Empty(
+            await verificationContext.UserAchievements
+                .AsNoTracking()
+                .ToListAsync());
+    }
+
+    [PostgresFact]
+    public async Task Repeated_daily_completion_preserves_original_achievements()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        var sessionId =
+            await StartRegisteredSessionAsync(database, userId);
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var result = await service.SubmitMoveAsync(
+                new PuzzleMoveRequest
+                {
+                    SessionId = sessionId,
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
+                },
+                userId);
+
+            Assert.True(result.IsCompleted);
+        }
+
+        Dictionary<string, DateTime> originalAchievements;
+
+        await using (var context = database.CreateContext())
+        {
+            originalAchievements = await context.UserAchievements
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToDictionaryAsync(
+                    x => x.AchievementId,
+                    x => x.UnlockedAtUtc);
+
+            Assert.Equal(2, originalAchievements.Count);
+            Assert.Contains("first_solve", originalAchievements.Keys);
+            Assert.Contains("perfect_1", originalAchievements.Keys);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var repeated = await service.SubmitMoveAsync(
+                new PuzzleMoveRequest
+                {
+                    SessionId = sessionId,
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
+                },
+                userId);
+
+            Assert.True(repeated.IsCompleted);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        var finalAchievements = await verificationContext
+            .UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, finalAchievements.Count);
+
+        Assert.All(finalAchievements, achievement =>
+        {
+            Assert.True(
+                originalAchievements.ContainsKey(
+                    achievement.AchievementId));
+
+            Assert.Equal(
+                originalAchievements[achievement.AchievementId],
+                achievement.UnlockedAtUtc);
+        });
+
+        var attempt = Assert.Single(
+            await verificationContext.PuzzleAttempts
+                .AsNoTracking()
+                .ToListAsync());
+
+        var progress = Assert.Single(
+            await verificationContext.ProfileProgress
+                .AsNoTracking()
+                .ToListAsync());
+
+        Assert.Equal(userId, progress.UserId);
+        Assert.Equal(attempt.Id, progress.PuzzleAttemptId);
+        Assert.Equal("daily", progress.Kind);
+        Assert.Equal(175, progress.Xp);
+        var streak = await verificationContext.UserStreaks.SingleAsync();
+        Assert.Equal(userId, streak.UserId);
+        Assert.Equal(1, streak.CurrentStreak);
+        Assert.Equal(1, streak.BestStreak);
+        Assert.Equal(progress.PlayedOn, streak.LastSolvedOn);
+        Assert.Null(streak.SevenDayRewardedAtUtc);
+        Assert.Null(streak.ThirtyDayRewardedAtUtc);
+    }
+
+    [PostgresFact]
+    public async Task Repeated_bonus_submission_preserves_original_achievements()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        await CompleteRegisteredDailyPuzzleAsync(
+            database,
+            userId);
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var bonus = await service.StartBonusAsync(userId);
+
+            Assert.True(bonus.IsEligible);
+
+            var move = await service.SubmitBonusMoveAsync(
+                new PuzzleMoveRequest
+                {
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
+                },
+                userId);
+
+            Assert.True(move.IsSolved);
+
+            var result = await service.SubmitBonusAsync(userId);
+
+            Assert.True(result.IsCompleted);
+        }
+
+        Dictionary<string, DateTime> originalAchievements;
+
+        await using (var context = database.CreateContext())
+        {
+            originalAchievements = await context.UserAchievements
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToDictionaryAsync(
+                    x => x.AchievementId,
+                    x => x.UnlockedAtUtc);
+
+            Assert.Equal(4, originalAchievements.Count);
+
+            Assert.Contains("first_solve", originalAchievements.Keys);
+            Assert.Contains("perfect_1", originalAchievements.Keys);
+            Assert.Contains("bonus_1", originalAchievements.Keys);
+            Assert.Contains("hard_1", originalAchievements.Keys);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var repeated = await service.SubmitBonusAsync(userId);
+
+            Assert.True(repeated.IsCompleted);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        var finalAchievements = await verificationContext
+            .UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(4, finalAchievements.Count);
+
+        Assert.All(finalAchievements, achievement =>
+        {
+            Assert.True(
+                originalAchievements.ContainsKey(
+                    achievement.AchievementId));
+
+            Assert.Equal(
+                originalAchievements[achievement.AchievementId],
+                achievement.UnlockedAtUtc);
+        });
+
+        var attempts = await verificationContext.PuzzleAttempts
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, attempts.Count);
+
+        var progress = await verificationContext.ProfileProgress
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, progress.Count);
+
+        var dailyProgress = Assert.Single(
+            progress, x => x.Kind == "daily");
+
+        var bonusProgress = Assert.Single(
+            progress, x => x.Kind == "bonus");
+
+        Assert.Equal(175, dailyProgress.Xp);
+        Assert.Equal(200, bonusProgress.Xp);
+        Assert.Equal(375, progress.Sum(x => x.Xp));
+    }
+
+    [PostgresFact]
+    public async Task New_daily_session_does_not_award_duplicate_xp_or_achievements()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        var firstSessionId =
+            await StartRegisteredSessionAsync(database, userId);
+
+        await using (var context = database.CreateContext())
+        {
+            var result = await CreateService(context)
+                .SubmitMoveAsync(
+                    new PuzzleMoveRequest
+                    {
+                        SessionId = firstSessionId,
+                        Uci = "e7e5",
+                        ExpectedMoveIndex = 1
+                    },
+                    userId);
+
+            Assert.True(result.IsCompleted);
+            Assert.NotNull(result.Score);
+        }
+
+        Dictionary<string, DateTime> originalAchievements;
+
+        await using (var context = database.CreateContext())
+        {
+            originalAchievements = await context.UserAchievements
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToDictionaryAsync(
+                    x => x.AchievementId,
+                    x => x.UnlockedAtUtc);
+
+            Assert.Equal(2, originalAchievements.Count);
+        }
+
+        var secondSessionId =
+            await StartRegisteredSessionAsync(database, userId);
+
+        Assert.NotEqual(firstSessionId, secondSessionId);
+
+        await using (var context = database.CreateContext())
+        {
+            var result = await CreateService(context)
+                .SubmitMoveAsync(
+                    new PuzzleMoveRequest
+                    {
+                        SessionId = secondSessionId,
+                        Uci = "e7e5",
+                        ExpectedMoveIndex = 1
+                    },
+                    userId);
+
+            Assert.True(result.IsCompleted);
+            Assert.NotNull(result.Score);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        var sessions = await verificationContext.PuzzleGameSessions
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, sessions.Count);
+
+        Assert.All(sessions, session =>
+            Assert.True(session.IsCompleted));
+
+        var attempt = Assert.Single(
+            await verificationContext.PuzzleAttempts
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToListAsync());
+
+        var progress = Assert.Single(
+            await verificationContext.ProfileProgress
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToListAsync());
+
+        Assert.Equal(attempt.Id, progress.PuzzleAttemptId);
+        Assert.Equal(175, progress.Xp);
+
+        var achievements = await verificationContext.UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, achievements.Count);
+
+        Assert.All(achievements, achievement =>
+        {
+            Assert.True(
+                originalAchievements.ContainsKey(
+                    achievement.AchievementId));
+
+            Assert.Equal(
+                originalAchievements[achievement.AchievementId],
+                achievement.UnlockedAtUtc);
+        });
+
+        Assert.Equal(
+            1,
+            await verificationContext.LeaderboardCacheOutboxes
+                .CountAsync());
+
+        Assert.Equal(
+            1,
+            await verificationContext.BonusPuzzleAssignments
+                .CountAsync());
+    }
+
+    [PostgresFact]
+    public async Task Achievement_insert_failure_rolls_back_daily_completion()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        var sessionId =
+            await StartRegisteredSessionAsync(database, userId);
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                """
+            CREATE FUNCTION reject_achievement_insert()
+            RETURNS trigger
+            LANGUAGE plpgsql
+            AS $$
+            BEGIN
+                RAISE EXCEPTION 'TEST_ACHIEVEMENT_INSERT_FAILURE';
+            END;
+            $$;
+
+            CREATE TRIGGER reject_achievement_insert_trigger
+            BEFORE INSERT ON "UserAchievements"
+            FOR EACH ROW
+            EXECUTE FUNCTION reject_achievement_insert();
+            """);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var exception =
+                await Assert.ThrowsAsync<DbUpdateException>(
+                    () => service.SubmitMoveAsync(
+                        new PuzzleMoveRequest
+                        {
+                            SessionId = sessionId,
+                            Uci = "e7e5",
+                            ExpectedMoveIndex = 1
+                        },
+                        userId));
+
+            var postgresException =
+                Assert.IsType<PostgresException>(
+                    exception.InnerException);
+
+            Assert.Equal(
+                "TEST_ACHIEVEMENT_INSERT_FAILURE",
+                postgresException.MessageText);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            Assert.Empty(
+                await context.PuzzleAttempts.ToListAsync());
+
+            Assert.Empty(
+                await context.ProfileProgress.ToListAsync());
+            Assert.Empty(await context.UserStreaks.ToListAsync());
+
+            Assert.Empty(
+                await context.UserAchievements.ToListAsync());
+
+            Assert.Empty(
+                await context.LeaderboardCacheOutboxes.ToListAsync());
+
+            Assert.Empty(
+                await context.LeaderboardCacheOutboxDeliveries
+                    .ToListAsync());
+
+            Assert.Empty(
+                await context.BonusPuzzleAssignments.ToListAsync());
+
+            var session = await context.PuzzleGameSessions
+                .AsNoTracking()
+                .SingleAsync(x => x.Id == sessionId);
+
+            Assert.False(session.IsCompleted);
+            Assert.Null(session.CompletedAtUtc);
+            Assert.Equal(1, session.CurrentMoveIndex);
+            Assert.Equal(0, session.WrongMoves);
+
+            await context.Database.ExecuteSqlRawAsync(
+                """
+            DROP TRIGGER reject_achievement_insert_trigger
+            ON "UserAchievements";
+
+            DROP FUNCTION reject_achievement_insert();
+            """);
+        }
+
+        // Retry after removing the database failure.
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var result = await service.SubmitMoveAsync(
+                new PuzzleMoveRequest
+                {
+                    SessionId = sessionId,
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
+                },
+                userId);
+
+            Assert.True(result.IsCompleted);
+            Assert.NotNull(result.Score);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        var attempt = Assert.Single(
+            await verificationContext.PuzzleAttempts
+                .AsNoTracking()
+                .ToListAsync());
+
+        var progress = Assert.Single(
+            await verificationContext.ProfileProgress
+                .AsNoTracking()
+                .ToListAsync());
+
+        Assert.Equal(attempt.Id, progress.PuzzleAttemptId);
+        Assert.Equal(175, progress.Xp);
+
+        var achievements = await verificationContext
+            .UserAchievements
+            .AsNoTracking()
+            .OrderBy(x => x.AchievementId)
+            .ToListAsync();
+
+        Assert.Equal(
+            new[] { "first_solve", "perfect_1" },
+            achievements.Select(x => x.AchievementId).ToArray());
+
+        Assert.Equal(
+            1,
+            await verificationContext.LeaderboardCacheOutboxes
+                .CountAsync());
+
+        Assert.Equal(
+            4,
+            await verificationContext.LeaderboardCacheOutboxDeliveries
+                .CountAsync());
+
+        Assert.Equal(
+            1,
+            await verificationContext.BonusPuzzleAssignments
+                .CountAsync());
+
+        var completedSession =
+            await verificationContext.PuzzleGameSessions
+                .AsNoTracking()
+                .SingleAsync(x => x.Id == sessionId);
+
+        Assert.True(completedSession.IsCompleted);
+    }
+
+    [PostgresFact]
+    public async Task Achievement_insert_failure_rolls_back_bonus_completion()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        await CompleteRegisteredDailyPuzzleAsync(
+            database,
+            userId);
+
+        Dictionary<string, DateTime> originalAchievements;
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var bonus = await service.StartBonusAsync(userId);
+
+            Assert.True(bonus.IsEligible);
+
+            var move = await service.SubmitBonusMoveAsync(
+                new PuzzleMoveRequest
+                {
+                    Uci = "e7e5",
+                    ExpectedMoveIndex = 1
+                },
+                userId);
+
+            Assert.True(move.IsSolved);
+
+            originalAchievements = await context.UserAchievements
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToDictionaryAsync(
+                    x => x.AchievementId,
+                    x => x.UnlockedAtUtc);
+
+            Assert.Equal(2, originalAchievements.Count);
+
+            await context.Database.ExecuteSqlRawAsync(
+                """
+            CREATE FUNCTION reject_bonus_achievement_insert()
+            RETURNS trigger
+            LANGUAGE plpgsql
+            AS $$
+            BEGIN
+                RAISE EXCEPTION 'TEST_BONUS_ACHIEVEMENT_FAILURE';
+            END;
+            $$;
+
+            CREATE TRIGGER reject_bonus_achievement_trigger
+            BEFORE INSERT ON "UserAchievements"
+            FOR EACH ROW
+            EXECUTE FUNCTION reject_bonus_achievement_insert();
+            """);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            var service = CreateService(context);
+
+            var exception =
+                await Assert.ThrowsAsync<DbUpdateException>(
+                    () => service.SubmitBonusAsync(userId));
+
+            var postgresException =
+                Assert.IsType<PostgresException>(
+                    exception.InnerException);
+
+            Assert.Equal(
+                "TEST_BONUS_ACHIEVEMENT_FAILURE",
+                postgresException.MessageText);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            Assert.Single(
+                await context.PuzzleAttempts.ToListAsync());
+
+            var progress = Assert.Single(
+                await context.ProfileProgress
+                    .AsNoTracking()
+                    .ToListAsync());
+
+            Assert.Equal("daily", progress.Kind);
+            Assert.Equal(175, progress.Xp);
+
+            var achievements = await context.UserAchievements
+                .AsNoTracking()
+                .ToListAsync();
+
+            Assert.Equal(2, achievements.Count);
+
+            Assert.All(achievements, achievement =>
+            {
+                Assert.True(
+                    originalAchievements.ContainsKey(
+                        achievement.AchievementId));
+
+                Assert.Equal(
+                    originalAchievements[achievement.AchievementId],
+                    achievement.UnlockedAtUtc);
+            });
+
+            var assignment = await context.BonusPuzzleAssignments
+                .AsNoTracking()
+                .SingleAsync(x => x.UserId == userId);
+
+            Assert.False(assignment.IsCompleted);
+            Assert.Null(assignment.PuzzleAttemptId);
+
+            Assert.Equal(
+                1,
+                await context.LeaderboardCacheOutboxes
+                    .CountAsync());
+
+            Assert.Equal(
+                4,
+                await context.LeaderboardCacheOutboxDeliveries
+                    .CountAsync());
+
+            await context.Database.ExecuteSqlRawAsync(
+                """
+            DROP TRIGGER reject_bonus_achievement_trigger
+            ON "UserAchievements";
+
+            DROP FUNCTION reject_bonus_achievement_insert();
+            """);
+        }
+
+        // Retry after removing the database failure.
+        await using (var context = database.CreateContext())
+        {
+            var result = await CreateService(context)
+                .SubmitBonusAsync(userId);
+
+            Assert.True(result.IsCompleted);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        Assert.Equal(
+            2,
+            await verificationContext.PuzzleAttempts.CountAsync());
+
+        var finalProgress = await verificationContext
+            .ProfileProgress
+            .AsNoTracking()
+            .ToListAsync();
+
+        Assert.Equal(2, finalProgress.Count);
+        Assert.Equal(375, finalProgress.Sum(x => x.Xp));
+
+        var finalAchievements = await verificationContext
+            .UserAchievements
+            .AsNoTracking()
+            .OrderBy(x => x.AchievementId)
+            .ToListAsync();
+
+        Assert.Equal(
+            new[]
+            {
+            "bonus_1",
+            "first_solve",
+            "hard_1",
+            "perfect_1"
+            },
+            finalAchievements
+                .Select(x => x.AchievementId)
+                .ToArray());
+
+        Assert.All(
+            finalAchievements.Where(
+                x => originalAchievements.ContainsKey(x.AchievementId)),
+            achievement =>
+            {
+                Assert.Equal(
+                    originalAchievements[achievement.AchievementId],
+                    achievement.UnlockedAtUtc);
+            });
+
+        var finalAssignment = await verificationContext
+            .BonusPuzzleAssignments
+            .AsNoTracking()
+            .SingleAsync(x => x.UserId == userId);
+
+        Assert.True(finalAssignment.IsCompleted);
+        Assert.NotNull(finalAssignment.PuzzleAttemptId);
+
+        var bonusProgress = Assert.Single(
+            finalProgress, x => x.Kind == "bonus");
+
+        Assert.Equal(200, bonusProgress.Xp);
+
+        Assert.Equal(
+            finalAssignment.PuzzleAttemptId,
+            bonusProgress.PuzzleAttemptId);
+
+        Assert.Equal(
+            2,
+            await verificationContext.LeaderboardCacheOutboxes
+                .CountAsync());
+
+        Assert.Equal(
+            8,
+            await verificationContext.LeaderboardCacheOutboxDeliveries
+                .CountAsync());
+    }
+
+    [PostgresFact]
+    public async Task Unlocked_achievements_remain_after_progress_is_removed()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        await CompleteRegisteredDailyPuzzleAsync(
+            database,
+            userId);
+
+        Dictionary<string, DateTime> originalAchievements;
+
+        await using (var context = database.CreateContext())
+        {
+            originalAchievements = await context.UserAchievements
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToDictionaryAsync(
+                    x => x.AchievementId,
+                    x => x.UnlockedAtUtc);
+
+            Assert.Equal(2, originalAchievements.Count);
+
+            Assert.Contains(
+                "first_solve",
+                originalAchievements.Keys);
+
+            Assert.Contains(
+                "perfect_1",
+                originalAchievements.Keys);
+
+            var progress = Assert.Single(
+                await context.ProfileProgress
+                    .Where(x => x.UserId == userId)
+                    .ToListAsync());
+
+            Assert.Equal(175, progress.Xp);
+
+            // Simulate a correction of historical progress.
+            context.ProfileProgress.Remove(progress);
+
+            await context.SaveChangesAsync();
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        Assert.Empty(
+            await verificationContext.ProfileProgress
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToListAsync());
+
+        var achievements = await verificationContext
+            .UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .OrderBy(x => x.AchievementId)
+            .ToListAsync();
+
+        Assert.Equal(
+            new[] { "first_solve", "perfect_1" },
+            achievements.Select(x => x.AchievementId).ToArray());
+
+        Assert.All(achievements, achievement =>
+        {
+            Assert.Equal(userId, achievement.UserId);
+
+            Assert.Equal(
+                originalAchievements[achievement.AchievementId],
+                achievement.UnlockedAtUtc);
+        });
+
+        Assert.Single(
+            await verificationContext.PuzzleAttempts
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .ToListAsync());
+    }
+
+    [PostgresFact]
+    public async Task Database_rejects_duplicate_user_achievement()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var userId =
+            await SeedConcurrencyScenarioAsync(database);
+
+        await CompleteRegisteredDailyPuzzleAsync(
+            database,
+            userId);
+
+        DateTime originalUnlockedAtUtc;
+
+        await using (var context = database.CreateContext())
+        {
+            var originalAchievement = await context.UserAchievements
+                .AsNoTracking()
+                .SingleAsync(x =>
+                    x.UserId == userId &&
+                    x.AchievementId == "first_solve");
+
+            originalUnlockedAtUtc =
+                originalAchievement.UnlockedAtUtc;
+
+            context.UserAchievements.Add(new UserAchievement
+            {
+                UserId = userId,
+                AchievementId = "first_solve",
+                UnlockedAtUtc = originalUnlockedAtUtc.AddMinutes(1)
+            });
+
+            var exception =
+                await Assert.ThrowsAsync<DbUpdateException>(
+                    () => context.SaveChangesAsync());
+
+            var postgresException =
+                Assert.IsType<PostgresException>(
+                    exception.InnerException);
+
+            Assert.Equal(
+                PostgresErrorCodes.UniqueViolation,
+                postgresException.SqlState);
+
+            Assert.Equal(
+                "IX_UserAchievements_UserId_AchievementId",
+                postgresException.ConstraintName);
+        }
+
+        await using var verificationContext =
+            database.CreateContext();
+
+        var achievements = await verificationContext
+            .UserAchievements
+            .AsNoTracking()
+            .Where(x => x.UserId == userId)
+            .ToListAsync();
+
+        Assert.Equal(2, achievements.Count);
+
+        var firstSolve = Assert.Single(
+            achievements, x => x.AchievementId == "first_solve");
+
+        Assert.Equal(
+            originalUnlockedAtUtc,
+            firstSolve.UnlockedAtUtc);
+
+        Assert.Single(
+            achievements, x => x.AchievementId == "perfect_1");
+    }
+
+
+    [PostgresFact]
+    public async Task Daily_completion_awards_seven_day_reward_at_first_threshold()
+    {
+        await VerifyFirstStreakRewardAsync(7, 100);
+    }
+
+    [PostgresFact]
+    public async Task Daily_completion_awards_thirty_day_reward_at_first_threshold()
+    {
+        await VerifyFirstStreakRewardAsync(30, 600);
+    }
+
+    private static async Task VerifyFirstStreakRewardAsync(int threshold, int expectedReward)
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var userId = await SeedConcurrencyScenarioAsync(database);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        await SeedHistoricalStreakAsync(database, userId,
+            today.AddDays(1 - threshold), threshold - 1);
+        DateTime? originalSeven;
+        await using (var context = database.CreateContext())
+        {
+            var before = await context.UserStreaks.AsNoTracking().SingleAsync();
+            Assert.Equal(threshold - 1, before.BestStreak);
+            Assert.Equal(threshold == 7 ? 0 : 100, UserStreakService.GetRewardXp(before));
+            originalSeven = before.SevenDayRewardedAtUtc;
+            Assert.Null(before.ThirtyDayRewardedAtUtc);
+        }
+        await CompleteRegisteredDailyPuzzleAsync(database, userId);
+        await using var verification = database.CreateContext();
+        var streak = await verification.UserStreaks.AsNoTracking().SingleAsync();
+        var progress = await verification.ProfileProgress.AsNoTracking()
+            .SingleAsync(x => x.UserId == userId && x.PlayedOn == today);
+        Assert.Equal(threshold, streak.CurrentStreak);
+        Assert.Equal(threshold, streak.BestStreak);
+        Assert.Equal(expectedReward, UserStreakService.GetRewardXp(streak));
+        if (threshold == 7)
+        {
+            Assert.Equal(progress.CreatedAtUtc, streak.SevenDayRewardedAtUtc);
+            Assert.Null(streak.ThirtyDayRewardedAtUtc);
+        }
+        else
+        {
+            Assert.Equal(originalSeven, streak.SevenDayRewardedAtUtc);
+            Assert.Equal(progress.CreatedAtUtc, streak.ThirtyDayRewardedAtUtc);
+        }
+    }
+
+
+    [PostgresFact]
+    public async Task Seven_day_reward_is_awarded_once_across_separate_streaks()
+    {
+        await VerifyStreakRewardAsync(7, 100);
+    }
+
+    [PostgresFact]
+    public async Task Thirty_day_reward_is_awarded_once_across_separate_streaks()
+    {
+        await VerifyStreakRewardAsync(30, 600);
+    }
+
+    private static async Task VerifyStreakRewardAsync(int threshold, int rewardXp)
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var userId = await SeedConcurrencyScenarioAsync(database);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // First streak ends before the second streak begins, leaving a gap.
+        var firstEnd = today.AddDays(-threshold - 2);
+        await SeedHistoricalStreakAsync(database, userId,
+            firstEnd.AddDays(1 - threshold), threshold);
+
+        DateTime? sevenReward;
+        DateTime? thirtyReward;
+        await using (var context = database.CreateContext())
+        {
+            var streak = await context.UserStreaks.AsNoTracking()
+                .SingleAsync(x => x.UserId == userId);
+            Assert.Equal(threshold, streak.BestStreak);
+            Assert.Equal(0, UserStreakService.GetCurrentStreak(streak, today));
+            Assert.Equal(rewardXp, UserStreakService.GetRewardXp(streak));
+            sevenReward = streak.SevenDayRewardedAtUtc;
+            thirtyReward = streak.ThirtyDayRewardedAtUtc;
+            Assert.NotNull(sevenReward);
+            if (threshold == 30)
+                Assert.NotNull(thirtyReward);
+            else
+                Assert.Null(thirtyReward);
+        }
+
+        await SeedHistoricalStreakAsync(database, userId,
+            today.AddDays(1 - threshold), threshold - 1);
+
+        await using (var context = database.CreateContext())
+        {
+            var streak = await context.UserStreaks.AsNoTracking()
+                .SingleAsync(x => x.UserId == userId);
+            Assert.Equal(threshold - 1, UserStreakService.GetCurrentStreak(streak, today));
+            Assert.Equal(rewardXp, UserStreakService.GetRewardXp(streak));
+            Assert.Equal(sevenReward, streak.SevenDayRewardedAtUtc);
+            Assert.Equal(thirtyReward, streak.ThirtyDayRewardedAtUtc);
+        }
+
+        // Complete the second streak through the actual daily puzzle flow.
+        await CompleteRegisteredDailyPuzzleAsync(database, userId);
+        // A fresh session on the same day must not award XP again.
+        await CompleteRegisteredDailyPuzzleAsync(database, userId);
+
+        await using var verification = database.CreateContext();
+        var finalStreak = await verification.UserStreaks.AsNoTracking()
+            .SingleAsync(x => x.UserId == userId);
+        Assert.Equal(threshold, finalStreak.CurrentStreak);
+        Assert.Equal(threshold, finalStreak.BestStreak);
+        Assert.Equal(today, finalStreak.LastSolvedOn);
+        Assert.Equal(sevenReward, finalStreak.SevenDayRewardedAtUtc);
+        Assert.Equal(thirtyReward, finalStreak.ThirtyDayRewardedAtUtc);
+        Assert.Equal(rewardXp, UserStreakService.GetRewardXp(finalStreak));
+
+        var rows = await verification.ProfileProgress.AsNoTracking()
+            .Where(x => x.UserId == userId).ToListAsync();
+        Assert.Equal(threshold * 2, rows.Count);
+        Assert.Single(rows, x => x.PlayedOn == today);
+        Assert.Equal(threshold * 2 * 175, rows.Sum(x => x.Xp));
+    }
+
+    private static async Task SeedHistoricalStreakAsync(
+        PostgresTestDatabase database, int userId, DateOnly start, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var day = start.AddDays(i);
+            var completedAt = day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
+            await using var context = database.CreateContext();
+            await using var transaction = await context.Database.BeginTransactionAsync();
+            // Match the production lock order before updating profile state.
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"""SELECT "Id" FROM "Users" WHERE "Id" = {userId} FOR UPDATE""");
+            var puzzle = CreatePuzzle($"streak-history-{day:yyyyMMdd}", 1200);
+            context.Puzzles.Add(puzzle);
+            await context.SaveChangesAsync();
+            var attempt = new PuzzleAttempt
+            {
+                UserId = userId,
+                PuzzleId = puzzle.Id,
+                PlayedOn = day,
+                SubmittedAtUtc = completedAt,
+                Seconds = 10,
+                WrongMoves = 0,
+                UsedHint = false,
+                Score = 500m
+            };
+            context.PuzzleAttempts.Add(attempt);
+            await context.SaveChangesAsync();
+            context.ProfileProgress.Add(new ProfileProgress
+            {
+                UserId = userId,
+                PuzzleAttemptId = attempt.Id,
+                Kind = "daily",
+                Xp = 175,
+                DifficultyBonus = 25,
+                WrongMoves = 0,
+                UsedHint = false,
+                PlayedOn = day,
+                CreatedAtUtc = completedAt
+            });
+            await context.SaveChangesAsync();
+            await UserStreakService.UpdateAsync(context, userId, completedAt, CancellationToken.None);
+            await transaction.CommitAsync();
+        }
     }
 
     // ---------------------------------------------------------

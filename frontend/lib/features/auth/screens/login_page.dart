@@ -1,3 +1,6 @@
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,12 +16,9 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  final TextEditingController _emailController = TextEditingController();
 
-  final TextEditingController _emailController =
-  TextEditingController();
-
-  final TextEditingController _passwordController =
-  TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
@@ -45,10 +45,16 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
 
       if (response.success && response.data != null) {
-        _showSuccess('Giriş başarılı. Hoş geldin!');
+        _showSuccess(AppLocalizations.of(context).loginSuccess);
         Navigator.pop(context, true);
       } else {
-        _showError(response.message ?? 'Giriş yapılamadı.');
+        _showError(
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            response,
+            fallback: AppLocalizations.of(context).loginFailed,
+          ),
+        );
       }
     } catch (e) {
       if (!mounted) return;
@@ -58,17 +64,20 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _loginWithGoogle() async {
     try {
-      final response =
-      await context.read<AuthProvider>().loginWithGoogle();
+      final response = await context.read<AuthProvider>().loginWithGoogle();
 
       if (!mounted) return;
 
       if (response.success && response.data != null) {
-        _showSuccess('Google ile giriş başarılı. Hoş geldin!');
+        _showSuccess(AppLocalizations.of(context).googleLoginSuccess);
         Navigator.pop(context, true);
       } else {
         _showError(
-          response.message ?? 'Google ile giriş yapılamadı.',
+          ApiErrorLocalizer.responseMessage(
+            AppLocalizations.of(context),
+            response,
+            fallback: AppLocalizations.of(context).googleLoginFailed,
+          ),
         );
       }
     } catch (e) {
@@ -78,57 +87,45 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   String _getExceptionMessage(Object error) {
-    return 'Sunucuya bağlanırken bir hata oluştu. '
-        'Lütfen tekrar deneyin.';
+    return ApiErrorLocalizer.exceptionMessage(
+      AppLocalizations.of(context),
+      error,
+      fallback: AppLocalizations.of(context).serverConnectionFailed,
+    );
   }
 
   String _getGoogleExceptionMessage(Object error) {
-    final message = error.toString();
-
-    if (message.contains('GOOGLE_ACCOUNT_LINK_REQUIRED')) {
-      return 'Bu e-posta adresiyle daha önce normal kayıt yapılmış. '
-          'Önce e-posta ve şifrenle giriş yapmalısın.';
-    }
-
-    return 'Google ile giriş sırasında bir hata oluştu. '
-        'Lütfen tekrar deneyin.';
+    return ApiErrorLocalizer.exceptionMessage(
+      AppLocalizations.of(context),
+      error,
+      fallback: AppLocalizations.of(context).googleLoginRetry,
+    );
   }
 
   void _showSuccess(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.green,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.green),
     );
   }
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
     );
   }
 
   Future<void> _openRegisterPage() async {
     await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const RegisterPage(),
-      ),
+      MaterialPageRoute(builder: (_) => const RegisterPage()),
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthProvider>().isLoading;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Giriş Yap'),
-      ),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).login)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -138,31 +135,22 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.person,
-                    size: 76,
-                    color: Colors.amber,
-                  ),
+                  const Icon(Icons.person, size: 76, color: Colors.amber),
 
                   const SizedBox(height: 20),
 
-                  const Text(
-                    'Tekrar Hoş Geldin!',
+                  Text(
+                    AppLocalizations.of(context).welcomeBack,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
                   ),
 
                   const SizedBox(height: 8),
 
                   Text(
-                    'Hesabına giriş yap ve satranç yolculuğuna devam et.',
+                    AppLocalizations.of(context).loginDescription,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.grey.shade400,
-                    ),
+                    style: TextStyle(color: Colors.grey.shade400),
                   ),
 
                   const SizedBox(height: 32),
@@ -171,20 +159,19 @@ class _LoginPageState extends State<LoginPage> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'E-posta',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context).email,
                       prefixIcon: Icon(Icons.email_outlined),
                       border: OutlineInputBorder(),
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'E-posta adresini gir.';
+                        return AppLocalizations.of(context).emailRequired;
                       }
 
-                      if (!RegExp(
-                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                      ).hasMatch(value.trim())) {
-                        return 'Geçerli bir e-posta gir.';
+                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                          .hasMatch(value.trim())) {
+                        return AppLocalizations.of(context).invalidEmail;
                       }
 
                       return null;
@@ -201,7 +188,7 @@ class _LoginPageState extends State<LoginPage> {
                       if (!isLoading) _login();
                     },
                     decoration: InputDecoration(
-                      labelText: 'Şifre',
+                      labelText: AppLocalizations.of(context).password,
                       prefixIcon: const Icon(Icons.lock_outline),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -219,7 +206,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return 'Şifreni gir.';
+                        return AppLocalizations.of(context).passwordRequired;
                       }
 
                       return null;
@@ -234,12 +221,12 @@ class _LoginPageState extends State<LoginPage> {
                       onPressed: isLoading
                           ? null
                           : () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const PasswordResetPage(),
-                                ),
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const PasswordResetPage(),
                               ),
-                      child: const Text('Şifremi unuttum'),
+                            ),
+                      child: Text(AppLocalizations.of(context).forgotPassword),
                     ),
                   ),
 
@@ -249,16 +236,14 @@ class _LoginPageState extends State<LoginPage> {
                       onPressed: isLoading ? null : _login,
                       child: isLoading
                           ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
-                      )
-                          : const Text(
-                        'Giriş Yap',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              AppLocalizations.of(context).login,
+                              style: TextStyle(fontSize: 16),
+                            ),
                     ),
                   ),
 
@@ -266,27 +251,15 @@ class _LoginPageState extends State<LoginPage> {
 
                   Row(
                     children: [
-                      Expanded(
-                        child: Divider(
-                          color: Colors.grey.shade500,
-                        ),
-                      ),
+                      Expanded(child: Divider(color: Colors.grey.shade500)),
                       Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          'veya',
-                          style: TextStyle(
-                            color: Colors.grey.shade500,
-                          ),
+                          AppLocalizations.of(context).or,
+                          style: TextStyle(color: Colors.grey.shade500),
                         ),
                       ),
-                      Expanded(
-                        child: Divider(
-                          color: Colors.grey.shade500,
-                        ),
-                      ),
+                      Expanded(child: Divider(color: Colors.grey.shade500)),
                     ],
                   ),
 
@@ -295,14 +268,10 @@ class _LoginPageState extends State<LoginPage> {
                   SizedBox(
                     height: 52,
                     child: OutlinedButton.icon(
-                      onPressed:
-                      isLoading ? null : _loginWithGoogle,
-                      icon: const Icon(
-                        Icons.g_mobiledata,
-                        size: 30,
-                      ),
-                      label: const Text(
-                        'Google ile Giriş Yap',
+                      onPressed: isLoading ? null : _loginWithGoogle,
+                      icon: const Icon(Icons.g_mobiledata, size: 30),
+                      label: Text(
+                        AppLocalizations.of(context).signInWithGoogle,
                         style: TextStyle(fontSize: 16),
                       ),
                     ),
@@ -313,11 +282,10 @@ class _LoginPageState extends State<LoginPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text('Henüz hesabın yok mu?'),
+                      Text(AppLocalizations.of(context).noAccountYet),
                       TextButton(
-                        onPressed:
-                        isLoading ? null : _openRegisterPage,
-                        child: const Text('Kayıt Ol'),
+                        onPressed: isLoading ? null : _openRegisterPage,
+                        child: Text(AppLocalizations.of(context).register),
                       ),
                     ],
                   ),

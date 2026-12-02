@@ -10,7 +10,7 @@ class PuzzleSession {
   final bool isCompleted;
   final DateTime? startedAtUtc;
   final String? hintSquare;
-  final int? score;
+  final double? score;
 
   const PuzzleSession({
     required this.sessionId,
@@ -53,7 +53,7 @@ class PuzzleSession {
           ? null
           : DateTime.tryParse('$started')?.toUtc(),
       hintSquare: read('hintSquare')?.toString(),
-      score: int.tryParse('${read('score')}'),
+      score: double.tryParse('${read('score')}'),
     );
   }
 }

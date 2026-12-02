@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../l10n/generated/app_localizations.dart';
+
 import '../../navigation/main_navigation_page.dart';
 import '../../../providers/auth_provider.dart';
 
@@ -58,7 +60,7 @@ class _SplashPageState extends State<SplashPage> {
           height: double.infinity,
           fit: BoxFit.cover,
           alignment: Alignment.center,
-          semanticLabel: 'Checkrix - Think. Solve. Master.',
+          semanticLabel: AppLocalizations.of(context).appSlogan,
         ),
       ),
     );

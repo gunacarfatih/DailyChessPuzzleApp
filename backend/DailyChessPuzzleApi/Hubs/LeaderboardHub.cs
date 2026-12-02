@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.SignalR;
+﻿
+using Microsoft.AspNetCore.SignalR;
+using DailyChessPuzzleApi.Helpers;
 
 namespace DailyChessPuzzleApi.Hubs;
 
@@ -100,16 +102,6 @@ public class LeaderboardHub : Hub
     private static string? NormalizeCountry(
         string? countryCode)
     {
-        var normalizedCountry =
-            countryCode?.Trim().ToUpperInvariant();
-
-        if (normalizedCountry is { Length: 2 } &&
-            normalizedCountry.All(
-                character => character is >= 'A' and <= 'Z'))
-        {
-            return normalizedCountry;
-        }
-
-        return null;
+        return CountryCodeHelper.Normalize(countryCode);
     }
 }

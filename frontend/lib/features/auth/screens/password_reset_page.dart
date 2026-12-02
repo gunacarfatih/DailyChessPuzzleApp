@@ -1,3 +1,6 @@
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,36 +29,56 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
 
   Future<void> _requestCode() async {
     final result = await context.read<AuthProvider>().requestPasswordReset(
-          email: _email.text,
-        );
+      email: _email.text,
+    );
     if (!mounted) return;
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message ?? 'İstek gönderilemedi.')),
+        SnackBar(
+          content: Text(
+            ApiErrorLocalizer.responseMessage(
+              AppLocalizations.of(context),
+              result,
+              fallback: AppLocalizations.of(context).requestSendFailed,
+            ),
+          ),
+        ),
       );
       return;
     }
     setState(() => _codeRequested = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Hesap varsa sıfırlama kodu e-postayla gönderildi.')),
+      SnackBar(
+        content: Text(AppLocalizations.of(context).passwordResetCodeSent),
+      ),
     );
   }
 
   Future<void> _resetPassword() async {
     final result = await context.read<AuthProvider>().resetPassword(
-          email: _email.text,
-          code: _code.text,
-          newPassword: _password.text,
-        );
+      email: _email.text,
+      code: _code.text,
+      newPassword: _password.text,
+    );
     if (!mounted) return;
     if (result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Şifreniz güncellendi. Giriş yapabilirsiniz.')),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).passwordResetSuccess),
+        ),
       );
       Navigator.pop(context);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message ?? 'Şifre sıfırlanamadı.')),
+        SnackBar(
+          content: Text(
+            ApiErrorLocalizer.responseMessage(
+              AppLocalizations.of(context),
+              result,
+              fallback: AppLocalizations.of(context).passwordResetFailed,
+            ),
+          ),
+        ),
       );
     }
   }
@@ -64,7 +87,7 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
   Widget build(BuildContext context) {
     final isLoading = context.watch<AuthProvider>().isLoading;
     return Scaffold(
-      appBar: AppBar(title: const Text('Şifremi Unuttum')),
+      appBar: AppBar(title: Text(AppLocalizations.of(context).forgotPassword)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(24),
@@ -72,7 +95,9 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'E-posta'),
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context).email,
+              ),
             ),
             if (_codeRequested) ...[
               const SizedBox(height: 16),
@@ -80,12 +105,16 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
                 controller: _code,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                decoration: const InputDecoration(labelText: 'E-postadaki 6 haneli kod'),
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).emailSixDigitCode,
+                ),
               ),
               TextField(
                 controller: _password,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Yeni şifre'),
+                decoration: InputDecoration(
+                  labelText: AppLocalizations.of(context).newPassword,
+                ),
               ),
             ],
             const SizedBox(height: 20),
@@ -93,9 +122,13 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
               onPressed: isLoading
                   ? null
                   : (_codeRequested ? _resetPassword : _requestCode),
-              child: Text(isLoading
-                  ? 'Bekleyin...'
-                  : (_codeRequested ? 'Şifreyi Güncelle' : 'Sıfırlama Kodu Gönder')),
+              child: Text(
+                isLoading
+                    ? AppLocalizations.of(context).pleaseWait
+                    : (_codeRequested
+                          ? AppLocalizations.of(context).updatePassword
+                          : AppLocalizations.of(context).sendPasswordResetCode),
+              ),
             ),
           ],
         ),

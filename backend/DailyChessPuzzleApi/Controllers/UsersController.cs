@@ -18,9 +18,6 @@ namespace DailyChessPuzzleApi.Controllers;
 [Route("api/users")]
 public sealed class UsersController : ControllerBase
 {
-    private static readonly TimeSpan CountryChangeInterval =
-        TimeSpan.FromHours(24);
-
     private readonly ApplicationDbContext _context;
     private readonly ILeaderboardService _leaderboardService;
 
@@ -96,9 +93,7 @@ public sealed class UsersController : ControllerBase
         await _context.Entry(user)
             .ReloadAsync(cancellationToken);
 
-        var now = DateTime.UtcNow;
-
-        // Aynı ülkenin tekrar bildirilmesi değişiklik sayılmaz.
+        // Aynı ülkenin tekrar seçilmesi değişiklik sayılmaz.
         if (string.Equals(
                 user.CountryCode,
                 requestedCountry,
@@ -113,31 +108,14 @@ public sealed class UsersController : ControllerBase
                 {
                     countryCode = user.CountryCode,
                     countryChangedAtUtc = user.CountryChangedAtUtc,
-                    nextCountryChangeAtUtc =
-                        user.CountryChangedAtUtc?.Add(
-                            CountryChangeInterval),
                     countryChanged = false
                 }));
         }
 
-        // İlk ülke atamasında bekleme süresi uygulanmaz.
-        // Geçmiş değişiklik tarihi bilinmeyen eski kullanıcılar
-        // da ilk güncellemelerini beklemeden yapabilir.
-        if (!string.IsNullOrWhiteSpace(user.CountryCode) &&
-            user.CountryChangedAtUtc.HasValue)
-        {
-            var nextAllowedChange =
-                user.CountryChangedAtUtc.Value.Add(
-                    CountryChangeInterval);
+        var now = DateTime.UtcNow;
 
-            if (now < nextAllowedChange)
-            {
-                throw new AppException(
-                    409,
-                    "COUNTRY_CHANGE_COOLDOWN");
-            }
-        }
-
+        // Ülke tercihi yalnızca kullanıcı hesabında güncellenir.
+        // Geçmiş bulmaca oturumları ve puanlar değiştirilmez.
         user.CountryCode = requestedCountry;
         user.CountryChangedAtUtc = now;
         user.UpdatedAtUtc = now;
@@ -153,8 +131,6 @@ public sealed class UsersController : ControllerBase
             {
                 countryCode = user.CountryCode,
                 countryChangedAtUtc = user.CountryChangedAtUtc,
-                nextCountryChangeAtUtc =
-                    now.Add(CountryChangeInterval),
                 countryChanged = true
             }));
     }

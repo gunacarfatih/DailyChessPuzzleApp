@@ -1,4 +1,3 @@
-
 class AuthResponse {
   final int userId;
   final String username;
@@ -40,14 +39,10 @@ class AuthResponse {
       emailVerified: json['emailVerified'] == true,
       accessToken: json['accessToken']?.toString() ?? '',
       refreshToken: json['refreshToken']?.toString(),
-      expiresAtUtc: DateTime.parse(
-        json['expiresAtUtc'].toString(),
-      ).toUtc(),
+      expiresAtUtc: DateTime.parse(json['expiresAtUtc'].toString()).toUtc(),
       refreshTokenExpiresAtUtc: json['refreshTokenExpiresAtUtc'] == null
           ? null
-          : DateTime.parse(
-        json['refreshTokenExpiresAtUtc'].toString(),
-      ).toUtc(),
+          : DateTime.parse(json['refreshTokenExpiresAtUtc'].toString()).toUtc(),
     );
   }
 }

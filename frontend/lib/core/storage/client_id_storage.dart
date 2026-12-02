@@ -14,10 +14,7 @@ class ClientIdStorage {
     if (clientId == null || clientId.isEmpty) {
       clientId = _uuid.v4();
 
-      await preferences.setString(
-        _clientIdKey,
-        clientId,
-      );
+      await preferences.setString(_clientIdKey, clientId);
     }
 
     return clientId;

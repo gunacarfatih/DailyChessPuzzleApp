@@ -4,9 +4,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../providers/leaderboard_provider.dart';
+import '../../providers/profile_provider.dart';
+
+import '../../core/constants/country_catalog.dart';
 import '../../core/services/leaderboard_signalr_service.dart';
+import '../../core/storage/country_preference_storage.dart';
 
 import '../home/screens/home_page.dart';
 import '../puzzle/screens/puzzle_page.dart';
@@ -17,38 +23,68 @@ class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
 
   @override
-  State<MainNavigationPage> createState() =>
-      _MainNavigationPageState();
+  State<MainNavigationPage> createState() => _MainNavigationPageState();
 }
 
-class _MainNavigationPageState
-    extends State<MainNavigationPage>
+class _MainNavigationPageState extends State<MainNavigationPage>
     with WidgetsBindingObserver {
   int _selectedIndex = 0;
 
-  final GlobalKey<HomePageState> _homePageKey =
-  GlobalKey<HomePageState>();
+  final GlobalKey<HomePageState> _homePageKey = GlobalKey<HomePageState>();
 
   final GlobalKey<PuzzlePageState> _puzzlePageKey =
-  GlobalKey<PuzzlePageState>();
+      GlobalKey<PuzzlePageState>();
 
-  final GlobalKey<LeaderboardPageState>
-  _leaderboardPageKey =
-  GlobalKey<LeaderboardPageState>();
+  final GlobalKey<LeaderboardPageState> _leaderboardPageKey =
+      GlobalKey<LeaderboardPageState>();
 
   final GlobalKey<ProfilePageState> _profilePageKey =
-  GlobalKey<ProfilePageState>();
+      GlobalKey<ProfilePageState>();
 
-  final LeaderboardSignalRService _signalRService =
-  LeaderboardSignalRService();
+  final LeaderboardSignalRService _signalRService = LeaderboardSignalRService();
+
+  final CountryPreferenceStorage _countryPreferenceStorage =
+      CountryPreferenceStorage();
+
+  String? _guestCountryCode;
+
+  String? _effectiveCountry(AuthProvider auth) {
+    return auth.isLoggedIn
+        ? CountryCatalog.normalize(auth.countryCode)
+        : _guestCountryCode;
+  }
+
+  Future<void> _handleGuestCountryChanged(String countryCode) async {
+    if (!mounted || context.read<AuthProvider>().isLoggedIn) return;
+
+    final normalized = CountryCatalog.normalize(countryCode);
+
+    if (normalized == null) return;
+
+    _guestCountryCode = normalized;
+
+    final generation = _navigationGeneration;
+
+    await _updateSignalRConnection();
+
+    if (!_isCurrentNavigation(generation)) return;
+
+    await _refreshAllLeaderboards();
+  }
 
   Future<void>? _signalRUpdateFuture;
+  Future<void>? _resumeFuture;
 
   AuthProvider? _observedAuthProvider;
 
   bool _lastAuthState = false;
-
+  int? _lastUserId;
+  int? _lastSessionGeneration;
   String? _lastCountryCode;
+
+  int _navigationGeneration = 0;
+
+  bool _authRefreshScheduled = false;
 
   late final List<Widget> _pages = [
     HomePage(
@@ -57,12 +93,16 @@ class _MainNavigationPageState
       onOpenLeaderboard: () => _navigateTo(2),
     ),
     PuzzlePage(key: _puzzlePageKey),
-    LeaderboardPage(key: _leaderboardPageKey),
-    ProfilePage(
-      key: _profilePageKey,
-      onAuthChanged: _handleAuthChanged,
+    LeaderboardPage(
+      key: _leaderboardPageKey,
+      onGuestCountryChanged: _handleGuestCountryChanged,
     ),
+    ProfilePage(key: _profilePageKey, onAuthChanged: _handleAuthChanged),
   ];
+
+  // ---------------------------------------------------------
+  // INITIALIZATION
+  // ---------------------------------------------------------
 
   @override
   void initState() {
@@ -70,16 +110,12 @@ class _MainNavigationPageState
 
     WidgetsBinding.instance.addObserver(this);
 
-    // SignalR bildirimleri doğrudan Provider'a iletilir.
     _signalRService.onLeaderboardEvent = (event) {
       if (!mounted) return;
 
-      context
-          .read<LeaderboardProvider>()
-          .handleLeaderboardEvent(event);
+      context.read<LeaderboardProvider>().handleLeaderboardEvent(event);
     };
 
-    // Yeniden bağlantıda kaçırılmış güncellemeler alınır.
     _signalRService.onConnectionRestored = () {
       if (!mounted) return;
 
@@ -90,6 +126,7 @@ class _MainNavigationPageState
       if (!mounted) return;
 
       unawaited(_initializeSignalR());
+      unawaited(_refreshProfileSummary());
     });
   }
 
@@ -101,40 +138,73 @@ class _MainNavigationPageState
     await _refreshAllLeaderboards();
   }
 
+  bool _isCurrentNavigation(int generation) {
+    return mounted && generation == _navigationGeneration;
+  }
+
+  // ---------------------------------------------------------
+  // APP LIFECYCLE
+  // ---------------------------------------------------------
+
   @override
-  void didChangeAppLifecycleState(
-      AppLifecycleState state,
-      ) {
+  void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_handleAppResumed());
     }
   }
 
-  Future<void> _handleAppResumed() async {
+  Future<void> _handleAppResumed() {
+    if (!mounted) {
+      return Future<void>.value();
+    }
+
+    final existing = _resumeFuture;
+
+    if (existing != null) {
+      return existing;
+    }
+
+    final operation = _performAppResume();
+
+    _resumeFuture = operation;
+
+    return operation.whenComplete(() {
+      if (identical(_resumeFuture, operation)) {
+        _resumeFuture = null;
+      }
+    });
+  }
+
+  Future<void> _performAppResume() async {
     if (!mounted) return;
 
+    final generation = _navigationGeneration;
+
     try {
-      await context
-          .read<AuthProvider>()
-          .syncCountryFromDevice();
-
-      if (!mounted) return;
-
-      await _updateSignalRConnection();
-
-      if (!mounted) return;
-
-      await _refreshAllLeaderboards();
+      // Profil yenilemesi SignalR veya konum işlemlerini
+      // beklemek zorunda değildir.
+      await Future.wait<void>([
+        _refreshProfileSummary(forceRefresh: true, refreshLoadedHistory: true),
+        _resumeLeaderboardConnection(generation),
+      ]);
     } catch (error, stackTrace) {
-      if (kDebugMode) {
-        debugPrint(
-          'Uygulama yeniden açılma hatası: $error',
-        );
-
-        debugPrintStack(stackTrace: stackTrace);
-      }
+      _logError('Uygulama yeniden açılma hatası', error, stackTrace);
     }
   }
+
+  Future<void> _resumeLeaderboardConnection(int generation) async {
+    if (!_isCurrentNavigation(generation)) return;
+
+    await _updateSignalRConnection();
+
+    if (!_isCurrentNavigation(generation)) return;
+
+    await _refreshAllLeaderboards();
+  }
+
+  // ---------------------------------------------------------
+  // AUTH OBSERVATION
+  // ---------------------------------------------------------
 
   @override
   void didChangeDependencies() {
@@ -142,85 +212,64 @@ class _MainNavigationPageState
 
     final provider = context.read<AuthProvider>();
 
-    if (identical(
-      provider,
-      _observedAuthProvider,
-    )) {
+    if (identical(provider, _observedAuthProvider)) {
       return;
     }
 
-    _observedAuthProvider?.removeListener(
-      _handleAuthProviderChanged,
-    );
+    _observedAuthProvider?.removeListener(_handleAuthProviderChanged);
 
     _observedAuthProvider = provider;
 
     _lastAuthState = provider.isLoggedIn;
 
-    _lastCountryCode = _normalizeCountry(
-      provider.countryCode,
-    );
+    _lastUserId = provider.isLoggedIn ? provider.userId : null;
 
-    provider.addListener(
-      _handleAuthProviderChanged,
-    );
+    _lastSessionGeneration = provider.sessionGeneration;
+
+    _lastCountryCode = _normalizeCountry(provider.countryCode);
+
+    provider.addListener(_handleAuthProviderChanged);
   }
 
   String? _normalizeCountry(String? country) {
-    final normalized =
-    country?.trim().toUpperCase();
-
-    if (normalized == null ||
-        normalized.isEmpty) {
-      return null;
-    }
-
-    return normalized;
+    return CountryCatalog.normalize(country);
   }
 
   void _handleAuthProviderChanged() {
     final provider = _observedAuthProvider;
 
-    if (provider == null || !mounted) {
-      return;
-    }
+    if (provider == null || !mounted) return;
 
     final isLoggedIn = provider.isLoggedIn;
 
-    final countryCode = _normalizeCountry(
-      provider.countryCode,
-    );
+    final userId = isLoggedIn ? provider.userId : null;
 
-    final sessionExpired =
-        _lastAuthState && !isLoggedIn;
+    final sessionGeneration = provider.sessionGeneration;
 
-    final countryChanged =
-        _lastCountryCode != countryCode;
+    final countryCode = _normalizeCountry(provider.countryCode);
+
+    final signedOut = _lastAuthState && !isLoggedIn;
+
+    final authChanged =
+        _lastAuthState != isLoggedIn ||
+        _lastUserId != userId ||
+        _lastSessionGeneration != sessionGeneration;
+
+    final countryChanged = _lastCountryCode != countryCode;
 
     _lastAuthState = isLoggedIn;
+    _lastUserId = userId;
+    _lastSessionGeneration = sessionGeneration;
     _lastCountryCode = countryCode;
 
-    if (sessionExpired) {
-      setState(() {
-        _selectedIndex = 3;
-      });
+    if (authChanged) {
+      _navigationGeneration++;
 
-      unawaited(_handleAuthChanged());
+      // Eski hesaba ait leaderboard isteklerini
+      // hemen geçersiz kıl.
+      context.read<LeaderboardProvider>().clearForAccountChange();
 
-      WidgetsBinding.instance.addPostFrameCallback(
-            (_) {
-          if (!mounted) return;
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Oturumunuz sona erdi. '
-                    'Yeniden giriş yapın.',
-              ),
-            ),
-          );
-        },
-      );
+      _scheduleAuthRefresh(signedOut: signedOut);
 
       return;
     }
@@ -230,74 +279,159 @@ class _MainNavigationPageState
     }
   }
 
-  Future<void> _handleCountryChanged() async {
+  // ---------------------------------------------------------
+  // ACCOUNT CHANGE
+  // ---------------------------------------------------------
+
+  void _scheduleAuthRefresh({bool signedOut = false}) {
     if (!mounted) return;
 
-    await _updateSignalRConnection();
+    if (signedOut && _selectedIndex != 3) {
+      setState(() {
+        _selectedIndex = 3;
+      });
+    }
 
-    if (!mounted) return;
+    if (_authRefreshScheduled) return;
 
-    await _refreshAllLeaderboards();
+    _authRefreshScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _authRefreshScheduled = false;
+
+      if (!mounted) return;
+
+      final generation = _navigationGeneration;
+
+      unawaited(_refreshAfterAccountChange(generation));
+    });
+
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  // Giriş, çıkış veya hesap değişikliği.
   Future<void> _handleAuthChanged() async {
     if (!mounted) return;
 
-    final leaderboardProvider =
-    context.read<LeaderboardProvider>();
+    // ProfilePage tarafından gönderilen callback.
+    // AuthProvider değişikliği zaten dinlenmektedir.
+    _handleAuthProviderChanged();
+  }
 
-    leaderboardProvider.clearForAccountChange();
+  Future<void> _refreshAfterAccountChange(int generation) async {
+    if (!_isCurrentNavigation(generation)) return;
 
-    _puzzlePageKey.currentState
-        ?.resetPuzzleForAccountChange();
+    try {
+      _puzzlePageKey.currentState?.resetPuzzleForAccountChange();
+
+      _homePageKey.currentState?.refreshStatistics();
+
+      await Future.wait<void>([
+        _profilePageKey.currentState?.refreshProfile() ?? Future<void>.value(),
+
+        _refreshAccountLeaderboards(generation),
+      ]);
+    } catch (error, stackTrace) {
+      _logError('Hesap değişikliği yenileme hatası', error, stackTrace);
+    }
+  }
+
+  Future<void> _refreshAccountLeaderboards(int generation) async {
+    if (!_isCurrentNavigation(generation)) return;
 
     await _updateSignalRConnection();
 
-    if (!mounted) return;
+    if (!_isCurrentNavigation(generation)) return;
 
     await _refreshAllLeaderboards();
-
-    if (!mounted) return;
-
-    _leaderboardPageKey.currentState
-        ?.refreshLeaderboard();
-
-    _profilePageKey.currentState
-        ?.refreshProfile();
   }
 
-  // SignalR bağlantı güncellemelerini sıraya alır.
+  Future<void> _handleCountryChanged() async {
+    if (!mounted) return;
+
+    final generation = _navigationGeneration;
+
+    await _updateSignalRConnection();
+
+    if (!_isCurrentNavigation(generation)) return;
+
+    await _refreshAllLeaderboards();
+  }
+
+  // ---------------------------------------------------------
+  // PROFILE REFRESH
+  // ---------------------------------------------------------
+
+  Future<void> _refreshProfileSummary({
+    bool forceRefresh = false,
+    bool refreshLoadedHistory = false,
+  }) async {
+    if (!mounted) return;
+
+    final authProvider = context.read<AuthProvider>();
+
+    if (!authProvider.isLoggedIn || authProvider.userId == null) {
+      return;
+    }
+
+    final profileProvider = context.read<ProfileProvider>();
+
+    final shouldRefreshHistory =
+        refreshLoadedHistory &&
+        (profileProvider.historyLoaded ||
+            profileProvider.historyLoading ||
+            profileProvider.historyLoadingMore);
+
+    await Future.wait<void>([
+      if (forceRefresh)
+        profileProvider.refresh(forceRefresh: true)
+      else
+        profileProvider.loadSummary(),
+
+      if (shouldRefreshHistory) profileProvider.refreshHistory(),
+    ]);
+  }
+
+  // ---------------------------------------------------------
+  // SIGNALR
+  // ---------------------------------------------------------
+
   Future<void> _updateSignalRConnection() {
-    final previousUpdate =
-        _signalRUpdateFuture ??
-            Future<void>.value();
+    final previousUpdate = _signalRUpdateFuture ?? Future<void>.value();
 
     final update = previousUpdate.then(
-          (_) => _updateSignalRConnectionInternal(),
+      (_) => _updateSignalRConnectionInternal(),
     );
 
     _signalRUpdateFuture = update;
 
     return update.whenComplete(() {
-      if (identical(
-        _signalRUpdateFuture,
-        update,
-      )) {
+      if (identical(_signalRUpdateFuture, update)) {
         _signalRUpdateFuture = null;
       }
     });
   }
 
-  Future<void>
-  _updateSignalRConnectionInternal() async {
+  Future<void> _updateSignalRConnectionInternal() async {
     if (!mounted) return;
 
     try {
-      final authProvider =
-      context.read<AuthProvider>();
+      final authProvider = context.read<AuthProvider>();
 
       await authProvider.initialize();
+
+      if (!mounted) return;
+
+      if (!authProvider.isLoggedIn) {
+        _guestCountryCode = await _countryPreferenceStorage.getCountryCode();
+
+        if (!mounted) return;
+      }
+
+      final country = _effectiveCountry(authProvider);
+
+      context.read<LeaderboardProvider>().setActiveCountry(country);
+
+      await _signalRService.setCountryCode(country);
 
       if (!mounted) return;
 
@@ -307,37 +441,31 @@ class _MainNavigationPageState
 
       await _signalRService.refreshSubscriptions();
     } catch (error, stackTrace) {
-      if (kDebugMode) {
-        debugPrint(
-          'SignalR bağlantı güncelleme hatası: '
-              '$error',
-        );
-
-        debugPrintStack(stackTrace: stackTrace);
-      }
+      _logError('SignalR bağlantı güncelleme hatası', error, stackTrace);
     }
   }
 
-  // Global ve bilinen ülke tablolarını yeniler.
   Future<void> _refreshAllLeaderboards() async {
     if (!mounted) return;
 
-    final authProvider =
-    context.read<AuthProvider>();
+    final authProvider = context.read<AuthProvider>();
 
-    final leaderboardProvider =
-    context.read<LeaderboardProvider>();
+    final leaderboardProvider = context.read<LeaderboardProvider>();
 
-    await leaderboardProvider
-        .refreshAllKnownLeaderboards(
-      country: _normalizeCountry(
-        authProvider.countryCode,
-      ),
+    await leaderboardProvider.refreshAllKnownLeaderboards(
+      country: _effectiveCountry(authProvider),
     );
   }
 
+  // ---------------------------------------------------------
+  // NAVIGATION
+  // ---------------------------------------------------------
+
   void _navigateTo(int index) {
-    if (index == _selectedIndex) {
+    if (!mounted ||
+        index < 0 ||
+        index >= _pages.length ||
+        index == _selectedIndex) {
       return;
     }
 
@@ -347,39 +475,51 @@ class _MainNavigationPageState
 
     switch (index) {
       case 0:
-        _homePageKey.currentState
-            ?.refreshStatistics();
+        _homePageKey.currentState?.refreshStatistics();
         break;
 
       case 1:
-        _puzzlePageKey.currentState
-            ?.refreshPuzzle();
+        _puzzlePageKey.currentState?.refreshPuzzle();
         break;
 
       case 2:
-        _leaderboardPageKey.currentState
-            ?.refreshLeaderboard();
+        _leaderboardPageKey.currentState?.refreshLeaderboard();
         break;
 
       case 3:
-        _profilePageKey.currentState
-            ?.refreshProfile();
+        _profilePageKey.currentState?.refreshProfile();
         break;
     }
   }
 
+  // ---------------------------------------------------------
+  // ERROR LOGGING
+  // ---------------------------------------------------------
+
+  void _logError(String message, Object error, StackTrace stackTrace) {
+    if (kDebugMode) {
+      debugPrint('$message: $error');
+
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  // ---------------------------------------------------------
+  // DISPOSE
+  // ---------------------------------------------------------
+
   @override
   void dispose() {
+    _navigationGeneration++;
+
     WidgetsBinding.instance.removeObserver(this);
 
-    _observedAuthProvider?.removeListener(
-      _handleAuthProviderChanged,
-    );
+    _observedAuthProvider?.removeListener(_handleAuthProviderChanged);
+
+    _observedAuthProvider = null;
 
     _signalRService.onLeaderboardUpdated = null;
-
     _signalRService.onLeaderboardEvent = null;
-
     _signalRService.onConnectionRestored = null;
 
     unawaited(_signalRService.disconnect());
@@ -387,36 +527,38 @@ class _MainNavigationPageState
     super.dispose();
   }
 
+  // ---------------------------------------------------------
+  // UI
+  // ---------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _pages,
-      ),
+      body: IndexedStack(index: _selectedIndex, children: _pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: _navigateTo,
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Ana Sayfa',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: l10n.home,
           ),
           NavigationDestination(
-            icon: Icon(Icons.extension_outlined),
-            selectedIcon: Icon(Icons.extension),
-            label: 'Bulmaca',
+            icon: const Icon(Icons.extension_outlined),
+            selectedIcon: const Icon(Icons.extension),
+            label: l10n.puzzle,
           ),
           NavigationDestination(
-            icon: Icon(Icons.leaderboard_outlined),
-            selectedIcon: Icon(Icons.leaderboard),
-            label: 'Sıralama',
+            icon: const Icon(Icons.leaderboard_outlined),
+            selectedIcon: const Icon(Icons.leaderboard),
+            label: l10n.leaderboard,
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profil',
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: l10n.profile,
           ),
         ],
       ),

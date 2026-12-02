@@ -1,28 +1,19 @@
 import 'package:flutter/foundation.dart';
 
-import 'dart:async';
-
-import '../core/services/country_sync_service.dart';
-import '../core/services/location_service.dart';
+import '../core/constants/country_catalog.dart';
 import '../core/models/api_response.dart';
 import '../core/storage/auth_storage.dart';
 import '../features/auth/models/auth_response.dart';
 import '../features/auth/services/auth_api_service.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({
-    AuthApiService? authApiService,
-    LocationService? locationService,
-  }) : _authApiService = authApiService ?? AuthApiService(),
-        _countrySyncService = CountrySyncService(
-          countryLookup: (locationService ?? LocationService()).getCountryCode,
-        ),
-        _authStorage = AuthStorage.instance {
+  AuthProvider({AuthApiService? authApiService})
+    : _authApiService = authApiService ?? AuthApiService(),
+      _authStorage = AuthStorage.instance {
     AuthStorage.onSessionExpired = _handleSessionExpired;
   }
 
   final AuthApiService _authApiService;
-  final CountrySyncService _countrySyncService;
   final AuthStorage _authStorage;
 
   // Oturum durumu.
@@ -40,7 +31,6 @@ class AuthProvider extends ChangeNotifier {
 
   // Aynı oturuma ait eş zamanlı logout işlemlerini birleştirir.
   final Map<int, Future<void>> _logoutOperations = {};
-  Future<void>? _countrySyncOperation;
 
   // Devam eden giriş işleminin oturum nesli.
   int? _pendingLoginGeneration;
@@ -58,6 +48,8 @@ class AuthProvider extends ChangeNotifier {
   // Dışarıya açılan değişkenler.
   bool get isLoggedIn => _isLoggedIn;
   bool get isLoading => _isLoading;
+
+  int get sessionGeneration => _authStorage.sessionGeneration;
 
   int? get userId => _userId;
   String? get username => _username;
@@ -102,9 +94,6 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       await _loadSession(generation);
-      if (_isCurrentSession(generation) && _isLoggedIn) {
-        unawaited(syncCountryFromDevice());
-      }
     } catch (_) {
       // Eski oturuma ait başlatma işlemi yeni oturumun
       // initialization durumunu değiştiremez.
@@ -114,57 +103,6 @@ class AuthProvider extends ChangeNotifier {
       }
     }
   }
-
-  /// Best-effort country sync. Location and network errors are deliberately
-  /// ignored so they never prevent login or puzzle play.
-  Future<void> syncCountryFromDevice({bool force = false}) {
-    if (_isDisposed || !_isLoggedIn) return Future<void>.value();
-
-    final current = _countrySyncOperation;
-    if (current != null) return current;
-
-    final operation = _performCountrySync(force: force);
-    _countrySyncOperation = operation;
-    return operation.whenComplete(() {
-      if (identical(_countrySyncOperation, operation)) {
-        _countrySyncOperation = null;
-      }
-    });
-  }
-
-  Future<void> _performCountrySync({required bool force}) async {
-    final generation = _authStorage.sessionGeneration;
-    if (!_isCurrentSession(generation)) return;
-
-    try {
-      final deviceCountry = await _countrySyncService
-          .resolve(force: force)
-          .timeout(const Duration(seconds: 6));
-      if (deviceCountry == null || !_isCurrentSession(generation)) return;
-
-      final currentCountry = _countryCode?.trim().toUpperCase();
-      if (currentCountry == deviceCountry) return;
-
-      final result = await _authApiService
-          .updateCountryCode(deviceCountry)
-          .timeout(const Duration(seconds: 8));
-      if (!_isCurrentSession(generation) || !result.success) return;
-
-      await _authStorage.updateCountryCode(
-        deviceCountry,
-        expectedGeneration: generation,
-      );
-      if (!_isCurrentSession(generation)) return;
-
-      _countryCode = deviceCountry;
-      _notifySafely();
-    } catch (_) {
-      // Permission, GPS, network, cooldown and stale-session failures keep
-      // the existing account country and do not block the calling flow.
-    }
-  }
-
-  // Kayıtlı oturum bilgilerini güvenli depolamadan okur.
 
   Future<void> _loadSession(int generation) async {
     if (!_isCurrentSession(generation)) return;
@@ -217,7 +155,7 @@ class AuthProvider extends ChangeNotifier {
     _email = email;
     _firstName = firstName;
     _lastName = lastName;
-    _countryCode = countryCode;
+    _countryCode = CountryCatalog.normalize(countryCode);
     _hasPassword = hasPassword;
     _emailVerified = emailVerified;
 
@@ -242,8 +180,7 @@ class AuthProvider extends ChangeNotifier {
 
     final operation = _authStorage.beginSessionChange();
     final generation = _authStorage.sessionGeneration;
-    _countrySyncService.reset();
-    _countrySyncOperation = null;
+
     _pendingLoginGeneration = generation;
     _initializationFuture = null;
     _clearUserData();
@@ -263,8 +200,8 @@ class AuthProvider extends ChangeNotifier {
 
   // Normal ve Google giriş işlemlerinin ortak oturum yönetimi.
   Future<ApiResponse<AuthResponse>> _performLogin(
-      Future<ApiResponse<AuthResponse>> Function(int generation) action,
-      ) {
+    Future<ApiResponse<AuthResponse>> Function(int generation) action,
+  ) {
     return _withLoading(() async {
       final generation = await _beginSessionChange();
       try {
@@ -272,9 +209,6 @@ class AuthProvider extends ChangeNotifier {
         _ensureCurrentSession(generation);
         if (result.success && result.data != null) {
           await _loadSession(generation);
-          if (_isCurrentSession(generation) && _isLoggedIn) {
-            unawaited(syncCountryFromDevice());
-          }
         }
         _ensureCurrentSession(generation);
         return result;
@@ -288,17 +222,25 @@ class AuthProvider extends ChangeNotifier {
 
   // Kullanıcının ülke bilgisini günceller.
   Future<ApiResponse<Map<String, dynamic>>> updateCountryCode(
-      String? countryCode,
-      ) async {
+    String? countryCode,
+  ) async {
     final generation = _authStorage.sessionGeneration;
 
     _ensureCurrentSession(generation);
 
-    final normalizedValue = countryCode?.trim().toUpperCase();
+    if (!_isLoggedIn) {
+      throw StateError('AUTH_REQUIRED');
+    }
 
-    final normalized = normalizedValue == null || normalizedValue.isEmpty
-        ? null
-        : normalizedValue;
+    final normalized = CountryCatalog.normalize(countryCode);
+
+    if (normalized == null) {
+      throw ArgumentError.value(
+        countryCode,
+        'countryCode',
+        'Invalid country code',
+      );
+    }
 
     final result = await _authApiService.updateCountryCode(normalized);
 
@@ -351,7 +293,6 @@ class AuthProvider extends ChangeNotifier {
     return result;
   }
 
-
   // Ortak loading yönetimi.
   // Bir işlem tamamlandığında diğer işlemler devam ediyorsa
   // loading durumu kapatılmaz.
@@ -384,7 +325,7 @@ class AuthProvider extends ChangeNotifier {
     required String password,
   }) {
     return _performLogin(
-          (generation) => _authApiService.login(
+      (generation) => _authApiService.login(
         email: email,
         password: password,
         expectedGeneration: generation,
@@ -439,8 +380,7 @@ class AuthProvider extends ChangeNotifier {
 
       if (result.success &&
           _isLoggedIn &&
-          _email?.trim().toLowerCase() ==
-              email.trim().toLowerCase()) {
+          _email?.trim().toLowerCase() == email.trim().toLowerCase()) {
         await _authStorage.updateEmailVerified(
           true,
           expectedGeneration: generation,
@@ -456,7 +396,6 @@ class AuthProvider extends ChangeNotifier {
       return result;
     });
   }
-
 
   // E-posta doğrulama kodunu tekrar gönderir.
   Future<ApiResponse<Map<String, dynamic>>> resendVerification({
@@ -475,23 +414,24 @@ class AuthProvider extends ChangeNotifier {
 
   Future<ApiResponse<Map<String, dynamic>>> requestPasswordReset({
     required String email,
-  }) => _withLoading(() =>
-      _authApiService.requestPasswordReset(email: email));
+  }) => _withLoading(() => _authApiService.requestPasswordReset(email: email));
 
   Future<ApiResponse<Map<String, dynamic>>> resetPassword({
     required String email,
     required String code,
     required String newPassword,
-  }) => _withLoading(() => _authApiService.resetPassword(
-        email: email,
-        code: code,
-        newPassword: newPassword,
-      ));
+  }) => _withLoading(
+    () => _authApiService.resetPassword(
+      email: email,
+      code: code,
+      newPassword: newPassword,
+    ),
+  );
 
   // Google ile giriş.
   Future<ApiResponse<AuthResponse>> loginWithGoogle() {
     return _performLogin(
-          (generation) =>
+      (generation) =>
           _authApiService.loginWithGoogle(expectedGeneration: generation),
     );
   }
@@ -583,11 +523,15 @@ class AuthProvider extends ChangeNotifier {
     return operation;
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> deleteAccount() {
+  Future<ApiResponse<Map<String, dynamic>>> deleteAccount({
+    String? currentPassword,
+  }) {
     return _withLoading(() async {
       final generation = _authStorage.sessionGeneration;
       _ensureCurrentSession(generation);
-      final result = await _authApiService.deleteAccount();
+      final result = await _authApiService.deleteAccount(
+        currentPassword: currentPassword,
+      );
       if (result.success) {
         _initializationFuture = null;
         _clearUserData();
@@ -598,9 +542,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> _performLogout(
-      int generation, {
-        required bool hasPendingLogin,
-      }) async {
+    int generation, {
+    required bool hasPendingLogin,
+  }) async {
     try {
       await _withLoading(() async {
         _ensureCurrentSession(generation);

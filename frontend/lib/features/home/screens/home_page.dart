@@ -2,9 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/localization/api_error_localizer.dart';
+import '../../../core/localization/app_formatters.dart';
+
 import '../../../providers/auth_provider.dart';
-import '../../leaderboard/models/leaderboard_entry.dart';
-import '../../profile/services/user_stats_api_service.dart';
+import '../../../providers/leaderboard_provider.dart';
+import '../../../providers/profile_provider.dart';
+import '../../profile/widgets/profile_state_widgets.dart';
 
 class HomePage extends StatefulWidget {
   final VoidCallback onOpenPuzzle;
@@ -21,105 +26,115 @@ class HomePage extends StatefulWidget {
 }
 
 class HomePageState extends State<HomePage> {
-  final UserStatsApiService _userStatsApiService = UserStatsApiService();
+  static const _green = Color(0xFFB7D7A8);
+  static const _gold = Color(0xFFD6B46A);
+  static const _cardBackground = Color(0xFF1B2923);
 
-  bool _isLoadingStats = true;
-
-  int _totalScore = 0;
-  int _solvedCount = 0;
-  int? _rank;
+  bool _isRefreshing = false;
 
   @override
   void initState() {
     super.initState();
-    _loadStatistics();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      refreshStatistics();
+    });
   }
 
-  // Ana sayfaya dönüldüğünde dışarıdan çağrılır.
   void refreshStatistics() {
     _loadStatistics();
   }
 
-  Future<void> _loadStatistics() async {
+  Future<void> _loadStatistics({bool forceRefresh = false}) async {
     if (!mounted) return;
 
-    setState(() {
-      _isLoadingStats = true;
-    });
+    final auth = context.read<AuthProvider>();
+    final sessionGeneration = auth.sessionGeneration;
 
     try {
-      final authProvider = context.read<AuthProvider>();
-      await authProvider.initialize();
+      await auth.initialize();
 
-      if (!authProvider.isLoggedIn) {
-        if (!mounted) return;
-        setState(() {
-          _totalScore = 0;
-          _solvedCount = 0;
-          _rank = null;
-          _isLoadingStats = false;
-        });
+      if (!mounted ||
+          sessionGeneration != auth.sessionGeneration ||
+          !auth.isLoggedIn ||
+          auth.userId == null) {
         return;
       }
 
-      final response = await _userStatsApiService.getMyStats();
+      final leaderboard = context.read<LeaderboardProvider>();
+      final profile = context.read<ProfileProvider>();
 
-      if (!mounted) return;
-
-      if (response.success && response.data != null) {
-        final LeaderboardEntry? user = response.data;
-
-        setState(() {
-          _totalScore = user?.totalScore ?? 0;
-          _solvedCount = user?.solvedCount ?? 0;
-          _rank = user?.rank;
-          _isLoadingStats = false;
-        });
-      } else {
-        setState(() {
-          _isLoadingStats = false;
-        });
-      }
-    } catch (error) {
-      if (!mounted) return;
-
+      await Future.wait<void>([
+        leaderboard.loadLeaderboard(
+          period: 'alltime',
+          forceRefresh: forceRefresh,
+        ),
+        if (forceRefresh)
+          profile.refresh(forceRefresh: true)
+        else
+          profile.loadSummary(),
+      ]);
+    } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('Ana sayfa istatistik yükleme hatası: $error');
+        debugPrint('$stackTrace');
       }
-
-      setState(() {
-        _isLoadingStats = false;
-      });
     }
   }
 
-  String get _formattedDate {
-    const months = [
-      'Ocak',
-      'Şubat',
-      'Mart',
-      'Nisan',
-      'Mayıs',
-      'Haziran',
-      'Temmuz',
-      'Ağustos',
-      'Eylül',
-      'Ekim',
-      'Kasım',
-      'Aralık',
-    ];
+  Future<void> _refresh() async {
+    if (!mounted || _isRefreshing) return;
+    final profile = context.read<ProfileProvider>();
+    final leaderboard = context.read<LeaderboardProvider>();
+    if (profile.summaryLoading ||
+        leaderboard.isLoadingFor(null, period: 'alltime')) {
+      return;
+    }
 
-    final now = DateTime.now();
+    setState(() {
+      _isRefreshing = true;
+    });
 
-    return '${now.day} ${months[now.month - 1]} ${now.year}';
+    try {
+      await _loadStatistics(forceRefresh: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRefreshing = false;
+        });
+      }
+    }
   }
 
-  Future<void> _refresh() async {
-    await _loadStatistics();
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  String get _formattedDate {
+    return AppFormatters.date(DateTime.now(), Localizations.localeOf(context));
+  }
+
+  String _formatNumber(int value) {
+    return AppFormatters.integer(value, Localizations.localeOf(context));
+  }
+
+  String _formatPercent(double value) {
+    return AppFormatters.percent(value, Localizations.localeOf(context));
   }
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final profile = context.watch<ProfileProvider>();
+    final leaderboard = context.watch<LeaderboardProvider>();
+
+    final isLoggedIn = auth.isLoggedIn && auth.userId != null;
+
+    final isLoading =
+        _isRefreshing ||
+        (isLoggedIn &&
+            (profile.summaryLoading ||
+                leaderboard.isLoadingFor(null, period: 'alltime')));
+
     return Scaffold(
       appBar: AppBar(
         centerTitle: false,
@@ -137,9 +152,18 @@ class HomePageState extends State<HomePage> {
         ),
         actions: [
           IconButton(
-            onPressed: _isLoadingStats ? null : _refresh,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'İstatistikleri yenile',
+            onPressed: isLoading ? null : _refresh,
+            icon: isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _gold,
+                    ),
+                  )
+                : const Icon(Icons.refresh),
+            tooltip: _l10n.refreshStatistics,
           ),
           const SizedBox(width: 8),
         ],
@@ -154,12 +178,18 @@ class HomePageState extends State<HomePage> {
             const SizedBox(height: 26),
             _buildDailyPuzzleCard(),
             const SizedBox(height: 28),
-            _buildSectionTitle(
-              'İstatistiklerin',
-              'Satranç yolculuğundaki ilerlemen',
-            ),
+
+            _buildSectionTitle(_l10n.yourStatistics, _l10n.statisticsSubtitle),
+
             const SizedBox(height: 14),
             _buildStatistics(),
+            if (isLoggedIn) _buildLeaderboardNotice(),
+
+            if (isLoggedIn) ...[
+              const SizedBox(height: 16),
+              _buildProfileProgress(),
+            ],
+
             const SizedBox(height: 28),
             _buildLeaderboardCard(),
             const SizedBox(height: 20),
@@ -177,15 +207,15 @@ class HomePageState extends State<HomePage> {
         Text(
           _formattedDate,
           style: const TextStyle(
-            color: Color(0xFFB7D7A8),
+            color: _green,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 10),
-        const Text(
-          'Satranç dünyasına\nhoş geldin!',
-          style: TextStyle(
+        Text(
+          _l10n.homeWelcome,
+          style: const TextStyle(
             fontSize: 29,
             height: 1.2,
             fontWeight: FontWeight.bold,
@@ -193,9 +223,9 @@ class HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 9),
-        const Text(
-          'Bugün kendini geliştir. Her hamle seni daha iyi bir oyuncu yapar.',
-          style: TextStyle(
+        Text(
+          _l10n.homeWelcomeDescription,
+          style: const TextStyle(
             color: Colors.white60,
             fontSize: 13,
             height: 1.6,
@@ -214,16 +244,11 @@ class HomePageState extends State<HomePage> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           gradient: const LinearGradient(
-            colors: [
-              Color(0xFF354B3B),
-              Color(0xFF1B2923),
-            ],
+            colors: [Color(0xFF354B3B), Color(0xFF1B2923)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          border: Border.all(
-            color: const Color(0xFFB7D7A8).withValues(alpha: 0.2),
-          ),
+          border: Border.all(color: _green.withValues(alpha: 0.2)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,24 +261,21 @@ class HomePageState extends State<HomePage> {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFB7D7A8).withValues(alpha: 0.15),
+                    color: _green.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'GÜNÜN BULMACASI',
-                    style: TextStyle(
+                  child: Text(
+                    _l10n.dailyPuzzle,
+                    style: const TextStyle(
                       fontSize: 10,
-                      color: Color(0xFFB7D7A8),
+                      color: _green,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 1,
                     ),
                   ),
                 ),
                 const Spacer(),
-                const Icon(
-                  Icons.arrow_outward_rounded,
-                  color: Color(0xFFB7D7A8),
-                ),
+                const Icon(Icons.arrow_outward_rounded, color: _green),
               ],
             ),
             const SizedBox(height: 22),
@@ -264,17 +286,17 @@ class HomePageState extends State<HomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Hamleni bul!',
-                        style: TextStyle(
+                      Text(
+                        _l10n.findYourMove,
+                        style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 9),
-                      const Text(
-                        'Bugünün satranç problemini çöz ve puanını kazan.',
-                        style: TextStyle(
+                      Text(
+                        _l10n.dailyPuzzleDescription,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: Colors.white70,
                           height: 1.5,
@@ -289,21 +311,18 @@ class HomePageState extends State<HomePage> {
                             vertical: 12,
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Bulmacaya Başla',
-                              style: TextStyle(
+                              _l10n.startPuzzle,
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            SizedBox(width: 7),
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 17,
-                            ),
+                            const SizedBox(width: 7),
+                            const Icon(Icons.arrow_forward_rounded, size: 17),
                           ],
                         ),
                       ),
@@ -311,10 +330,7 @@ class HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
-                  flex: 2,
-                  child: _ChessDecoration(),
-                ),
+                const Expanded(flex: 2, child: _ChessDecoration()),
               ],
             ),
           ],
@@ -329,41 +345,81 @@ class HomePageState extends State<HomePage> {
       children: [
         Text(
           title,
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 5),
         Text(
           subtitle,
-          style: const TextStyle(
-            fontSize: 12,
-            color: Colors.white54,
-          ),
+          style: const TextStyle(fontSize: 12, color: Colors.white54),
         ),
       ],
     );
   }
 
   Widget _buildStatistics() {
+    final auth = context.watch<AuthProvider>();
+    final profile = context.watch<ProfileProvider>();
+    final leaderboard = context.watch<LeaderboardProvider>();
+
+    final isLoggedIn = auth.isLoggedIn && auth.userId != null;
+
+    final leaderboardData = isLoggedIn
+        ? leaderboard.leaderboardFor(null, period: 'alltime')
+        : null;
+
+    final currentUser = leaderboardData?.allTime.currentUser;
+
+    final summary = isLoggedIn ? profile.summary : null;
+
+    final scoreLoading =
+        isLoggedIn &&
+        leaderboardData == null &&
+        leaderboard.isLoadingFor(null, period: 'alltime');
+
+    final solvedLoading =
+        isLoggedIn && summary == null && profile.summaryLoading;
+
+    final String scoreValue;
+
+    if (!isLoggedIn) {
+      scoreValue = '0';
+    } else if (scoreLoading) {
+      scoreValue = '...';
+    } else if (leaderboardData == null) {
+      scoreValue = '—';
+    } else {
+      scoreValue = _formatNumber(currentUser?.totalScore.round() ?? 0);
+    }
+
+    final String solvedValue;
+
+    if (!isLoggedIn) {
+      solvedValue = '0';
+    } else if (solvedLoading) {
+      solvedValue = '...';
+    } else if (summary == null) {
+      solvedValue = '—';
+    } else {
+      solvedValue = _formatNumber(summary.solved);
+    }
+
     return Row(
       children: [
         Expanded(
           child: _buildStatisticCard(
             icon: Icons.stars_rounded,
-            title: 'Toplam Puan',
-            value: _isLoadingStats ? '...' : '$_totalScore',
-            color: const Color(0xFFD6B46A),
+            title: _l10n.totalScore,
+            value: scoreValue,
+            color: _gold,
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: _buildStatisticCard(
             icon: Icons.extension_rounded,
-            title: 'Çözülen',
-            value: _isLoadingStats ? '...' : '$_solvedCount',
-            color: const Color(0xFFB7D7A8),
+            title: _l10n.solvedPuzzles,
+            value: solvedValue,
+            color: _green,
           ),
         ),
       ],
@@ -379,53 +435,368 @@ class HomePageState extends State<HomePage> {
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B2923),
+        color: _cardBackground,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: Colors.white10,
-        ),
+        border: Border.all(color: Colors.white10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: color,
-            size: 25,
-          ),
+          Icon(icon, color: color, size: 25),
           const SizedBox(height: 13),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 5),
           Text(
             title,
-            style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 11,
-            ),
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
           ),
         ],
       ),
     );
   }
 
+  Widget _buildProfileProgress() {
+    final profile = context.watch<ProfileProvider>();
+    final summary = profile.summary;
+
+    if (summary == null) {
+      if (profile.summaryLoading) {
+        return ProfileLoadingState(
+          title: _l10n.profileProgressLoading,
+          compact: true,
+        );
+      }
+      return ProfileErrorState(
+        title: _l10n.profileProgressError,
+        message: profile.summaryError == null
+            ? _l10n.profileNotLoaded
+            : ApiErrorLocalizer.message(_l10n, profile.summaryError!),
+        compact: true,
+        onRetry: () => profile.refresh(forceRefresh: true),
+      );
+    }
+
+    final progress = summary.levelProgress.clamp(0.0, 1.0).toDouble();
+
+    final rankColor = _rankColor(summary.rank);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF293C30), Color(0xFF1B2923)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: rankColor.withValues(alpha: 0.30)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: rankColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.workspace_premium_rounded,
+                  color: rankColor,
+                  size: 27,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppFormatters.formatNumbersInText(
+                        _l10n.levelNumber(summary.level),
+                        [summary.level],
+                        Localizations.localeOf(context),
+                      ),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      summary.rank,
+                      style: TextStyle(
+                        color: rankColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '${_formatNumber(summary.xp)} XP',
+                    style: const TextStyle(
+                      color: _gold,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _l10n.totalExperience,
+                    style: const TextStyle(color: Colors.white54, fontSize: 10),
+                  ),
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppFormatters.formatNumbersInText(
+                    _l10n.nextLevelProgress(summary.level + 1),
+                    [summary.level + 1],
+                    Localizations.localeOf(context),
+                  ),
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+              ),
+              Text(
+                _formatPercent(progress),
+                style: const TextStyle(
+                  color: _gold,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 9),
+
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0, end: progress),
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, child) {
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: value,
+                  minHeight: 8,
+                  backgroundColor: Colors.white10,
+                  valueColor: const AlwaysStoppedAnimation<Color>(_gold),
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 17),
+          const Divider(color: Colors.white10),
+          const SizedBox(height: 9),
+
+          Row(
+            children: [
+              Expanded(
+                child: _buildProgressMetric(
+                  icon: Icons.local_fire_department_rounded,
+                  color: const Color(0xFFFFA45B),
+                  value: AppFormatters.formatNumbersInText(
+                    _l10n.streakDays(summary.currentStreak),
+                    [summary.currentStreak],
+                    Localizations.localeOf(context),
+                  ),
+                  title: _l10n.currentStreak,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildProgressMetric(
+                  icon: Icons.emoji_events_rounded,
+                  color: _gold,
+                  value: AppFormatters.formatNumbersInText(
+                    _l10n.streakDays(summary.bestStreak),
+                    [summary.bestStreak],
+                    Localizations.localeOf(context),
+                  ),
+                  title: _l10n.bestStreak,
+                ),
+              ),
+            ],
+          ),
+
+          if (profile.summaryLoading || profile.summaryError != null) ...[
+            const SizedBox(height: 14),
+            ProfileRefreshNotice(
+              isRefreshing: profile.summaryLoading,
+              error: profile.summaryError == null
+                  ? null
+                  : ApiErrorLocalizer.message(_l10n, profile.summaryError!),
+              refreshingMessage: _l10n.profileProgressRefreshing,
+              onRetry: () => profile.refresh(forceRefresh: true),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProgressMetric({
+    required IconData icon,
+    required Color color,
+    required String value,
+    required String title,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, color: color, size: 25),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                title,
+                style: const TextStyle(color: Colors.white54, fontSize: 10),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Color _rankColor(String rank) {
+    switch (rank.trim().toLowerCase()) {
+      case 'bronze':
+        return const Color(0xFFCD8C52);
+
+      case 'silver':
+        return const Color(0xFFC0C0C0);
+
+      case 'gold':
+        return const Color(0xFFD4AF37);
+
+      case 'platinum':
+        return const Color(0xFF8DD8D3);
+
+      case 'diamond':
+        return const Color(0xFF79C8FF);
+
+      case 'master':
+        return const Color(0xFFB794F6);
+
+      case 'grandmaster':
+        return const Color(0xFFFF827D);
+
+      case 'legend':
+        return const Color(0xFFFFD166);
+
+      default:
+        return _gold;
+    }
+  }
+
+  Widget _buildLeaderboardNotice() {
+    final leaderboard = context.watch<LeaderboardProvider>();
+    final data = leaderboard.leaderboardFor(null, period: 'alltime');
+    final loading = leaderboard.isLoadingFor(null, period: 'alltime');
+    final errorFailure = leaderboard.errorFor(null, period: 'alltime');
+    final error = errorFailure == null
+        ? null
+        : ApiErrorLocalizer.message(_l10n, errorFailure);
+    void retry() {
+      leaderboard.loadLeaderboard(period: 'alltime', forceRefresh: true);
+    }
+
+    if (!loading && error == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: data != null
+          ? ProfileRefreshNotice(
+              isRefreshing: loading,
+              error: error,
+              refreshingMessage: _l10n.scoreRankRefreshing,
+              errorTitle: _l10n.scoreRankRefreshFailed,
+              onRetry: retry,
+            )
+          : loading
+          ? ProfileLoadingState(title: _l10n.scoreRankLoading, compact: true)
+          : ProfileErrorState(
+              title: _l10n.scoreRankLoadFailed,
+              message: error ?? _l10n.informationLoadFailed,
+              compact: true,
+              onRetry: retry,
+            ),
+    );
+  }
+
   Widget _buildLeaderboardCard() {
+    final auth = context.watch<AuthProvider>();
+    final leaderboard = context.watch<LeaderboardProvider>();
+
+    final isLoggedIn = auth.isLoggedIn && auth.userId != null;
+
+    final data = isLoggedIn
+        ? leaderboard.leaderboardFor(null, period: 'alltime')
+        : null;
+
+    final rank = data?.allTime.currentUser?.rank;
+
+    final isLoading =
+        isLoggedIn &&
+        data == null &&
+        leaderboard.isLoadingFor(null, period: 'alltime');
+
+    final String subtitle;
+
+    if (isLoading) {
+      subtitle = _l10n.yourRankLoading;
+    } else if (rank != null) {
+      subtitle = AppFormatters.formatNumbersInText(_l10n.yourGlobalRank(rank), [
+        rank,
+      ], Localizations.localeOf(context));
+    } else if (isLoggedIn && data == null) {
+      subtitle = leaderboard.errorFor(null, period: 'alltime') != null
+          ? _l10n.rankLoadFailed
+          : _l10n.rankNotLoaded;
+    } else if (isLoggedIn && data != null) {
+      subtitle = _l10n.noRankYet;
+    } else {
+      subtitle = _l10n.competeWithPlayers;
+    }
+
     return InkWell(
       onTap: widget.onOpenLeaderboard,
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: const Color(0xFF1B2923),
+          color: _cardBackground,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: Colors.white10,
-          ),
+          border: Border.all(color: Colors.white10),
         ),
         child: Row(
           children: [
@@ -433,12 +804,12 @@ class HomePageState extends State<HomePage> {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: const Color(0xFFD6B46A).withValues(alpha: 0.13),
+                color: _gold.withValues(alpha: 0.13),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Icon(
                 Icons.emoji_events_rounded,
-                color: Color(0xFFD6B46A),
+                color: _gold,
                 size: 26,
               ),
             ),
@@ -447,33 +818,22 @@ class HomePageState extends State<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Liderlik Tablosu',
-                    style: TextStyle(
+                  Text(
+                    _l10n.leaderboard,
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
                     ),
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    _isLoadingStats
-                        ? 'Sıralaman yükleniyor...'
-                        : _rank != null
-                        ? 'Genel sıralaman: #$_rank'
-                        : 'Diğer oyuncularla yarış!',
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 11,
-                    ),
+                    subtitle,
+                    style: const TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: Color(0xFFB7D7A8),
-              size: 26,
-            ),
+            const Icon(Icons.chevron_right_rounded, color: _green, size: 26),
           ],
         ),
       ),
@@ -487,31 +847,26 @@ class HomePageState extends State<HomePage> {
         color: const Color(0xFF26382D),
         borderRadius: BorderRadius.circular(17),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.lightbulb_outline_rounded,
-            color: Color(0xFFD6B46A),
-            size: 23,
-          ),
-          SizedBox(width: 12),
+          const Icon(Icons.lightbulb_outline_rounded, color: _gold, size: 23),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Günün tavsiyesi',
-                  style: TextStyle(
+                  _l10n.dailyTip,
+                  style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 13,
                   ),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
-                  'Hamle yapmadan önce rakibinin tehditlerini '
-                      've kendi taşlarının güvenliğini kontrol et.',
-                  style: TextStyle(
+                  _l10n.dailyTipDescription,
+                  style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
                     height: 1.5,
@@ -562,12 +917,7 @@ class _ChessDecoration extends StatelessWidget {
   }
 
   Widget _pieceForSquare(int row, int column) {
-    const pieces = {
-      '0-1': '♞',
-      '1-2': '♟',
-      '2-1': '♙',
-      '3-2': '♘',
-    };
+    const pieces = {'0-1': '♞', '1-2': '♟', '2-1': '♙', '3-2': '♘'};
 
     final piece = pieces['$row-$column'];
 
@@ -583,11 +933,7 @@ class _ChessDecoration extends StatelessWidget {
         fontSize: 30,
         color: isWhite ? Colors.white : const Color(0xFF17231C),
         shadows: const [
-          Shadow(
-            color: Colors.black26,
-            blurRadius: 3,
-            offset: Offset(1, 2),
-          ),
+          Shadow(color: Colors.black26, blurRadius: 3, offset: Offset(1, 2)),
         ],
       ),
     );

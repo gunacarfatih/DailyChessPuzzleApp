@@ -12,9 +12,8 @@ class UserStatsApiService {
     final response = await _dio.get(ApiConstants.myStatsEndpoint);
     return ApiResponse<LeaderboardEntry>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
-      fromJsonT: (json) => LeaderboardEntry.fromJson(
-        Map<String, dynamic>.from(json as Map),
-      ),
+      fromJsonT: (json) =>
+          LeaderboardEntry.fromJson(Map<String, dynamic>.from(json as Map)),
     );
   }
 }

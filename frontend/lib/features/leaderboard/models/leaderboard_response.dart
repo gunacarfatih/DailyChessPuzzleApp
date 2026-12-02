@@ -18,9 +18,7 @@ class LeaderboardResponse {
   factory LeaderboardResponse.fromJson(Map<String, dynamic> json) {
     LeaderboardPeriod parsePeriod(dynamic value) {
       if (value is Map) {
-        return LeaderboardPeriod.fromJson(
-          Map<String, dynamic>.from(value),
-        );
+        return LeaderboardPeriod.fromJson(Map<String, dynamic>.from(value));
       }
 
       return const LeaderboardPeriod(period: '');
@@ -35,8 +33,8 @@ class LeaderboardResponse {
       allTime: parsePeriod(json['allTime']),
       customRange: rawCustomRange is Map
           ? LeaderboardPeriod.fromJson(
-        Map<String, dynamic>.from(rawCustomRange),
-      )
+              Map<String, dynamic>.from(rawCustomRange),
+            )
           : null,
     );
   }

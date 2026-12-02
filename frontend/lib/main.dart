@@ -1,19 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/constants/api_constants.dart';
 import 'features/splash/screens/splash_page.dart';
+
+import 'l10n/generated/app_localizations.dart';
+
 import 'providers/auth_provider.dart';
 import 'providers/leaderboard_provider.dart';
+import 'providers/profile_provider.dart';
+import 'providers/locale_provider.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting();
+
   if (kReleaseMode && !ApiConstants.baseUrl.startsWith('https://')) {
     throw StateError('Release builds require an HTTPS API_BASE_URL.');
   }
 
-  runApp(const DailyChessPuzzleApp());
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString(
+      'licenses/UNICODE-CLDR-LICENSE.txt',
+    );
+
+    yield LicenseEntryWithLineBreaks(['Unicode CLDR'], license);
+  });
+
+  final localeProvider = LocaleProvider();
+
+  await localeProvider.initialize();
+
+  runApp(
+    ChangeNotifierProvider<LocaleProvider>.value(
+      value: localeProvider,
+      child: const DailyChessPuzzleApp(),
+    ),
+  );
 }
 
 class DailyChessPuzzleApp extends StatelessWidget {
@@ -23,14 +50,46 @@ class DailyChessPuzzleApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => LeaderboardProvider()),
+        ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+
+        ChangeNotifierProvider<LeaderboardProvider>(
+          create: (_) => LeaderboardProvider(),
+        ),
+
+        ChangeNotifierProxyProvider<AuthProvider, ProfileProvider>(
+          lazy: false,
+          create: (_) => ProfileProvider(),
+          update: (_, auth, previous) {
+            final profile = previous!;
+
+            profile.bindSession(
+              userId: auth.isLoggedIn ? auth.userId : null,
+              sessionGeneration: auth.sessionGeneration,
+            );
+
+            return profile;
+          },
+        ),
       ],
-      child: MaterialApp(
-        title: 'Checkrix',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        home: const SplashPage(),
+
+      child: Consumer<LocaleProvider>(
+        builder: (context, localeProvider, child) {
+          return MaterialApp(
+            title: 'Checkrix',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.darkTheme,
+
+            locale: localeProvider.locale,
+
+            supportedLocales: AppLocalizations.supportedLocales,
+
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+
+            localeListResolutionCallback: LocaleProvider.resolveLocale,
+
+            home: const SplashPage(),
+          );
+        },
       ),
     );
   }
