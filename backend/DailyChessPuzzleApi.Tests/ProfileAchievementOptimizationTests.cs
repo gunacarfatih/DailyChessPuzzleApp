@@ -6,6 +6,7 @@ using DailyChessPuzzleApi.Services;
 using DailyChessPuzzleApi.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -380,7 +381,8 @@ public sealed class ProfileAchievementOptimizationTests
         new(
             context,
             NullLogger<PuzzleService>.Instance,
-            new NoOpDailyPuzzleService());
+            new NoOpDailyPuzzleService(),
+            new MemoryCache(new MemoryCacheOptions()));
 
     private static Puzzle CreatePuzzle(
         string lichessPuzzleId,

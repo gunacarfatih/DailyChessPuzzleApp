@@ -5,6 +5,7 @@ using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Services;
 using DailyChessPuzzleApi.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Xunit;
@@ -2999,7 +3000,8 @@ public sealed class PostgresPuzzleServiceTests
         new(
             context,
             NullLogger<PuzzleService>.Instance,
-            new NoOpDailyPuzzleService());
+            new NoOpDailyPuzzleService(),
+            new MemoryCache(new MemoryCacheOptions()));
 
     private static Puzzle CreatePuzzle(
         string lichessPuzzleId,

@@ -57,9 +57,9 @@ namespace DailyChessPuzzleApi.Services
         // ---------------------------------------------------------
 
      public async Task<PuzzleTodayResponse?> GetTodayAsync(
-          int? userId,
-          string? clientId,
-       CancellationToken cancellationToken = default)
+        int? userId,
+        string? clientId,
+        CancellationToken cancellationToken = default)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 

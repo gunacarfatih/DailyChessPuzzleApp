@@ -161,12 +161,14 @@ namespace DailyChessPuzzleApi.Controllers
         // SessionId zorunludur.
         // ---------------------------------------------------------
 
+
         [HttpPost("hint")]
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> UseHint(
             [FromQuery] int? sessionId,
             [FromQuery] string? clientId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] Guid? operationId = null)
         {
             var identityError = ValidateIdentity(false, out var userId);
 
@@ -190,6 +192,15 @@ namespace DailyChessPuzzleApi.Controllers
                     "SESSION_ID_REQUIRED"));
             }
 
+            if (operationId == Guid.Empty)
+            {
+                return BadRequest(ResponseFactory.Failure<object>(
+                    HttpContext,
+                    "OperationId cannot be empty.",
+                    StatusCodes.Status400BadRequest,
+                    "INVALID_OPERATION_ID"));
+            }
+
             var response = await _puzzleService.UseHintAsync(
                 sessionId.Value,
                 userId,
@@ -201,6 +212,7 @@ namespace DailyChessPuzzleApi.Controllers
                 "Puzzle hint used successfully.",
                 response));
         }
+
 
         // ---------------------------------------------------------
         // BONUS BULMACA
@@ -282,15 +294,26 @@ namespace DailyChessPuzzleApi.Controllers
                 response));
         }
 
+
         [HttpPost("bonus/hint")]
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> UseBonusHint(
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] Guid? operationId = null)
         {
             var identityError = ValidateIdentity(true, out var userId);
 
             if (identityError != null)
                 return identityError;
+
+            if (operationId == Guid.Empty)
+            {
+                return BadRequest(ResponseFactory.Failure<object>(
+                    HttpContext,
+                    "OperationId cannot be empty.",
+                    StatusCodes.Status400BadRequest,
+                    "INVALID_OPERATION_ID"));
+            }
 
             var response = await _puzzleService.UseBonusHintAsync(
                 userId!.Value,
@@ -301,6 +324,7 @@ namespace DailyChessPuzzleApi.Controllers
                 "Bonus puzzle hint used successfully.",
                 response));
         }
+
 
         [HttpPost("bonus/submit")]
         [EnableRateLimiting("puzzle-write")]
