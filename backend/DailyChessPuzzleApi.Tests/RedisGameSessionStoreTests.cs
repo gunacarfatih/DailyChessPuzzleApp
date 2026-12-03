@@ -65,4 +65,55 @@ public sealed class RedisGameSessionStoreTests
         Assert.Equal(GameSessionUpdateResult.OperationConflict,
             (await store.TryApplyOperationAsync(session, 3, changedMove, "{}")).Result);
     }
+
+    [RedisFact]
+    public async Task Concurrent_bonus_moves_update_only_one_version()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+        var settings = new GameSessionSettings { KeyPrefix = redis.CreateKey("game") };
+        var store = new RedisGameSessionStore(redis.Connection, Options.Create(settings));
+        var now = DateTime.UtcNow;
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Bonus,
+            PuzzleId = 1,
+            UserId = 1,
+            StartedAtUtc = now,
+            DeadlineUtc = now.AddMinutes(5)
+        };
+        Assert.True(await store.CreateAsync(session));
+        var competingSession = Assert.IsType<GameSession>(await store.GetAsync(session.Type, session.Id));
+        var sessionKey = GameSessionRedisKeys.Session(settings.KeyPrefix, session.Type, session.Id);
+        Assert.Equal(now.AddMinutes(5), competingSession.DeadlineUtc);
+        Assert.InRange((await redis.Database.KeyTimeToLiveAsync(sessionKey))!.Value,
+            TimeSpan.FromHours(23), TimeSpan.FromHours(24));
+
+        var first = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Move,
+            Move = "e7e5",
+            ExpectedMoveIndex = 1
+        };
+        var second = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Move,
+            Move = "a7a6",
+            ExpectedMoveIndex = 1
+        };
+        session.CurrentMoveIndex = 3;
+        competingSession.WrongMoves = 1;
+        var results = await Task.WhenAll(
+            store.TryApplyOperationAsync(session, 0, first, "{}"),
+            store.TryApplyOperationAsync(competingSession, 0, second, "{}"));
+
+        Assert.Single(results, result => result.Result == GameSessionUpdateResult.Success);
+        Assert.Single(results, result => result.Result == GameSessionUpdateResult.VersionConflict);
+        var persisted = Assert.IsType<GameSession>(await store.GetAsync(session.Type, session.Id));
+        Assert.Equal(1, persisted.Version);
+        var operationsKey = GameSessionRedisKeys.Operations(settings.KeyPrefix, session.Type, session.Id);
+        Assert.Equal(1, await redis.Database.HashLengthAsync(operationsKey));
+    }
 }
