@@ -68,7 +68,7 @@ class PuzzleApiService {
         'uci': uci,
         'clientId': clientId,
         'expectedMoveIndex': expectedMoveIndex,
-        if (operationId != null) 'operationId': operationId,
+        'operationId': ?operationId,
       },
     );
 
@@ -86,7 +86,7 @@ class PuzzleApiService {
       queryParameters: {
         'sessionId': sessionId,
         'clientId': clientId,
-        if (operationId != null) 'operationId': operationId,
+        'operationId': ?operationId,
       },
     );
 
@@ -134,7 +134,7 @@ class PuzzleApiService {
       data: {
         'uci': uci,
         'expectedMoveIndex': expectedMoveIndex,
-        if (operationId != null) 'operationId': operationId,
+        'operationId': ?operationId,
       },
     );
 
@@ -148,7 +148,7 @@ class PuzzleApiService {
     final response = await _dio.post(
       ApiConstants.useBonusHintEndpoint,
       queryParameters: {
-        if (operationId != null) 'operationId': operationId,
+        'operationId': ?operationId,
       },
     );
 
