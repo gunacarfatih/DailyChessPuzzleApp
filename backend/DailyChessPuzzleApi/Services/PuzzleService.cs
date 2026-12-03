@@ -20,6 +20,7 @@ namespace DailyChessPuzzleApi.Services
     {
         private int BonusDurationSeconds => _scoringSettings.BonusTimeLimitSeconds;
         private const int BonusMinimumRating = 2500;
+        private static readonly SemaphoreSlim DailyPuzzleLoadGate = new(1, 1);
 
         private readonly ApplicationDbContext _context;
         private readonly ILogger<PuzzleService> _logger;
@@ -56,7 +57,7 @@ namespace DailyChessPuzzleApi.Services
         // GÜNÜN BULMACASI
         // ---------------------------------------------------------
 
-     public async Task<PuzzleTodayResponse?> GetTodayAsync(
+        public async Task<PuzzleTodayResponse?> GetTodayAsync(
         int? userId,
         string? clientId,
         CancellationToken cancellationToken = default)
@@ -68,57 +69,14 @@ namespace DailyChessPuzzleApi.Services
             if (!userId.HasValue && clientId == null)
                 throw new ArgumentException("CLIENT_ID_REQUIRED");
 
-            var audience = userId.HasValue
-                ? PuzzleAudience.Registered
-                : PuzzleAudience.Guest;
-
-            var cacheKey = $"daily-puzzle:{today:yyyy-MM-dd}:{audience}";
-
-            var puzzle = await _memoryCache.GetOrCreateAsync(
-                cacheKey,
-                async entry =>
-                {
-                    entry.AbsoluteExpiration = new DateTimeOffset(
-                        today.AddDays(1).ToDateTime(
-                            TimeOnly.MinValue,
-                            DateTimeKind.Utc));
-
-                    var dailyPuzzle = await _context.DailyPuzzles
-                        .AsNoTracking()
-                        .Where(dp =>
-                            dp.PuzzleDate == today &&
-                            dp.Audience == audience &&
-                            dp.Puzzle.IsActive)
-                        .Select(dp => dp.Puzzle)
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    if (dailyPuzzle == null)
-                    {
-                        await _dailyPuzzleService.AssignDailyPuzzleAsync(
-                            today,
-                            cancellationToken);
-
-                        dailyPuzzle = await _context.DailyPuzzles
-                            .AsNoTracking()
-                            .Where(dp =>
-                                dp.PuzzleDate == today &&
-                                dp.Audience == audience &&
-                                dp.Puzzle.IsActive)
-                            .Select(dp => dp.Puzzle)
-                            .FirstOrDefaultAsync(cancellationToken);
-                    }
-
-                    return dailyPuzzle;
-                });
+            var puzzle = await GetDailyPuzzleAsync(userId, today, cancellationToken);
 
             if (puzzle == null)
             {
-                _memoryCache.Remove(cacheKey);
-
                 _logger.LogWarning(
                     "No active puzzle found. Date: {Date}, Audience: {Audience}",
                     today,
-                    audience);
+                    userId.HasValue ? PuzzleAudience.Registered : PuzzleAudience.Guest);
 
                 return null;
             }
@@ -176,12 +134,6 @@ namespace DailyChessPuzzleApi.Services
                 cancellationToken);
 
             if (puzzle == null)
-            {
-                await _dailyPuzzleService.AssignDailyPuzzleAsync(today, cancellationToken);
-                puzzle = await GetDailyPuzzleAsync(userId, today, cancellationToken);
-            }
-
-            if (puzzle == null)
                 throw new KeyNotFoundException("Today's puzzle was not found.");
 
             var cachedPuzzle = await GetCachedPuzzleAsync(puzzle.Id, cancellationToken);
@@ -223,7 +175,6 @@ namespace DailyChessPuzzleApi.Services
             var session = new PuzzleGameSession
             {
                 PuzzleId = puzzle.Id,
-                Puzzle = puzzle,
                 UserId = userId,
                 ClientId = userId.HasValue ? null : clientId,
                 CountryCode = countryCode,
@@ -1617,7 +1568,7 @@ namespace DailyChessPuzzleApi.Services
         // YARDIMCI METOTLAR
         // ---------------------------------------------------------
 
-        private async Task<Puzzle?> GetDailyPuzzleAsync(
+        private async Task<DailyPuzzleSummary?> GetDailyPuzzleAsync(
             int? userId,
             DateOnly today,
             CancellationToken cancellationToken)
@@ -1626,14 +1577,45 @@ namespace DailyChessPuzzleApi.Services
                 ? PuzzleAudience.Registered
                 : PuzzleAudience.Guest;
 
-            return await _context.DailyPuzzles
-                .Where(x =>
-                    x.PuzzleDate == today &&
-                    x.Audience == audience &&
-                    x.Puzzle.IsActive)
-                .Select(x => x.Puzzle)
-                .FirstOrDefaultAsync(cancellationToken);
+            var key = (typeof(DailyPuzzleSummary), today, audience);
+            if (_memoryCache.TryGetValue<DailyPuzzleSummary>(key, out var puzzle))
+                return puzzle;
+
+            // Assignment fills both audiences, so serialize cold loads across both.
+            await DailyPuzzleLoadGate.WaitAsync(cancellationToken);
+            try
+            {
+                if (_memoryCache.TryGetValue<DailyPuzzleSummary>(key, out puzzle))
+                    return puzzle;
+
+                var query = _context.DailyPuzzles.AsNoTracking()
+                    .Where(x => x.PuzzleDate == today && x.Audience == audience && x.Puzzle.IsActive)
+                    .Select(x => new DailyPuzzleSummary(x.PuzzleId, x.Puzzle.Rating));
+                puzzle = await query.FirstOrDefaultAsync(cancellationToken);
+                if (puzzle == null)
+                {
+                    await _dailyPuzzleService.AssignDailyPuzzleAsync(today, cancellationToken);
+                    puzzle = await query.FirstOrDefaultAsync(cancellationToken);
+                }
+
+                if (puzzle != null)
+                {
+                    _memoryCache.Set(key, puzzle, new MemoryCacheEntryOptions
+                    {
+                        AbsoluteExpiration = today.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                        Size = 1
+                    });
+                }
+
+                return puzzle;
+            }
+            finally
+            {
+                DailyPuzzleLoadGate.Release();
+            }
         }
+
+        private sealed record DailyPuzzleSummary(int Id, int Rating);
 
         private static string? NormalizeClientId(string? clientId)
         {
