@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math';
+
+import 'package:dio/dio.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:chessground/chessground.dart';
@@ -57,6 +60,57 @@ class PuzzlePageState extends State<PuzzlePage> {
   // Hesap veya bulmaca oturumu değiştiğinde artırılır.
   // Önceki oturumlardan dönen asenkron cevaplar böylece geçersiz olur.
   int _puzzleGeneration = 0;
+
+  final Random _operationRandom = Random.secure();
+  final Map<String, String> _pendingOperationIds = {};
+
+  String _newOperationId() {
+    final bytes = List<int>.generate(16, (_) => _operationRandom.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
+        '${hex.substring(20)}';
+  }
+
+  bool _isUncertainOperationError(DioException error) =>
+      error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError ||
+          (error.response?.statusCode ?? 0) >= 500;
+
+  Future<T> _sendOperation<T>(
+      String key,
+      int generation,
+      Future<T> Function(String operationId) send,
+      ) async {
+    final operationId = _pendingOperationIds.putIfAbsent(key, _newOperationId);
+    try {
+      T result;
+      try {
+        result = await send(operationId);
+      } on DioException catch (error) {
+        if (!_isUncertainOperationError(error) ||
+            !_isCurrentGeneration(generation)) {
+          rethrow;
+        }
+        result = await send(operationId);
+      }
+      if (_pendingOperationIds[key] == operationId) {
+        _pendingOperationIds.remove(key);
+      }
+      return result;
+    } on DioException catch (error) {
+      if (!_isUncertainOperationError(error) &&
+          _pendingOperationIds[key] == operationId) {
+        _pendingOperationIds.remove(key);
+      }
+      rethrow;
+    }
+  }
+
 
   int? _puzzleAuthGeneration;
   int? _puzzleUserId;
@@ -212,6 +266,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     if (!mounted) return;
 
     // Önceki hesap için devam eden istekleri geçersiz kıl.
+    _pendingOperationIds.clear();
     _puzzleGeneration++;
     _clearWrongMoveHighlight();
 
@@ -228,6 +283,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   @override
   void dispose() {
     // Widget kapandığında devam eden bütün asenkron işlemleri geçersiz kıl.
+    _pendingOperationIds.clear();
     _puzzleGeneration++;
     _clearWrongMoveHighlight();
 
@@ -275,12 +331,12 @@ class PuzzlePageState extends State<PuzzlePage> {
               if (RegExp(r'^[a-h][1-8]$').hasMatch(square))
                 Positioned(
                   left:
-                      squareSize *
+                  squareSize *
                       (orientation == Side.white
                           ? square.codeUnitAt(0) - 97
                           : 104 - square.codeUnitAt(0)),
                   top:
-                      squareSize *
+                  squareSize *
                       (orientation == Side.white
                           ? 8 - int.parse(square[1])
                           : int.parse(square[1]) - 1),
@@ -430,6 +486,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final authProvider = context.read<AuthProvider>();
 
+    _pendingOperationIds.clear();
     final generation = ++_puzzleGeneration;
 
     _bindPuzzleSession(authProvider);
@@ -551,7 +608,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
         _feedbackKind = _PuzzleFeedbackKind.info;
         _feedback = (l10n) =>
-            puzzle.isSolved ? l10n.puzzlePreviouslyCompleted : l10n.puzzleReady;
+        puzzle.isSolved ? l10n.puzzlePreviouslyCompleted : l10n.puzzleReady;
       });
 
       if (isAuthenticated && puzzle.isSolved) {
@@ -665,10 +722,10 @@ class PuzzlePageState extends State<PuzzlePage> {
       _dailyElapsedAtSync = startedAtUtc == null
           ? 0
           : responseTimeUtc
-                .difference(startedAtUtc)
-                .inSeconds
-                .clamp(0, 86400)
-                .toInt();
+          .difference(startedAtUtc)
+          .inSeconds
+          .clamp(0, 86400)
+          .toInt();
       _elapsedSeconds = _dailyElapsedAtSync;
 
       _wrongMoves = data.wrongMoves;
@@ -816,11 +873,16 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
-      final response = await _puzzleApiService.submitPuzzleMove(
-        sessionId: sessionId,
-        uci: move.uci,
-        clientId: clientId,
-        expectedMoveIndex: expectedMoveIndex,
+      final response = await _sendOperation(
+        'daily:$generation:$sessionId:move:$expectedMoveIndex:${move.uci}',
+        generation,
+            (operationId) => _puzzleApiService.submitPuzzleMove(
+          sessionId: sessionId,
+          uci: move.uci,
+          clientId: clientId,
+          expectedMoveIndex: expectedMoveIndex,
+          operationId: operationId,
+        ),
       );
 
       if (!_isCurrentGeneration(generation)) return;
@@ -997,9 +1059,14 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
-      final response = await _puzzleApiService.usePuzzleHint(
-        sessionId: sessionId,
-        clientId: clientId,
+      final response = await _sendOperation(
+        'daily:$generation:$sessionId:hint:$_nextMoveIndex',
+        generation,
+            (operationId) => _puzzleApiService.usePuzzleHint(
+          sessionId: sessionId,
+          clientId: clientId,
+          operationId: operationId,
+        ),
       );
 
       if (!_isCurrentGeneration(generation)) return;
@@ -1037,9 +1104,9 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   Future<void> _finishPuzzle(
-    PuzzleActionResult data, {
-    required int generation,
-  }) async {
+      PuzzleActionResult data, {
+        required int generation,
+      }) async {
     if (!_isCurrentGeneration(generation) || _isSolved) return;
 
     _stopTimer();
@@ -1550,9 +1617,14 @@ class PuzzlePageState extends State<PuzzlePage> {
     });
 
     try {
-      final response = await _puzzleApiService.submitBonusMove(
-        uci: move.uci,
-        expectedMoveIndex: expectedMoveIndex,
+      final response = await _sendOperation(
+        'bonus:$generation:move:$expectedMoveIndex:${move.uci}',
+        generation,
+            (operationId) => _puzzleApiService.submitBonusMove(
+          uci: move.uci,
+          expectedMoveIndex: expectedMoveIndex,
+          operationId: operationId,
+        ),
       );
 
       if (!_isCurrentGeneration(generation)) return;
@@ -1734,7 +1806,13 @@ class PuzzlePageState extends State<PuzzlePage> {
     });
 
     try {
-      final response = await _puzzleApiService.useBonusHint();
+      final response = await _sendOperation(
+        'bonus:$generation:hint:$_bonusNextMoveIndex',
+        generation,
+            (operationId) => _puzzleApiService.useBonusHint(
+          operationId: operationId,
+        ),
+      );
 
       if (!_isCurrentGeneration(generation)) return;
 
@@ -1805,7 +1883,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         _bonusRemainingSeconds = 0;
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
         _bonusFeedback = (l10n) =>
-            score != null ? l10n.bonusScoreSaved : l10n.bonusPuzzleCompleted;
+        score != null ? l10n.bonusScoreSaved : l10n.bonusPuzzleCompleted;
 
         _showBonusCompletionAnimation = true;
       });
@@ -1884,12 +1962,12 @@ class PuzzlePageState extends State<PuzzlePage> {
         ),
         leading: _isBonusMode
             ? IconButton(
-                onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
-                    ? null
-                    : _returnToDailyPuzzle,
-                icon: const Icon(Icons.arrow_back),
-                tooltip: AppLocalizations.of(context).returnToDailyPuzzle,
-              )
+          onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
+              ? null
+              : _returnToDailyPuzzle,
+          icon: const Icon(Icons.arrow_back),
+          tooltip: AppLocalizations.of(context).returnToDailyPuzzle,
+        )
             : null,
         actions: [
           if (!_isBonusMode)
@@ -2185,7 +2263,7 @@ class PuzzlePageState extends State<PuzzlePage> {
                         children: [
                           AbsorbPointer(
                             absorbing:
-                                _isBonusLoading ||
+                            _isBonusLoading ||
                                 _isBonusSubmitting ||
                                 _isBonusCompleted ||
                                 _showBonusCompletionAnimation,
@@ -2264,8 +2342,8 @@ class PuzzlePageState extends State<PuzzlePage> {
                                   Expanded(
                                     child: OutlinedButton.icon(
                                       onPressed:
-                                          _isBonusSubmitting ||
-                                              _showBonusCompletionAnimation
+                                      _isBonusSubmitting ||
+                                          _showBonusCompletionAnimation
                                           ? null
                                           : _returnToDailyPuzzle,
                                       icon: const Icon(Icons.arrow_back),
@@ -2382,13 +2460,13 @@ class PuzzlePageState extends State<PuzzlePage> {
                 onPressed: _isBonusLoading ? null : _beginBonusPuzzle,
                 icon: _isBonusLoading
                     ? const SizedBox(
-                        width: 19,
-                        height: 19,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: _background,
-                        ),
-                      )
+                  width: 19,
+                  height: 19,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: _background,
+                  ),
+                )
                     : const Icon(Icons.play_arrow_rounded, size: 27),
                 label: Text(
                   _isBonusLoading
@@ -2642,7 +2720,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             Text(
               _hasSubmitted
                   ? AppLocalizations.of(context)
-                        .dailyPuzzleAlreadySolvedDescription
+                  .dailyPuzzleAlreadySolvedDescription
                   : AppLocalizations.of(context).puzzleStartDescription,
               textAlign: TextAlign.center,
               style: const TextStyle(
