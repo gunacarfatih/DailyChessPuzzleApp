@@ -37,6 +37,10 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
     private readonly string _schema;
     private readonly string _connectionString;
 
+    private readonly SemaphoreSlim _disposeLock = new(1, 1);
+
+    private bool _disposed;
+
     public string ConnectionString => _connectionString;
 
     private PostgresTestDatabase(
@@ -84,6 +88,21 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
             new NpgsqlConnectionStringBuilder(
                 configuredConnection);
 
+        var testBuilder =
+            new NpgsqlConnectionStringBuilder(
+                adminBuilder.ConnectionString)
+            {
+                SearchPath = schema,
+                Pooling = true,
+                MinPoolSize = 0,
+                MaxPoolSize = 20
+            };
+
+        var database = new PostgresTestDatabase(
+            adminBuilder.ConnectionString,
+            schema,
+            testBuilder.ConnectionString);
+
         await using (
             var adminConnection =
                 new NpgsqlConnection(
@@ -98,19 +117,6 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
 
             await createSchema.ExecuteNonQueryAsync();
         }
-
-        var testBuilder =
-            new NpgsqlConnectionStringBuilder(
-                adminBuilder.ConnectionString)
-            {
-                SearchPath = schema,
-                Pooling = false
-            };
-
-        var database = new PostgresTestDatabase(
-            adminBuilder.ConnectionString,
-            schema,
-            testBuilder.ConnectionString);
 
         try
         {
@@ -155,6 +161,10 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
     public ApplicationDbContext CreateContext(
         params IInterceptor[] interceptors)
     {
+        ObjectDisposedException.ThrowIf(
+            _disposed,
+            this);
+
         var builder =
             new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(_connectionString);
@@ -198,17 +208,39 @@ internal sealed class PostgresTestDatabase : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await using var adminConnection =
-            new NpgsqlConnection(
-                _adminConnectionString);
+        await _disposeLock.WaitAsync();
 
-        await adminConnection.OpenAsync();
+        try
+        {
+            if (_disposed)
+            {
+                return;
+            }
 
-        await using var dropSchema =
-            new NpgsqlCommand(
-                $"DROP SCHEMA IF EXISTS \"{_schema}\" CASCADE",
-                adminConnection);
+            using (var testConnection =
+                   new NpgsqlConnection(_connectionString))
+            {
+                NpgsqlConnection.ClearPool(testConnection);
+            }
 
-        await dropSchema.ExecuteNonQueryAsync();
+            await using var adminConnection =
+                new NpgsqlConnection(
+                    _adminConnectionString);
+
+            await adminConnection.OpenAsync();
+
+            await using var dropSchema =
+                new NpgsqlCommand(
+                    $"DROP SCHEMA IF EXISTS \"{_schema}\" CASCADE",
+                    adminConnection);
+
+            await dropSchema.ExecuteNonQueryAsync();
+
+            _disposed = true;
+        }
+        finally
+        {
+            _disposeLock.Release();
+        }
     }
 }

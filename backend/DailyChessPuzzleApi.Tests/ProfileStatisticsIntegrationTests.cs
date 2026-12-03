@@ -1,4 +1,5 @@
-﻿using System.Data.Common;
+﻿
+using System.Data.Common;
 using System.Text.Json;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models;
@@ -78,21 +79,23 @@ public sealed class ProfileStatisticsIntegrationTests
         var user = await CreateUserAsync(context);
         var today = UtcToday();
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today.AddDays(-2),
             "daily", 1000, 0, false, 10);
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today.AddDays(-1),
             "daily", 1500, 2, false, 20);
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today,
             "daily", 2500, 0, true, 30);
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today,
             "bonus", 2600, 3, true, 42);
+
+        await context.SaveChangesAsync();
 
         await RecalculateStreakAsync(context, user.Id);
 
@@ -145,13 +148,15 @@ public sealed class ProfileStatisticsIntegrationTests
         var user = await CreateUserAsync(context);
         var today = UtcToday();
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today.AddDays(-1),
             "daily", 1000, 0, false, 10);
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today,
             "daily", 1000, 0, false, 11);
+
+        await context.SaveChangesAsync();
 
         var profile = await ReadProfileAsync(context, user.Id);
 
@@ -170,13 +175,15 @@ public sealed class ProfileStatisticsIntegrationTests
         var user = await CreateUserAsync(context);
         var today = UtcToday();
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today.AddDays(-1),
             "daily", 1000, 0, false, 11);
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, user.Id, today,
             "daily", 1000, 0, false, 12);
+
+        await context.SaveChangesAsync();
 
         var profile = await ReadProfileAsync(context, user.Id);
 
@@ -221,17 +228,19 @@ public sealed class ProfileStatisticsIntegrationTests
 
         var today = UtcToday();
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, owner.Id, today,
             "daily", 1000, 0, false, 10);
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, other.Id, today,
             "daily", 2500, 3, true, 100);
 
-        await AddCompletionAsync(
+        AddCompletion(
             context, other.Id, today,
             "bonus", 2600, 0, false, 200);
+
+        await context.SaveChangesAsync();
 
         var ownerProfile =
             await ReadProfileAsync(context, owner.Id);
@@ -274,9 +283,11 @@ public sealed class ProfileStatisticsIntegrationTests
             var user = await CreateUserAsync(seedContext);
             userId = user.Id;
 
-            await AddCompletionAsync(
+            AddCompletion(
                 seedContext, userId, UtcToday(),
                 "daily", 1000, 0, false, 20);
+
+            await seedContext.SaveChangesAsync();
         }
 
         var interceptor = new QueryCaptureInterceptor();
@@ -377,7 +388,7 @@ public sealed class ProfileStatisticsIntegrationTests
         return user;
     }
 
-    private static async Task AddCompletionAsync(
+    private static void AddCompletion(
         ApplicationDbContext context,
         int userId,
         DateOnly playedOn,
@@ -437,8 +448,6 @@ public sealed class ProfileStatisticsIntegrationTests
         context.Puzzles.Add(puzzle);
         context.PuzzleAttempts.Add(attempt);
         context.ProfileProgress.Add(progress);
-
-        await context.SaveChangesAsync();
     }
 
     private static async Task RecalculateStreakAsync(
@@ -481,7 +490,7 @@ public sealed class ProfileStatisticsIntegrationTests
 
         for (var offset = days - 1; offset >= 0; offset--)
         {
-            await AddCompletionAsync(
+            AddCompletion(
                 context,
                 user.Id,
                 today.AddDays(-offset),
@@ -491,6 +500,8 @@ public sealed class ProfileStatisticsIntegrationTests
                 false,
                 20);
         }
+
+        await context.SaveChangesAsync();
 
         await RecalculateStreakAsync(context, user.Id);
 

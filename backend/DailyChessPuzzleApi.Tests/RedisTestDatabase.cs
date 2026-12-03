@@ -1,11 +1,16 @@
-﻿using DailyChessPuzzleApi.Services;
+﻿
+using DailyChessPuzzleApi.Services;
 using StackExchange.Redis;
 
 namespace DailyChessPuzzleApi.Tests;
 
 internal sealed class RedisTestDatabase : IAsyncDisposable
 {
+    private const int DeleteBatchSize = 256;
+
     private readonly ConnectionMultiplexer _connection;
+
+    private int _disposed;
 
     private RedisTestDatabase(
         ConnectionMultiplexer connection,
@@ -63,8 +68,15 @@ internal sealed class RedisTestDatabase : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         try
         {
+            var database = Database;
+
             foreach (var endpoint in _connection.GetEndPoints())
             {
                 var server = _connection.GetServer(endpoint);
@@ -74,11 +86,25 @@ internal sealed class RedisTestDatabase : IAsyncDisposable
                     continue;
                 }
 
+                var batch = new List<RedisKey>(DeleteBatchSize);
+
                 await foreach (var key in server.KeysAsync(
-                    database: Database.Database,
+                    database: database.Database,
                     pattern: $"{KeyPrefix}*"))
                 {
-                    await Database.KeyDeleteAsync(key);
+                    batch.Add(key);
+
+                    if (batch.Count >= DeleteBatchSize)
+                    {
+                        await DeleteBatchAsync(database, batch);
+
+                        batch.Clear();
+                    }
+                }
+
+                if (batch.Count > 0)
+                {
+                    await DeleteBatchAsync(database, batch);
                 }
             }
         }
@@ -86,5 +112,19 @@ internal sealed class RedisTestDatabase : IAsyncDisposable
         {
             await _connection.DisposeAsync();
         }
+    }
+
+    private static async Task DeleteBatchAsync(
+        IDatabase database,
+        List<RedisKey> keys)
+    {
+        var tasks = new Task<bool>[keys.Count];
+
+        for (var i = 0; i < keys.Count; i++)
+        {
+            tasks[i] = database.KeyDeleteAsync(keys[i]);
+        }
+
+        await Task.WhenAll(tasks);
     }
 }

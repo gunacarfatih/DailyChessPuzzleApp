@@ -1,26 +1,20 @@
 using System.Text;
-
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Services.Interfaces;
 using DailyChessPuzzleApi.Services.Games;
 using Npgsql;
-
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.SignalR.StackExchangeRedis;
-
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-
 using Microsoft.IdentityModel.Tokens;
-
 using StackExchange.Redis;
 
 namespace DailyChessPuzzleApi.Tests;
@@ -38,13 +32,12 @@ internal sealed class TestWebApplicationFactory
         "DailyChessPuzzleClient.Tests";
 
     private const string DisabledRedisConnectionString =
-        "127.0.0.1:1,abortConnect=false,connectTimeout=500,connectRetry=0";
+        "127.0.0.1:1,abortConnect=false,connectTimeout=500,connectRetry=0,syncTimeout=500,asyncTimeout=500";
 
     private readonly string _connectionString;
-
     private readonly string _redisConnectionString;
-
     private readonly IInterceptor[] _interceptors;
+    private readonly bool _useDisabledRedis;
 
     private readonly string _signalRChannelPrefix =
         $"DailyChessPuzzle.Tests:{Guid.NewGuid():N}";
@@ -57,6 +50,7 @@ internal sealed class TestWebApplicationFactory
             DisabledRedisConnectionString,
             interceptors)
     {
+        _useDisabledRedis = true;
     }
 
     public TestWebApplicationFactory(
@@ -79,7 +73,6 @@ internal sealed class TestWebApplicationFactory
 
         builder.ConfigureAppConfiguration(
             (_, configuration) =>
-            {
                 configuration.AddInMemoryCollection(
                     new Dictionary<string, string?>
                     {
@@ -106,41 +99,99 @@ internal sealed class TestWebApplicationFactory
 
                         ["Logging:Directory"] =
                             string.Empty
-                    });
-            });
+                    }));
 
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IHostedService>();
-            services.RemoveAll<IGameSessionStore>();
-            services.AddSingleton(_ => TestGameSessionStore.Create(
-                new NpgsqlConnectionStringBuilder(_connectionString).SearchPath!));
 
-            // SignalR Redis Backplane kanallarini
-            // her test sunucusu icin izole et.
+            services.RemoveAll<IGameSessionStore>();
+
+            services.AddSingleton(_ =>
+                TestGameSessionStore.Create(
+                    new NpgsqlConnectionStringBuilder(
+                        _connectionString).SearchPath!));
+
+            // -------------------------------------------------
+            // DISABLED REDIS: FAIL FAST
+            // -------------------------------------------------
+
+            if (_useDisabledRedis)
+            {
+                services.RemoveAll<IConnectionMultiplexer>();
+
+                services.AddSingleton<IConnectionMultiplexer>(_ =>
+                {
+                    var options = ConfigurationOptions.Parse(
+                        _redisConnectionString);
+
+                    options.AbortOnConnectFail = false;
+                    options.ConnectRetry = 0;
+                    options.ConnectTimeout = 500;
+                    options.SyncTimeout = 500;
+                    options.AsyncTimeout = 500;
+
+                    options.BacklogPolicy =
+                        BacklogPolicy.FailFast;
+
+                    return ConnectionMultiplexer.Connect(options);
+                });
+            }
+
+            // -------------------------------------------------
+            // SIGNALR REDIS
+            // -------------------------------------------------
+
             services.PostConfigure<RedisOptions>(options =>
             {
+                // Use the Redis connection supplied to the test
+                // factory instead of the application default.
+                options.Configuration =
+                    ConfigurationOptions.Parse(
+                        _redisConnectionString);
+
                 options.Configuration.ChannelPrefix =
                     RedisChannel.Literal(
                         _signalRChannelPrefix);
+
+                if (_useDisabledRedis)
+                {
+                    options.Configuration.AbortOnConnectFail =
+                        false;
+
+                    options.Configuration.ConnectRetry = 0;
+                    options.Configuration.ConnectTimeout = 500;
+                    options.Configuration.SyncTimeout = 5000;
+                    options.Configuration.AsyncTimeout = 5000;
+
+                    options.Configuration.BacklogPolicy =
+                        BacklogPolicy.FailFast;
+                }
             });
 
-            // Gercek SMTP baglantisini engelle.
+            // -------------------------------------------------
+            // EMAIL
+            // -------------------------------------------------
+
             services.RemoveAll<IEmailSender>();
 
             services.AddSingleton<IEmailSender>(
                 new TestEmailSender());
 
-            // HTTP isteklerinde olusturulan DbContext'lere
-            // test interceptor'larini ekle.
+            // -------------------------------------------------
+            // EF CORE INTERCEPTORS
+            // -------------------------------------------------
+
             if (_interceptors.Length > 0)
             {
                 services.ConfigureDbContext<ApplicationDbContext>(
                     options =>
-                    {
-                        options.AddInterceptors(_interceptors);
-                    });
+                        options.AddInterceptors(_interceptors));
             }
+
+            // -------------------------------------------------
+            // JWT
+            // -------------------------------------------------
 
             services.PostConfigure<JwtBearerOptions>(
                 JwtBearerDefaults.AuthenticationScheme,
@@ -151,14 +202,10 @@ internal sealed class TestWebApplicationFactory
 
                     parameters.IssuerSigningKey =
                         new SymmetricSecurityKey(
-                            Encoding.UTF8.GetBytes(
-                                JwtSecret));
+                            Encoding.UTF8.GetBytes(JwtSecret));
 
-                    parameters.ValidIssuer =
-                        JwtIssuer;
-
-                    parameters.ValidAudience =
-                        JwtAudience;
+                    parameters.ValidIssuer = JwtIssuer;
+                    parameters.ValidAudience = JwtAudience;
                 });
         });
     }
@@ -185,6 +232,7 @@ internal sealed class TestWebApplicationFactory
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
             return Task.CompletedTask;
         }
     }
