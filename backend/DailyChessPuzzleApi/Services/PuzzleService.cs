@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using DailyChessPuzzleApi.Data;
@@ -16,7 +16,7 @@ using Npgsql;
 
 namespace DailyChessPuzzleApi.Services
 {
-    public class PuzzleService : IPuzzleService
+    public partial class PuzzleService : IPuzzleService
     {
         private int BonusDurationSeconds => _scoringSettings.BonusTimeLimitSeconds;
         private const int BonusMinimumRating = 2500;
@@ -31,11 +31,13 @@ namespace DailyChessPuzzleApi.Services
         private readonly IPuzzleCacheService? _puzzleCacheService;
         private readonly PuzzleMoveValidator _moveValidator;
         private readonly IMemoryCache _memoryCache;
+        private readonly IGameSessionStore _sessions;
         public PuzzleService(
             ApplicationDbContext context,
             ILogger<PuzzleService> logger,
             IDailyPuzzleService dailyPuzzleService,
             IMemoryCache memoryCache,
+            IGameSessionStore sessions,
             LeaderboardOutboxSignal? outboxSignal = null,
             IOptions<ScoringSettings>? scoringOptions = null,
             IScoringService? scoringService = null,
@@ -43,6 +45,7 @@ namespace DailyChessPuzzleApi.Services
             PuzzleMoveValidator? moveValidator = null)
         {
             _context = context;
+            _sessions = sessions;
             _puzzleCacheService = puzzleCacheService;
             _moveValidator = moveValidator ?? new PuzzleMoveValidator();
             _logger = logger;
@@ -113,7 +116,7 @@ namespace DailyChessPuzzleApi.Services
 
         // ---------------------------------------------------------
         // GÜNLÜK BULMACA OTURUMU
-        // Her çağrıda yeni bir oturum oluşturulur.
+        // Aktif oturum varsa Redis ilerlemesiyle devam eder.
         // ---------------------------------------------------------
 
         public async Task<PuzzleSessionResponse> StartSessionAsync(
@@ -152,9 +155,17 @@ namespace DailyChessPuzzleApi.Services
                 cancellationToken);
             if (existingSession != null)
             {
-                await transaction.CommitAsync(cancellationToken);
-                return ToSessionResponse(existingSession,
-                    await GetCachedPuzzleAsync(existingSession.PuzzleId, cancellationToken));
+                var active = await _sessions.GetAsync(GameSessionType.Daily, existingSession.Id);
+                if (active != null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                    var content = await GetCachedPuzzleAsync(active.PuzzleId, cancellationToken);
+                    return ToGameResponse(active, content);
+                }
+
+                // A missing Redis session can only be replaced by a new session ID.
+                existingSession.IsCompleted = true;
+                await _context.SaveChangesAsync(cancellationToken);
             }
 
             string? countryCode = null;
@@ -203,259 +214,65 @@ namespace DailyChessPuzzleApi.Services
                     cancellationToken);
                 if (concurrentSession != null)
                 {
+                    var concurrent = await _sessions.GetAsync(GameSessionType.Daily, concurrentSession.Id)
+                        ?? throw new AppException(409, "SESSION_NOT_FOUND");
                     await transaction.CommitAsync(cancellationToken);
-                    return ToSessionResponse(concurrentSession,
-                        await GetCachedPuzzleAsync(concurrentSession.PuzzleId, cancellationToken));
+                    return ToGameResponse(concurrent,
+                        await GetCachedPuzzleAsync(concurrent.PuzzleId, cancellationToken));
                 }
                 throw;
             }
 
+            var game = new GameSession
+            {
+                Id = session.Id,
+                Type = GameSessionType.Daily,
+                PuzzleId = session.PuzzleId,
+                UserId = session.UserId,
+                ClientId = session.ClientId,
+                CountryCode = session.CountryCode,
+                PuzzleDate = session.PuzzleDate,
+                StartedAtUtc = session.StartedAtUtc,
+                CreatedAtUtc = session.CreatedAtUtc
+            };
+            if (!await _sessions.CreateAsync(game))
+                throw new AppException(409, "SESSION_CONFLICT");
+
             await transaction.CommitAsync(cancellationToken);
-            return ToSessionResponse(session, cachedPuzzle);
+            return ToGameResponse(game, cachedPuzzle);
         }
 
         // ---------------------------------------------------------
         // GÜNLÜK BULMACA HAMLESİ
         // ---------------------------------------------------------
 
-        public async Task<PuzzleSessionResponse> SubmitMoveAsync(
+        public Task<PuzzleSessionResponse> SubmitMoveAsync(
             PuzzleMoveRequest request,
             int? userId,
             CancellationToken cancellationToken = default)
         {
-            var receivedAtUtc = DateTime.UtcNow;
-            var clientId = NormalizeClientId(request.ClientId);
-
-            if (!userId.HasValue && clientId == null)
-                throw new ArgumentException("CLIENT_ID_REQUIRED");
-
-            if (!request.SessionId.HasValue ||
-                request.SessionId.Value <= 0)
-            {
+            if (request.SessionId is not > 0)
                 throw new ArgumentException("SESSION_ID_REQUIRED");
-            }
-
             if (string.IsNullOrWhiteSpace(request.Uci))
                 throw new ArgumentException("INVALID_MOVE");
 
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    cancellationToken);
-
-            try
-            {
-                var session = await GetLockedDailySessionAsync(
-                    request.SessionId.Value,
-                    userId,
-                    clientId,
-                    cancellationToken);
-
-                if (session == null)
-                    throw new AppException(404, "SESSION_NOT_FOUND");
-
-                var cachedPuzzle = await GetCachedPuzzleAsync(session.PuzzleId, cancellationToken);
-
-                // Tamamlanmış oturum tekrar gönderilirse
-                // aynı oturumun kendi puanı döndürülür.
-                if (session.IsCompleted)
-                {
-                    var completedScore =
-                        CalculateDailySessionScore(session, cachedPuzzle);
-
-                    await transaction.CommitAsync(cancellationToken);
-                    await transaction.DisposeAsync();
-                    await TryCreateBonusAfterDailyCommitAsync(session, cancellationToken);
-
-                    return ToSessionResponse(session, cachedPuzzle,
-                        score: completedScore);
-                }
-
-                var moves = cachedPuzzle.Moves;
-
-                if (moves.Length < 2)
-                    throw new AppException(500, "PUZZLE_MOVES_INVALID");
-
-                if (session.CurrentMoveIndex == 0)
-                    session.CurrentMoveIndex = 1;
-
-                if (session.CurrentMoveIndex >= moves.Length)
-                {
-                    session.IsCompleted = true;
-                    RecordDailyCompletionTime(session, receivedAtUtc);
-
-                    await _context.SaveChangesAsync(cancellationToken);
-
-                    var (completedScore, outboxCreated) = await FinalizeDailySessionAsync(
-                        session,
-                        cachedPuzzle,
-                        session.PuzzleDate,
-                        cancellationToken);
-
-                    await transaction.CommitAsync(cancellationToken);
-                    if (outboxCreated)
-                        _outboxSignal?.Notify();
-                    await transaction.DisposeAsync();
-                    await TryCreateBonusAfterDailyCommitAsync(session, cancellationToken);
-
-                    return ToSessionResponse(session, cachedPuzzle,
-                        score: completedScore);
-                }
-
-                if (request.ExpectedMoveIndex.HasValue)
-                {
-                    var requestedIndex = request.ExpectedMoveIndex.Value;
-
-                    if (requestedIndex > session.CurrentMoveIndex)
-                    {
-                        throw new AppException(409, "INVALID_MOVE_INDEX");
-                    }
-
-                    if (requestedIndex < session.CurrentMoveIndex)
-                    {
-                        await transaction.CommitAsync(cancellationToken);
-
-                        return ToSessionResponse(session, cachedPuzzle);
-                    }
-                }
-
-                EnsureMoveAllowed(session.NextMoveAllowedAtUtc, receivedAtUtc);
-                var processingStarted = Stopwatch.GetTimestamp();
-                if (!_moveValidator.IsCorrectMove(
-                        moves, session.CurrentMoveIndex, request.Uci))
-                {
-                    session.WrongMoves++;
-
-                    await _context.SaveChangesAsync(cancellationToken);
-                    await transaction.CommitAsync(cancellationToken);
-
-                    return ToSessionResponse(session, cachedPuzzle);
-                }
-
-                // Oyuncunun hamlesini ilerlet.
-                session.CurrentMoveIndex++;
-
-                // Rakibin otomatik cevabını da ilerlet.
-                if (session.CurrentMoveIndex < moves.Length)
-                    session.CurrentMoveIndex++;
-
-                if (session.CurrentMoveIndex >= moves.Length)
-                {
-                    session.CurrentMoveIndex = moves.Length;
-                    session.IsCompleted = true;
-                    RecordDailyCompletionTime(session, receivedAtUtc);
-                }
-                else
-                {
-                    session.ServerCompensationMilliseconds = AddServerCompensation(session.ServerCompensationMilliseconds, processingStarted);
-                    session.CompensatedOpponentMoves++;
-                    session.NextMoveAllowedAtUtc = DateTime.UtcNow.AddMilliseconds(_scoringSettings.OpponentAnimationCompensationMilliseconds);
-                }
-
-                await _context.SaveChangesAsync(cancellationToken);
-
-                decimal? score = null;
-                bool outboxCreatedForMove = false;
-
-                if (session.IsCompleted)
-                {
-                    (score, outboxCreatedForMove) = await FinalizeDailySessionAsync(
-                        session,
-                        cachedPuzzle,
-                        session.PuzzleDate,
-                        cancellationToken);
-                }
-
-                await transaction.CommitAsync(cancellationToken);
-                if (outboxCreatedForMove)
-                    _outboxSignal?.Notify();
-
-                if (session.IsCompleted)
-                {
-                    await transaction.DisposeAsync();
-                    await TryCreateBonusAfterDailyCommitAsync(session, cancellationToken);
-                }
-
-                return ToSessionResponse(session, cachedPuzzle,
-                    score: score);
-            }
-            catch
-            {
-                if (_context.Database.CurrentTransaction != null)
-                    await transaction.RollbackAsync(cancellationToken);
-                throw;
-            }
+            return PlayAsync(GameSessionType.Daily, request.SessionId.Value, userId,
+                request.ClientId, MakeMove(request), cancellationToken);
         }
 
-        // ---------------------------------------------------------
-        // GÜNLÜK BULMACA İPUCU
-        // ---------------------------------------------------------
-
-        public async Task<PuzzleSessionResponse> UseHintAsync(
+        public Task<PuzzleSessionResponse> UseHintAsync(
             int sessionId,
             int? userId,
             string? clientId,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            Guid? operationId = null)
         {
-            clientId = NormalizeClientId(clientId);
-
-            if (!userId.HasValue && clientId == null)
-                throw new ArgumentException("CLIENT_ID_REQUIRED");
-
             if (sessionId <= 0)
                 throw new ArgumentException("SESSION_ID_REQUIRED");
 
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    cancellationToken);
-
-            try
-            {
-                var session = await GetLockedDailySessionAsync(
-                    sessionId,
-                    userId,
-                    clientId,
-                    cancellationToken);
-
-                if (session == null)
-                    throw new AppException(404, "SESSION_NOT_FOUND");
-
-                var cachedPuzzle = await GetCachedPuzzleAsync(session.PuzzleId, cancellationToken);
-
-                string? hintSquare = null;
-
-                if (!session.IsCompleted)
-                {
-                    EnsureMoveAllowed(session.NextMoveAllowedAtUtc, DateTime.UtcNow);
-                    var moves = cachedPuzzle.Moves;
-
-                    if (session.CurrentMoveIndex < moves.Length)
-                    {
-                        var expectedMove = moves[session.CurrentMoveIndex];
-
-                        if (expectedMove.Length >= 4)
-                            hintSquare = expectedMove[..2];
-
-                        session.UsedHint = true;
-
-                        await _context.SaveChangesAsync(cancellationToken);
-                    }
-                }
-
-                await transaction.CommitAsync(cancellationToken);
-
-                return ToSessionResponse(session, cachedPuzzle,
-                    hintSquare);
-            }
-            catch
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                throw;
-            }
+            return PlayAsync(GameSessionType.Daily, sessionId, userId, clientId,
+                MakeHint(operationId), cancellationToken);
         }
-
-        // ---------------------------------------------------------
-        // BONUS BULMACA
-        // ---------------------------------------------------------
 
         public async Task<BonusPuzzleResponse> GetBonusAsync(
             int userId,
@@ -478,7 +295,7 @@ namespace DailyChessPuzzleApi.Services
                 };
             }
 
-            return CreateBonusResponse(assignment,
+            return await ReadBonusAsync(assignment,
                 await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken));
         }
 
@@ -526,21 +343,42 @@ namespace DailyChessPuzzleApi.Services
                     if (user == null)
                         throw new UnauthorizedAccessException("USER_NOT_FOUND");
 
-                    assignment.CountryCode =
-                        NormalizeCountryCode(user.CountryCode);
+                    var game = await _sessions.GetAsync(GameSessionType.Bonus, assignment.Id);
+                    if (game == null)
+                    {
+                        var now = DateTime.UtcNow;
+                        game = new GameSession
+                        {
+                            Id = assignment.Id,
+                            Type = GameSessionType.Bonus,
+                            UserId = userId,
+                            PuzzleId = assignment.PuzzleId,
+                            PuzzleDate = assignment.PuzzleDate,
+                            CountryCode = NormalizeCountryCode(user.CountryCode),
+                            CreatedAtUtc = assignment.CreatedAtUtc,
+                            StartedAtUtc = now,
+                            DeadlineUtc = now.AddSeconds(BonusDurationSeconds)
+                        };
+                        if (!await _sessions.CreateAsync(game))
+                            throw new AppException(409, "SESSION_CONFLICT");
+                    }
 
-                    assignment.StartedAtUtc = DateTime.UtcNow;
+                    if (game.UserId != userId || game.PuzzleId != assignment.PuzzleId ||
+                        game.PuzzleDate != assignment.PuzzleDate)
+                        throw new AppException(409, "SESSION_CONFLICT");
 
+                    assignment.StartedAtUtc = game.StartedAtUtc;
+                    assignment.CountryCode = game.CountryCode;
                     await _context.SaveChangesAsync(cancellationToken);
                 }
 
                 await transaction.CommitAsync(cancellationToken);
-
-                return CreateBonusResponse(assignment, cachedPuzzle);
+                return await ReadBonusAsync(assignment, cachedPuzzle);
             }
             catch
             {
-                await transaction.RollbackAsync(cancellationToken);
+                if (_context.Database.CurrentTransaction != null)
+                    await transaction.RollbackAsync(cancellationToken);
                 throw;
             }
         }
@@ -550,211 +388,57 @@ namespace DailyChessPuzzleApi.Services
             int userId,
             CancellationToken cancellationToken = default)
         {
-            var receivedAtUtc = DateTime.UtcNow;
-            var today = DateOnly.FromDateTime(receivedAtUtc);
             if (string.IsNullOrWhiteSpace(request.Uci))
                 throw new ArgumentException("INVALID_MOVE");
 
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    cancellationToken);
-
-            try
-            {
-                var assignment = await GetLockedBonusAssignmentAsync(
-                    userId,
-                    today,
-                    cancellationToken);
-
-                if (assignment == null)
-                    throw new KeyNotFoundException("BONUS_NOT_FOUND");
-
-                var cachedPuzzle = await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken);
-
-                if (assignment.CompletedAtUtc.HasValue)
-                    throw new AppException(409, "BONUS_ALREADY_COMPLETED");
-
-                if (assignment.IsCompleted)
-                    throw new AppException(409, "BONUS_TIME_EXPIRED");
-
-                if (!assignment.StartedAtUtc.HasValue)
-                    throw new AppException(409, "BONUS_NOT_STARTED");
-
-                var now = receivedAtUtc;
-
-                if (IsBonusTimeExpired(assignment, now))
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    await transaction.DisposeAsync();
-
-                    _context.ChangeTracker.Clear();
-
-                    await SubmitBonusAsync(userId, cancellationToken);
-
-                    throw new AppException(409, "BONUS_TIME_EXPIRED");
-                }
-
-                var moves = cachedPuzzle.Moves;
-
-                if (moves.Length < 2)
-                    throw new AppException(500, "PUZZLE_MOVES_INVALID");
-
-                if (assignment.CurrentMoveIndex >= moves.Length)
-                {
-                    RecordBonusCompletionTime(assignment, now);
-
-                    await _context.SaveChangesAsync(cancellationToken);
-                    await transaction.CommitAsync(cancellationToken);
-
-                    return ToBonusSessionResponse(assignment, cachedPuzzle);
-                }
-
-                if (request.ExpectedMoveIndex.HasValue)
-                {
-                    var requestedIndex = request.ExpectedMoveIndex.Value;
-
-                    if (requestedIndex > assignment.CurrentMoveIndex)
-                    {
-                        throw new AppException(409, "INVALID_MOVE_INDEX");
-                    }
-
-                    if (requestedIndex < assignment.CurrentMoveIndex)
-                    {
-                        await transaction.CommitAsync(cancellationToken);
-
-                        return ToBonusSessionResponse(assignment, cachedPuzzle);
-                    }
-                }
-
-                EnsureMoveAllowed(assignment.NextMoveAllowedAtUtc, receivedAtUtc);
-                var processingStarted = Stopwatch.GetTimestamp();
-                if (!_moveValidator.IsCorrectMove(
-                        moves, assignment.CurrentMoveIndex, request.Uci))
-                {
-                    assignment.WrongMoves++;
-                }
-                else
-                {
-                    assignment.CurrentMoveIndex++;
-
-                    if (assignment.CurrentMoveIndex < moves.Length)
-                        assignment.CurrentMoveIndex++;
-
-                    if (assignment.CurrentMoveIndex >= moves.Length)
-                    {
-                        assignment.CurrentMoveIndex = moves.Length;
-                        RecordBonusCompletionTime(assignment, now);
-                    }
-                    else
-                    {
-                        assignment.ServerCompensationMilliseconds = AddServerCompensation(assignment.ServerCompensationMilliseconds, processingStarted);
-                        assignment.CompensatedOpponentMoves++;
-                        assignment.NextMoveAllowedAtUtc = DateTime.UtcNow.AddMilliseconds(_scoringSettings.OpponentAnimationCompensationMilliseconds);
-                    }
-                }
-
-                await _context.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-
-                return ToBonusSessionResponse(assignment, cachedPuzzle);
-            }
-            catch
-            {
-                if (_context.Database.CurrentTransaction != null)
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                }
-
-                throw;
-            }
+            var game = await FindBonusGameAsync(userId, cancellationToken);
+            return await PlayAsync(GameSessionType.Bonus, game.Id, userId, null,
+                MakeMove(request), cancellationToken);
         }
 
         public async Task<PuzzleSessionResponse> UseBonusHintAsync(
             int userId,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            Guid? operationId = null)
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    cancellationToken);
-
-            try
-            {
-                var assignment = await GetLockedBonusAssignmentAsync(
-                    userId,
-                    today,
-                    cancellationToken);
-
-                if (assignment == null)
-                    throw new KeyNotFoundException("BONUS_NOT_FOUND");
-
-                var cachedPuzzle = await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken);
-
-                if (assignment.IsCompleted)
-                    throw new AppException(409, "BONUS_ALREADY_COMPLETED");
-
-                if (assignment.CompletedAtUtc.HasValue)
-                    throw new AppException(409, "BONUS_ALREADY_SOLVED");
-
-                if (!assignment.StartedAtUtc.HasValue)
-                    throw new AppException(409, "BONUS_NOT_STARTED");
-
-                if (IsBonusTimeExpired(assignment))
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    await transaction.DisposeAsync();
-
-                    _context.ChangeTracker.Clear();
-
-                    await SubmitBonusAsync(userId, cancellationToken);
-
-                    throw new AppException(409, "BONUS_TIME_EXPIRED");
-                }
-
-                EnsureMoveAllowed(assignment.NextMoveAllowedAtUtc, DateTime.UtcNow);
-                var moves = cachedPuzzle.Moves;
-
-                string? hintSquare = null;
-
-                if (assignment.CurrentMoveIndex < moves.Length)
-                {
-                    var expectedMove = moves[assignment.CurrentMoveIndex];
-
-                    if (expectedMove.Length >= 4)
-                        hintSquare = expectedMove[..2];
-
-                    assignment.UsedHint = true;
-
-                    await _context.SaveChangesAsync(cancellationToken);
-                }
-
-                await transaction.CommitAsync(cancellationToken);
-
-                return ToBonusSessionResponse(assignment, cachedPuzzle,
-                    hintSquare);
-            }
-            catch
-            {
-                if (_context.Database.CurrentTransaction != null)
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                }
-
-                throw;
-            }
+            var game = await FindBonusGameAsync(userId, cancellationToken);
+            return await PlayAsync(GameSessionType.Bonus, game.Id, userId, null,
+                MakeHint(operationId), cancellationToken);
         }
-
-        // ---------------------------------------------------------
-        // BONUS SONUÇLANDIRMA
-        // ---------------------------------------------------------
 
         public async Task<BonusPuzzleSubmitResponse> SubmitBonusAsync(
             int userId,
             CancellationToken cancellationToken = default)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var game = await FindBonusGameOrNullAsync(userId, cancellationToken);
+            if (game is null)
+                return await PersistBonusAsync(userId, today, null, cancellationToken);
 
+            for (var retry = 0; game.Status == GameSessionStatus.Active && retry < 8; retry++)
+            {
+                if (DateTime.UtcNow < game.DeadlineUtc)
+                    throw new AppException(409, "BONUS_NOT_SOLVED");
+
+                if (await ExpireBonusAsync(game))
+                    break;
+
+                game = await _sessions.GetAsync(GameSessionType.Bonus, game.Id)
+                    ?? throw new AppException(409, "SESSION_NOT_FOUND");
+            }
+
+            if (game.Status == GameSessionStatus.Active)
+                throw new AppException(409, "SESSION_VERSION_CONFLICT");
+
+            return await PersistBonusGameAsync(game, cancellationToken);
+        }
+
+        private async Task<BonusPuzzleSubmitResponse> PersistBonusAsync(
+            int userId,
+            DateOnly today,
+            GameSession? game,
+            CancellationToken cancellationToken)
+        {
             await using var transaction =
                 await _context.Database.BeginTransactionAsync(
                     cancellationToken);
@@ -768,6 +452,10 @@ namespace DailyChessPuzzleApi.Services
 
                 if (assignment == null)
                     throw new KeyNotFoundException("BONUS_NOT_FOUND");
+
+                if (game != null && (assignment.Id != game.Id ||
+                    assignment.PuzzleId != game.PuzzleId || assignment.PuzzleDate != game.PuzzleDate))
+                    throw new AppException(409, "SESSION_CONFLICT");
 
                 var cachedPuzzle = await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken);
 
@@ -807,6 +495,11 @@ namespace DailyChessPuzzleApi.Services
 
                 if (!assignment.StartedAtUtc.HasValue)
                     throw new AppException(409, "BONUS_NOT_STARTED");
+
+                if (game == null)
+                    throw new AppException(409, "SESSION_NOT_FOUND");
+
+                ApplyBonusProgress(assignment, game);
 
                 var now = DateTime.UtcNow;
 
@@ -1037,42 +730,6 @@ namespace DailyChessPuzzleApi.Services
             return (score, session.UserId.HasValue);
         }
 
-        private async Task TryCreateBonusAfterDailyCommitAsync(
-            PuzzleGameSession session,
-            CancellationToken cancellationToken)
-        {
-            if (!session.UserId.HasValue || session.WrongMoves != 0 || session.UsedHint)
-                return;
-
-            try
-            {
-                await using var bonusTransaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-                await EnsureLockedUserAsync(session.UserId.Value, cancellationToken);
-                await TryCreateBonusAssignmentAsync(
-                    session.UserId.Value,
-                    session.PuzzleId,
-                    session.PuzzleDate,
-                    cancellationToken);
-                await bonusTransaction.CommitAsync(cancellationToken);
-            }
-            catch (AppException exception) when (exception.Message == "INVALID_ACCESS_TOKEN")
-            {
-                _context.ChangeTracker.Clear();
-            }
-            catch (Exception exception)
-            {
-                _context.ChangeTracker.Clear();
-                _logger.LogError(exception,
-                    "Bonus puzzle assignment failed after daily result commit. UserId: {UserId}, Date: {PuzzleDate}",
-                    session.UserId,
-                    session.PuzzleDate);
-            }
-        }
-
-        // ---------------------------------------------------------
-        // GÜNLÜK PUAN HESAPLAMA
-        // ---------------------------------------------------------
-
         private static void EnsureMoveAllowed(DateTime? allowedAtUtc, DateTime receivedAtUtc)
         {
             if (allowedAtUtc.HasValue && receivedAtUtc < allowedAtUtc.Value)
@@ -1084,28 +741,6 @@ namespace DailyChessPuzzleApi.Services
             var elapsed = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             return Math.Min(_scoringSettings.MaximumServerCompensationPerSessionMilliseconds,
                 accumulated + Math.Min(elapsed, _scoringSettings.MaximumServerCompensationPerRequestMilliseconds));
-        }
-
-        private static void RecordBonusCompletionTime(BonusPuzzleAssignment assignment, DateTime receivedAtUtc)
-        {
-            var started = assignment.StartedAtUtc!.Value;
-            assignment.CompletedAtUtc ??= receivedAtUtc < started ? started : receivedAtUtc;
-            assignment.TotalElapsedMilliseconds ??= Math.Max(0L,
-                (assignment.CompletedAtUtc.Value - started).Ticks / TimeSpan.TicksPerMillisecond);
-        }
-
-        private static void RecordDailyCompletionTime(
-            PuzzleGameSession session,
-            DateTime receivedAtUtc)
-        {
-            session.CompletedAtUtc ??= receivedAtUtc < session.StartedAtUtc
-                ? session.StartedAtUtc
-                : receivedAtUtc;
-
-            session.TotalElapsedMilliseconds ??= Math.Max(
-                0L,
-                (session.CompletedAtUtc.Value - session.StartedAtUtc).Ticks
-                    / TimeSpan.TicksPerMillisecond);
         }
 
         private static int CalculateDailySessionSeconds(

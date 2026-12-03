@@ -1,4 +1,4 @@
-﻿
+
 using DailyChessPuzzleApi.DTOs;
 
 namespace DailyChessPuzzleApi.Services.Interfaces
@@ -24,7 +24,8 @@ namespace DailyChessPuzzleApi.Services.Interfaces
             int sessionId,
             int? userId,
             string? clientId,
-            CancellationToken cancellationToken = default);
+            CancellationToken cancellationToken = default,
+            Guid? operationId = null);
 
         Task<BonusPuzzleResponse> GetBonusAsync(
             int userId,
@@ -41,7 +42,8 @@ namespace DailyChessPuzzleApi.Services.Interfaces
 
         Task<PuzzleSessionResponse> UseBonusHintAsync(
             int userId,
-            CancellationToken cancellationToken = default);
+            CancellationToken cancellationToken = default,
+            Guid? operationId = null);
 
         Task<BonusPuzzleSubmitResponse> SubmitBonusAsync(
             int userId,

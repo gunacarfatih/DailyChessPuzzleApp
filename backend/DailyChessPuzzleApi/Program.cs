@@ -463,7 +463,9 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 // APPLICATION SERVICES
 // --------------------------------------------------
 
-builder.Services.AddScoped<IPuzzleService, PuzzleService>();
+builder.Services.AddScoped<PuzzleService>();
+builder.Services.AddScoped<IPuzzleService>(services => services.GetRequiredService<PuzzleService>());
+builder.Services.AddHostedService<GameSessionRecoveryService>();
 
 builder.Services.AddScoped<ILeaderboardService, LeaderboardService>();
 builder.Services.AddSingleton<

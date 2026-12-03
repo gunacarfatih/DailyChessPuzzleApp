@@ -382,7 +382,8 @@ public sealed class ProfileAchievementOptimizationTests
             context,
             NullLogger<PuzzleService>.Instance,
             new NoOpDailyPuzzleService(),
-            new MemoryCache(new MemoryCacheOptions()));
+            new MemoryCache(new MemoryCacheOptions()),
+            TestGameSessionStore.Create(context));
 
     private static Puzzle CreatePuzzle(
         string lichessPuzzleId,

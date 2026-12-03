@@ -1,4 +1,4 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -8,6 +8,7 @@ using System.Text.Json;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs;
 using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Services;
 using DailyChessPuzzleApi.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -1598,7 +1599,8 @@ public sealed class CountryUpdateHttpIntegrationTests
             context,
             NullLogger<PuzzleService>.Instance,
             new NoOpCountryDailyPuzzleService(),
-            new MemoryCache(new MemoryCacheOptions()));
+            new MemoryCache(new MemoryCacheOptions()),
+            TestGameSessionStore.Create(context));
     }
 
     private sealed class NoOpCountryDailyPuzzleService
@@ -1890,26 +1892,10 @@ public sealed class CountryUpdateHttpIntegrationTests
         Assert.False(assignment.IsCompleted);
         Assert.Null(assignment.PuzzleAttemptId);
 
-        Assert.Equal(
-            solved,
-            assignment.CompletedAtUtc.HasValue);
-
-        var startedAt = DateTime.UtcNow.AddMinutes(-6);
-
-        assignment.StartedAtUtc = startedAt;
-
-        assignment.CompletedAtUtc = solved
-            ? startedAt.AddSeconds(60)
-            : null;
-
-        assignment.TotalElapsedMilliseconds = solved ? 60_000L : null;
-        assignment.CompensatedOpponentMoves = 0;
-        assignment.ServerCompensationMilliseconds = 0;
-        assignment.AnimationCompensationMilliseconds = null;
-        assignment.AdjustedElapsedMilliseconds = null;
-        assignment.NextMoveAllowedAtUtc = null;
-
-        await context.SaveChangesAsync();
+        var session = Assert.IsType<GameSession>(await TestGameSessionStore.Create(context)
+            .GetAsync(GameSessionType.Bonus, assignment.Id));
+        Assert.Equal(solved, session.IsSolved);
+        await TestGameSessionStore.SetBonusTimingAsync(context, assignment.Id, DateTime.UtcNow.AddMinutes(-6));
     }
 
     private static async Task AssertExpiredCountryBonusAsync(

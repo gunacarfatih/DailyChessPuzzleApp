@@ -2,6 +2,8 @@ using System.Text;
 
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Services.Interfaces;
+using DailyChessPuzzleApi.Services.Games;
+using Npgsql;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
@@ -110,6 +112,9 @@ internal sealed class TestWebApplicationFactory
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IHostedService>();
+            services.RemoveAll<IGameSessionStore>();
+            services.AddSingleton(_ => TestGameSessionStore.Create(
+                new NpgsqlConnectionStringBuilder(_connectionString).SearchPath!));
 
             // SignalR Redis Backplane kanallarini
             // her test sunucusu icin izole et.

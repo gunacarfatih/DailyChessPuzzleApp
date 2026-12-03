@@ -48,6 +48,12 @@ public sealed class RedisGameSessionStoreTests
             pending.Add(item);
         Assert.Equal(GameSessionStatus.PendingFinalization, Assert.Single(pending).Status);
 
+        Assert.True(await redis.Database.KeyDeleteAsync(sessionKey));
+        var recovered = Assert.IsType<GameSession>(await store.GetAsync(session.Type, session.Id));
+        Assert.Equal(GameSessionStatus.PendingFinalization, recovered.Status);
+        Assert.Equal(session.Version, recovered.Version);
+        session = recovered;
+
         session.Status = GameSessionStatus.Finalized;
         Assert.Equal(GameSessionUpdateResult.Success, await store.TryUpdateAsync(session, 2));
         await foreach (var item in store.GetUnfinalizedAsync())

@@ -2,6 +2,7 @@ using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs;
 using DailyChessPuzzleApi.Exceptions;
 using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Services;
 using DailyChessPuzzleApi.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -480,8 +481,13 @@ public sealed class PostgresPuzzleServiceTests
             .SingleAsync(x => x.Id == sessionId);
 
         Assert.False(session.IsCompleted);
-        Assert.Equal(3, session.CurrentMoveIndex);
+        Assert.Equal(1, session.CurrentMoveIndex);
         Assert.Equal(0, session.WrongMoves);
+        var live = Assert.IsType<GameSession>(await TestGameSessionStore.Create(context)
+            .GetAsync(GameSessionType.Daily, session.Id));
+        Assert.Equal(3, live.CurrentMoveIndex);
+        Assert.Equal(0, live.WrongMoves);
+
 
         Assert.Empty(
             await context.PuzzleAttempts.ToListAsync());
@@ -542,10 +548,15 @@ public sealed class PostgresPuzzleServiceTests
             .AsNoTracking()
             .SingleAsync(x => x.Id == sessionId);
 
-        Assert.Equal(hintAccepted, session.UsedHint);
+        Assert.False(session.UsedHint);
         Assert.False(session.IsCompleted);
-        Assert.Equal(3, session.CurrentMoveIndex);
+        Assert.Equal(1, session.CurrentMoveIndex);
         Assert.Equal(0, session.WrongMoves);
+        var live = Assert.IsType<GameSession>(await TestGameSessionStore.Create(context)
+            .GetAsync(GameSessionType.Daily, session.Id));
+        Assert.Equal(hintAccepted, live.UsedHint);
+        Assert.Equal(3, live.CurrentMoveIndex);
+        Assert.Equal(0, live.WrongMoves);
 
         Assert.Empty(
             await context.PuzzleAttempts.ToListAsync());
@@ -807,8 +818,13 @@ public sealed class PostgresPuzzleServiceTests
         }
         await using var verificationContext = database.CreateContext();
         var session = await verificationContext.PuzzleGameSessions.AsNoTracking().SingleAsync(x => x.Id == sessionId);
-        Assert.Equal(3, session.CurrentMoveIndex);
+        Assert.Equal(1, session.CurrentMoveIndex);
         Assert.Equal(0, session.WrongMoves);
+        var live = Assert.IsType<GameSession>(await TestGameSessionStore.Create(verificationContext)
+            .GetAsync(GameSessionType.Daily, session.Id));
+        Assert.Equal(3, live.CurrentMoveIndex);
+        Assert.Equal(0, live.WrongMoves);
+
         Assert.False(session.IsCompleted);
         Assert.Empty(await verificationContext.PuzzleAttempts.ToListAsync());
     }
@@ -828,7 +844,12 @@ public sealed class PostgresPuzzleServiceTests
         await using var verificationContext = database.CreateContext();
         var session = await verificationContext.PuzzleGameSessions.AsNoTracking().SingleAsync(x => x.Id == sessionId);
         Assert.Equal(1, session.CurrentMoveIndex);
-        Assert.Equal(1, session.WrongMoves);
+        Assert.Equal(0, session.WrongMoves);
+        var live = Assert.IsType<GameSession>(await TestGameSessionStore.Create(verificationContext)
+            .GetAsync(GameSessionType.Daily, session.Id));
+        Assert.Equal(1, live.CurrentMoveIndex);
+        Assert.Equal(1, live.WrongMoves);
+
         Assert.False(session.IsCompleted);
     }
 
@@ -858,8 +879,13 @@ public sealed class PostgresPuzzleServiceTests
         Assert.Equal(0, results.Second.WrongMoves);
         await using var context = database.CreateContext();
         var assignment = await context.BonusPuzzleAssignments.AsNoTracking().SingleAsync(x => x.UserId == userId);
-        Assert.Equal(3, assignment.CurrentMoveIndex);
+        Assert.Equal(1, assignment.CurrentMoveIndex);
         Assert.Equal(0, assignment.WrongMoves);
+        var live = Assert.IsType<GameSession>(await TestGameSessionStore.Create(context)
+            .GetAsync(GameSessionType.Bonus, assignment.Id));
+        Assert.Equal(3, live.CurrentMoveIndex);
+        Assert.Equal(0, live.WrongMoves);
+
         Assert.False(assignment.IsCompleted);
         Assert.Null(assignment.CompletedAtUtc);
         Assert.Null(assignment.PuzzleAttemptId);
@@ -883,7 +909,10 @@ public sealed class PostgresPuzzleServiceTests
         await using (var context = database.CreateContext())
         {
             var assignment = await context.BonusPuzzleAssignments.AsNoTracking().SingleAsync(x => x.UserId == userId);
-            originalCompletedAt = assignment.CompletedAtUtc;
+            Assert.Null(assignment.CompletedAtUtc);
+            var live = Assert.IsType<GameSession>(await TestGameSessionStore.Create(context)
+                .GetAsync(GameSessionType.Bonus, assignment.Id));
+            originalCompletedAt = live.CompletedAtUtc;
             Assert.NotNull(originalCompletedAt);
         }
         await using (var context = database.CreateContext())
@@ -895,9 +924,14 @@ public sealed class PostgresPuzzleServiceTests
         }
         await using var verificationContext = database.CreateContext();
         var finalAssignment = await verificationContext.BonusPuzzleAssignments.AsNoTracking().SingleAsync(x => x.UserId == userId);
-        Assert.Equal(originalCompletedAt, finalAssignment.CompletedAtUtc);
+        Assert.Null(finalAssignment.CompletedAtUtc);
+        var liveResult = Assert.IsType<GameSession>(await TestGameSessionStore.Create(verificationContext)
+            .GetAsync(GameSessionType.Bonus, finalAssignment.Id));
+        Assert.Equal(originalCompletedAt, liveResult.CompletedAtUtc);
+        Assert.Equal(0, liveResult.WrongMoves);
+        Assert.Equal(2, liveResult.CurrentMoveIndex);
         Assert.Equal(0, finalAssignment.WrongMoves);
-        Assert.Equal(2, finalAssignment.CurrentMoveIndex);
+        Assert.Equal(1, finalAssignment.CurrentMoveIndex);
         Assert.Null(finalAssignment.PuzzleAttemptId);
     }
 
@@ -3001,7 +3035,8 @@ public sealed class PostgresPuzzleServiceTests
             context,
             NullLogger<PuzzleService>.Instance,
             new NoOpDailyPuzzleService(),
-            new MemoryCache(new MemoryCacheOptions()));
+            new MemoryCache(new MemoryCacheOptions()),
+            TestGameSessionStore.Create(context));
 
     private static Puzzle CreatePuzzle(
         string lichessPuzzleId,

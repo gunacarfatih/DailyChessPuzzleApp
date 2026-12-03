@@ -1,4 +1,4 @@
-﻿
+
 using System.Security.Claims;
 using DailyChessPuzzleApi.DTOs;
 using DailyChessPuzzleApi.Responses;
@@ -205,7 +205,8 @@ namespace DailyChessPuzzleApi.Controllers
                 sessionId.Value,
                 userId,
                 clientId,
-                cancellationToken);
+                cancellationToken,
+                operationId);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,
@@ -317,7 +318,8 @@ namespace DailyChessPuzzleApi.Controllers
 
             var response = await _puzzleService.UseBonusHintAsync(
                 userId!.Value,
-                cancellationToken);
+                cancellationToken,
+                operationId);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,

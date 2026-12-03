@@ -5,12 +5,17 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Services.Games;
 using DailyChessPuzzleApi.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using StackExchange.Redis;
 using Xunit;
 
 namespace DailyChessPuzzleApi.Tests;
@@ -112,8 +117,12 @@ public sealed class PuzzleCacheHttpIntegrationTests
         var session = await context.PuzzleGameSessions
             .SingleAsync(x => x.Id == sessionId);
 
-        Assert.Equal(1, session.WrongMoves);
-        Assert.True(session.UsedHint);
+        Assert.Equal(0, session.WrongMoves);
+        Assert.False(session.UsedHint);
+        var store = factory.Services.GetRequiredService<IGameSessionStore>();
+        var live = Assert.IsType<GameSession>(await store.GetAsync(GameSessionType.Daily, sessionId));
+        Assert.Equal(1, live.WrongMoves);
+        Assert.True(live.UsedHint);
     }
 
     [PostgresFact]
@@ -278,8 +287,12 @@ public sealed class PuzzleCacheHttpIntegrationTests
         var assignment = await context.BonusPuzzleAssignments
             .SingleAsync(x => x.UserId == user.UserId);
 
-        Assert.Equal(1, assignment.WrongMoves);
-        Assert.True(assignment.UsedHint);
+        Assert.Equal(0, assignment.WrongMoves);
+        Assert.False(assignment.UsedHint);
+        var store = factory.Services.GetRequiredService<IGameSessionStore>();
+        var live = Assert.IsType<GameSession>(await store.GetAsync(GameSessionType.Bonus, assignment.Id));
+        Assert.Equal(1, live.WrongMoves);
+        Assert.True(live.UsedHint);
     }
 
     [PostgresFact]
@@ -543,6 +556,227 @@ public sealed class PuzzleCacheHttpIntegrationTests
 
         Assert.True(
             completed.GetProperty("isCompleted").GetBoolean());
+    }
+
+    [PostgresFact]
+    public async Task Daily_operation_replays_exact_response_and_rejects_conflict_and_foreign_owner()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await SeedPuzzlesAsync(database);
+        using var factory = new TestWebApplicationFactory(database);
+        using var client = factory.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        var foreignUser = await LoginAsync(database, factory);
+        var start = await PostAsync(client, owner, "session/start");
+        var sessionId = start.GetProperty("sessionId").GetInt32();
+        var operationId = Guid.NewGuid();
+        var payload = new { sessionId, uci = "a7a6", expectedMoveIndex = 1, operationId };
+
+        var first = await PostAsync(client, owner, "move", payload);
+        var replay = await PostAsync(client, owner, "move", payload);
+        Assert.Equal(first.GetRawText(), replay.GetRawText());
+        Assert.Equal(1, replay.GetProperty("wrongMoves").GetInt32());
+
+        var hintId = Guid.NewGuid();
+        var hint = await PostAsync(client, owner, $"hint?sessionId={sessionId}&operationId={hintId}");
+        var replayedHint = await PostAsync(client, owner, $"hint?sessionId={sessionId}&operationId={hintId}");
+        Assert.Equal(hint.GetRawText(), replayedHint.GetRawText());
+
+        using var conflict = await SendMoveAsync(
+            client, owner, new { sessionId, uci = "a7a5", expectedMoveIndex = 1, operationId });
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        using var rejected = await SendMoveAsync(client, foreignUser, payload);
+        Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Recovery_worker_persists_pending_daily_result_after_database_failure()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var puzzleId = await SeedPuzzlesAsync(database);
+        var failure = new FailNextAttemptInsert();
+        using var factory = new TestWebApplicationFactory(database, failure);
+        using var client = factory.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        var start = await PostAsync(client, owner, "session/start");
+        var sessionId = start.GetProperty("sessionId").GetInt32();
+        var payload = new { sessionId, uci = "e7e5", expectedMoveIndex = 1, operationId = Guid.NewGuid() };
+
+        using var failed = await SendMoveAsync(client, owner, payload);
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        var store = factory.Services.GetRequiredService<IGameSessionStore>();
+        var pending = Assert.IsType<GameSession>(await store.GetAsync(GameSessionType.Daily, sessionId));
+        Assert.Equal(GameSessionStatus.PendingFinalization, pending.Status);
+        await using (var context = database.CreateContext())
+            Assert.False(await context.PuzzleAttempts.AnyAsync());
+
+        using var worker = new GameSessionRecoveryService(store,
+            factory.Services.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<GameSessionRecoveryService>.Instance);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            await worker.StartAsync(timeout.Token);
+            while ((await store.GetAsync(GameSessionType.Daily, sessionId))?.IsFinalized != true)
+                await Task.Delay(100, timeout.Token);
+        }
+        finally
+        {
+            await worker.StopAsync(CancellationToken.None);
+        }
+
+        var replay = await PostAsync(client, owner, "move", payload);
+        Assert.True(replay.GetProperty("isSolved").GetBoolean());
+        Assert.True(replay.GetProperty("score").GetDecimal() > 0);
+        await using var finalContext = database.CreateContext();
+        Assert.Equal(1, await finalContext.PuzzleAttempts.CountAsync(x => x.PuzzleId == puzzleId));
+    }
+
+    [PostgresFact]
+    public async Task Redis_key_loss_rejects_old_session_and_starts_with_a_new_id()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await SeedPuzzlesAsync(database);
+        using var factory = new TestWebApplicationFactory(database);
+        using var client = factory.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        var start = await PostAsync(client, owner, "session/start");
+        var sessionId = start.GetProperty("sessionId").GetInt32();
+        await using var context = database.CreateContext();
+        Assert.True(await TestGameSessionStore.DeleteSessionAsync(context, GameSessionType.Daily, sessionId));
+
+        using var lost = await SendMoveAsync(client, owner, new { sessionId, uci = "e7e5", expectedMoveIndex = 1 });
+        Assert.Equal(HttpStatusCode.NotFound, lost.StatusCode);
+        var replacement = await PostAsync(client, owner, "session/start");
+        Assert.NotEqual(sessionId, replacement.GetProperty("sessionId").GetInt32());
+        Assert.Equal(1, replacement.GetProperty("currentMoveIndex").GetInt32());
+        Assert.False(await context.PuzzleAttempts.AnyAsync());
+    }
+
+    [PostgresFact]
+    public async Task Bonus_redis_key_loss_cannot_restart_or_award_points()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await SeedPuzzlesAsync(database);
+        using var factory = new TestWebApplicationFactory(database);
+        using var client = factory.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        var daily = await PostAsync(client, owner, "session/start");
+        await PostAsync(client, owner, "move", new
+        {
+            sessionId = daily.GetProperty("sessionId").GetInt32(),
+            uci = "e7e5",
+            expectedMoveIndex = 1
+        });
+        await PostAsync(client, owner, "bonus/start");
+        await using var context = database.CreateContext();
+        var assignment = await context.BonusPuzzleAssignments.AsNoTracking().SingleAsync();
+        Assert.True(await TestGameSessionStore.DeleteSessionAsync(context, GameSessionType.Bonus, assignment.Id));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.AccessToken);
+
+        using var restart = await client.PostAsync("/api/puzzle/bonus/start", null);
+        Assert.Equal(HttpStatusCode.Conflict, restart.StatusCode);
+        using var submit = await client.PostAsync("/api/puzzle/bonus/submit", null);
+        Assert.Equal(HttpStatusCode.Conflict, submit.StatusCode);
+        Assert.False(await context.PuzzleAttempts.AnyAsync(x => x.PuzzleId == assignment.PuzzleId));
+    }
+
+    [PostgresFact]
+    public async Task Redis_failure_after_database_commit_replays_without_duplicate_awards()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var puzzleId = await SeedPuzzlesAsync(database);
+        await using var context = database.CreateContext();
+        var underlyingStore = TestGameSessionStore.Create(context);
+        var store = new FailFinalizationAcknowledgement(underlyingStore);
+        using var factory = new TestWebApplicationFactory(database);
+        using var configured = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IGameSessionStore>();
+            services.AddSingleton<IGameSessionStore>(store);
+        }));
+        using var client = configured.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        var start = await PostAsync(client, owner, "session/start");
+        var sessionId = start.GetProperty("sessionId").GetInt32();
+        var payload = new { sessionId, uci = "e7e5", expectedMoveIndex = 1, operationId = Guid.NewGuid() };
+
+        using var interrupted = await SendMoveAsync(client, owner, payload);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, interrupted.StatusCode);
+        var pending = Assert.IsType<GameSession>(await store.GetAsync(GameSessionType.Daily, sessionId));
+        Assert.Equal(GameSessionStatus.PendingFinalization, pending.Status);
+        var attempt = await context.PuzzleAttempts.AsNoTracking().SingleAsync(x => x.PuzzleId == puzzleId);
+        var progressCount = await context.ProfileProgress.CountAsync();
+        var outboxCount = await context.LeaderboardCacheOutboxes.CountAsync();
+        Assert.True(progressCount > 0);
+        Assert.True(outboxCount > 0);
+
+        var replay = await PostAsync(client, owner, "move", payload);
+        Assert.Equal(attempt.Score, replay.GetProperty("score").GetDecimal());
+        Assert.Equal(1, await context.PuzzleAttempts.CountAsync(x => x.PuzzleId == puzzleId));
+        Assert.Equal(progressCount, await context.ProfileProgress.CountAsync());
+        Assert.Equal(outboxCount, await context.LeaderboardCacheOutboxes.CountAsync());
+        Assert.True((await store.GetAsync(GameSessionType.Daily, sessionId))?.IsFinalized);
+    }
+
+    private sealed class FailFinalizationAcknowledgement(IGameSessionStore inner) : IGameSessionStore
+    {
+        private int _fail = 1;
+
+        public Task<GameSession?> GetAsync(GameSessionType type, int sessionId) =>
+            inner.GetAsync(type, sessionId);
+
+        public IAsyncEnumerable<GameSession> GetUnfinalizedAsync(CancellationToken cancellationToken = default) =>
+            inner.GetUnfinalizedAsync(cancellationToken);
+
+        public Task<int?> GetBonusSessionIdAsync(int userId, DateOnly puzzleDate) =>
+            inner.GetBonusSessionIdAsync(userId, puzzleDate);
+
+        public Task RememberBonusSessionAsync(GameSession session) => inner.RememberBonusSessionAsync(session);
+
+        public Task<bool> CreateAsync(GameSession session) => inner.CreateAsync(session);
+
+        public Task<GameSessionUpdateResult> TryUpdateAsync(GameSession session, long expectedVersion)
+        {
+            if (session.Status == GameSessionStatus.Finalized && Interlocked.Exchange(ref _fail, 0) == 1)
+                throw new RedisConnectionException(ConnectionFailureType.SocketFailure, CommandFlags.None, "Test Redis outage after SQL commit.");
+
+            return inner.TryUpdateAsync(session, expectedVersion);
+        }
+
+        public Task<GameSessionOperationRecord?> GetOperationAsync(
+            GameSessionType type, int sessionId, Guid operationId, int? userId, string? clientId) =>
+            inner.GetOperationAsync(type, sessionId, operationId, userId, clientId);
+
+        public Task<GameSessionOperationResult> TryApplyOperationAsync(
+            GameSession session, long expectedVersion, GameSessionOperation operation, string responseJson) =>
+            inner.TryApplyOperationAsync(session, expectedVersion, operation, responseJson);
+    }
+
+    private static async Task<HttpResponseMessage> SendMoveAsync(HttpClient client, AuthResponse user, object payload)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/puzzle/move")
+        {
+            Content = JsonContent.Create(payload)
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
+        return await client.SendAsync(request);
+    }
+
+    private sealed class FailNextAttemptInsert : DbCommandInterceptor
+    {
+        private int _fail = 1;
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("INSERT INTO \"PuzzleAttempts\"", StringComparison.Ordinal) &&
+                Interlocked.Exchange(ref _fail, 0) == 1)
+                throw new InvalidOperationException("Test failure before attempt insert.");
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     private static async Task<JsonElement> PostAsync(

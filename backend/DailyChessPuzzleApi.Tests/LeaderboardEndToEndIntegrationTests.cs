@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Threading.Channels;
 
 using DailyChessPuzzleApi.Data;
@@ -527,7 +527,8 @@ public sealed class LeaderboardEndToEndIntegrationTests
             context,
             NullLogger<PuzzleService>.Instance,
             new NoOpDailyPuzzleService(),
-            new MemoryCache(new MemoryCacheOptions()));
+            new MemoryCache(new MemoryCacheOptions()),
+            TestGameSessionStore.Create(context));
     }
 
     private sealed class NoOpDailyPuzzleService

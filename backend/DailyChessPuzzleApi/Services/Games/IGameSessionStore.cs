@@ -11,6 +11,10 @@ public interface IGameSessionStore
 
     IAsyncEnumerable<GameSession> GetUnfinalizedAsync(CancellationToken cancellationToken = default);
 
+    Task<int?> GetBonusSessionIdAsync(int userId, DateOnly puzzleDate);
+
+    Task RememberBonusSessionAsync(GameSession session);
+
     Task<bool> CreateAsync(
         GameSession session);
 

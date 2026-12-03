@@ -21,7 +21,7 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         };
 
     private const string ReadOperationScript = """
-        local current = redis.call('GET', KEYS[1])
+        local current = redis.call('GET', KEYS[1]) or redis.call('GET', KEYS[3])
 
         if not current then
             return nil
@@ -42,7 +42,7 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         """;
 
     private const string UpdateScript = """
-        local current = redis.call('GET', KEYS[1])
+        local current = redis.call('GET', KEYS[1]) or redis.call('GET', KEYS[3])
 
         if not current then
             return {2, ''}
@@ -233,7 +233,9 @@ public sealed class RedisGameSessionStore : IGameSessionStore
 
         if (value.IsNull)
         {
-            return null;
+            value = await _database.StringGetAsync(GameSessionRedisKeys.Unfinalized(_settings.KeyPrefix, type, sessionId));
+            if (value.IsNull)
+                return null;
         }
 
         return JsonSerializer.Deserialize<GameSession>(
@@ -264,6 +266,26 @@ public sealed class RedisGameSessionStore : IGameSessionStore
                         ?? throw new InvalidOperationException("Invalid Redis finalization data.");
                 }
             }
+        }
+    }
+
+    public async Task<int?> GetBonusSessionIdAsync(int userId, DateOnly puzzleDate)
+    {
+        var key = GameSessionRedisKeys.BonusLookup(_settings.KeyPrefix, userId, puzzleDate);
+        var value = await _database.StringGetAsync(key);
+        return value.TryParse(out int id) && id > 0 ? id : null;
+    }
+
+    public async Task RememberBonusSessionAsync(GameSession session)
+    {
+        if (session.Type != GameSessionType.Bonus || session.UserId is not int userId)
+            throw new ArgumentException("A registered bonus session is required.", nameof(session));
+
+        var remaining = session.ExpiresAtUtc.GetValueOrDefault() - DateTime.UtcNow;
+        if (remaining > TimeSpan.Zero)
+        {
+            var key = GameSessionRedisKeys.BonusLookup(_settings.KeyPrefix, userId, session.PuzzleDate);
+            await _database.StringSetAsync(key, session.Id, remaining);
         }
     }
 
@@ -343,7 +365,7 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         var operationsKey = GameSessionRedisKeys.Operations(_settings.KeyPrefix, type, sessionId);
         var result = await _database.ScriptEvaluateAsync(
             ReadOperationScript,
-            [sessionKey, operationsKey],
+            [sessionKey, operationsKey, GameSessionRedisKeys.Unfinalized(_settings.KeyPrefix, type, sessionId)],
             [operationId.ToString("N"), userId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", clientId ?? ""]);
 
         if (result.IsNull)
