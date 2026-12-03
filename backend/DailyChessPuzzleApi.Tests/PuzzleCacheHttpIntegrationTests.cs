@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -21,6 +21,29 @@ public sealed class PuzzleCacheHttpIntegrationTests
     private const string Password = "CacheTest123!";
     private const string Fen =
         "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    [PostgresFact]
+    public async Task Daily_start_reuses_the_assignment_loaded_by_today()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var puzzleId = await SeedPuzzlesAsync(database);
+        var counter = new PuzzleQueryCounter();
+        using var factory = new TestWebApplicationFactory(database, counter);
+        using var client = factory.CreateClient();
+        var user = await LoginAsync(database, factory);
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", user.AccessToken);
+
+        using var response = await client.GetAsync("/api/puzzle/today");
+        response.EnsureSuccessStatusCode();
+        Assert.Equal(1, counter.AssignmentQueryCount);
+
+        counter.Reset();
+        var started = await PostAsync(client, user, "session/start");
+
+        Assert.Equal(puzzleId, started.GetProperty("puzzleId").GetInt32());
+        Assert.Equal(0, counter.AssignmentQueryCount);
+    }
 
     [PostgresFact]
     public async Task Daily_wrong_move_and_hint_use_warm_cache()
@@ -644,6 +667,9 @@ public sealed class PuzzleCacheHttpIntegrationTests
         : DbCommandInterceptor
     {
         private int _queryCount;
+        private int _assignmentQueryCount;
+
+        public int AssignmentQueryCount => Volatile.Read(ref _assignmentQueryCount);
 
         public int QueryCount =>
             Volatile.Read(ref _queryCount);
@@ -651,6 +677,7 @@ public sealed class PuzzleCacheHttpIntegrationTests
         public void Reset()
         {
             Interlocked.Exchange(ref _queryCount, 0);
+            Interlocked.Exchange(ref _assignmentQueryCount, 0);
         }
 
         public override InterceptionResult<DbDataReader>
@@ -692,6 +719,8 @@ public sealed class PuzzleCacheHttpIntegrationTests
                     StringComparison.OrdinalIgnoreCase))
             {
                 Interlocked.Increment(ref _queryCount);
+                if (command.CommandText.Contains("\"DailyPuzzles\"", StringComparison.OrdinalIgnoreCase))
+                    Interlocked.Increment(ref _assignmentQueryCount);
             }
         }
     }
