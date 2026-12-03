@@ -1,4 +1,4 @@
-﻿
+
 using System.Globalization;
 using DailyChessPuzzleApi.Models.Games;
 using StackExchange.Redis;
@@ -46,6 +46,17 @@ public static class GameSessionRedisKeys
             sessionId);
 
         return $"{sessionKey}:operations";
+    }
+
+    public static RedisKey Unfinalized(string prefix, GameSessionType type, int sessionId) =>
+        $"{Session(prefix, type, sessionId)}:unfinalized";
+
+    public static RedisValue UnfinalizedPattern(string prefix)
+    {
+        ValidatePrefix(prefix);
+        string escapedPrefix = prefix.Replace(@"\", @"\\").Replace("*", @"\*")
+            .Replace("?", @"\?").Replace("[", @"\[").Replace("]", @"\]");
+        return $"{escapedPrefix}:{{*}}:unfinalized";
     }
 
     public static RedisKey BonusLookup(

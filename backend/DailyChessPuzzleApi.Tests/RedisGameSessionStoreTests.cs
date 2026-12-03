@@ -43,9 +43,16 @@ public sealed class RedisGameSessionStoreTests
         Assert.Equal(GameSessionUpdateResult.Success, await store.TryUpdateAsync(session, 1));
         Assert.Null(await redis.Database.KeyTimeToLiveAsync(sessionKey));
         Assert.True(await redis.Database.KeyExistsAsync(operationsKey));
+        var pending = new List<GameSession>();
+        await foreach (var item in store.GetUnfinalizedAsync())
+            pending.Add(item);
+        Assert.Equal(GameSessionStatus.PendingFinalization, Assert.Single(pending).Status);
 
         session.Status = GameSessionStatus.Finalized;
         Assert.Equal(GameSessionUpdateResult.Success, await store.TryUpdateAsync(session, 2));
+        await foreach (var item in store.GetUnfinalizedAsync())
+            Assert.Fail($"Finalized session {item.Id} is still in the recovery scan.");
+
         var sessionTtl = (await redis.Database.KeyTimeToLiveAsync(sessionKey))!.Value;
         var operationTtl = (await redis.Database.KeyTimeToLiveAsync(operationsKey))!.Value;
         Assert.InRange(sessionTtl, TimeSpan.FromHours(23), TimeSpan.FromHours(24));
@@ -54,6 +61,11 @@ public sealed class RedisGameSessionStoreTests
         var replay = await store.TryApplyOperationAsync(session, 3, move, "{\"replayed\":true}");
         Assert.Equal(GameSessionUpdateResult.AlreadyProcessed, replay.Result);
         Assert.Equal("{}", replay.OperationRecord!.ResponseJson);
+
+        var record = await store.GetOperationAsync(session.Type, session.Id, operationId, 1, null);
+        Assert.Equal("{}", record?.ResponseJson);
+        Assert.Null(await store.GetOperationAsync(session.Type, session.Id, operationId, 2, null));
+        Assert.Null(await store.GetOperationAsync(session.Type, session.Id, operationId, null, "guest"));
 
         var wrongOwner = Assert.IsType<GameSession>(await store.GetAsync(session.Type, session.Id));
         wrongOwner.UserId = 2;

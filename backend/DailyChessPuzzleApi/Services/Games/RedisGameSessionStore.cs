@@ -1,4 +1,5 @@
 
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Settings;
@@ -9,6 +10,7 @@ namespace DailyChessPuzzleApi.Services.Games;
 
 public sealed class RedisGameSessionStore : IGameSessionStore
 {
+    private readonly IConnectionMultiplexer _redis;
     private readonly IDatabase _database;
     private readonly GameSessionSettings _settings;
 
@@ -17,6 +19,27 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         {
             IgnoreReadOnlyProperties = true
         };
+
+    private const string ReadOperationScript = """
+        local current = redis.call('GET', KEYS[1])
+
+        if not current then
+            return nil
+        end
+
+        local session = cjson.decode(current)
+        local userId = tonumber(ARGV[2])
+
+        if userId then
+            if session.userId ~= userId then
+                return nil
+            end
+        elseif session.userId ~= cjson.null or session.clientId ~= ARGV[3] then
+            return nil
+        end
+
+        return redis.call('HGET', KEYS[2], ARGV[1])
+        """;
 
     private const string UpdateScript = """
         local current = redis.call('GET', KEYS[1])
@@ -174,6 +197,12 @@ public sealed class RedisGameSessionStore : IGameSessionStore
             redis.call('PERSIST', KEYS[2])
         end
 
+        if updated.status == 5 then
+            redis.call('DEL', KEYS[3])
+        elseif updated.status ~= 1 then
+            redis.call('SET', KEYS[3], ARGV[2])
+        end
+
         if hasOperation then
             return {1, ARGV[5]}
         end
@@ -185,6 +214,7 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         IConnectionMultiplexer redis,
         IOptions<GameSessionSettings> settings)
     {
+        _redis = redis;
         _database = redis.GetDatabase();
         _settings = settings.Value;
     }
@@ -211,6 +241,30 @@ public sealed class RedisGameSessionStore : IGameSessionStore
             JsonOptions)
             ?? throw new InvalidOperationException(
                 "Invalid game session data.");
+    }
+
+    public async IAsyncEnumerable<GameSession> GetUnfinalizedAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var pattern = GameSessionRedisKeys.UnfinalizedPattern(_settings.KeyPrefix);
+        foreach (var endpoint in _redis.GetEndPoints())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var server = _redis.GetServer(endpoint);
+            if (!server.IsConnected || server.IsReplica)
+                continue;
+
+            await foreach (var key in server.KeysAsync(_database.Database, pattern)
+                .WithCancellation(cancellationToken))
+            {
+                var value = await _database.StringGetAsync(key).WaitAsync(cancellationToken);
+                if (!value.IsNull)
+                {
+                    yield return JsonSerializer.Deserialize<GameSession>(value.ToString(), JsonOptions)
+                        ?? throw new InvalidOperationException("Invalid Redis finalization data.");
+                }
+            }
+        }
     }
 
     public async Task<bool> CreateAsync(
@@ -275,36 +329,28 @@ public sealed class RedisGameSessionStore : IGameSessionStore
     public async Task<GameSessionOperationRecord?> GetOperationAsync(
         GameSessionType type,
         int sessionId,
-        Guid operationId)
+        Guid operationId,
+        int? userId,
+        string? clientId)
     {
         if (operationId == Guid.Empty)
-        {
-            throw new ArgumentException(
-                "OperationId cannot be empty.",
-                nameof(operationId));
-        }
+            throw new ArgumentException("OperationId cannot be empty.", nameof(operationId));
 
-        RedisKey key = GameSessionRedisKeys.Operations(
-            _settings.KeyPrefix,
-            type,
-            sessionId);
+        if (userId is <= 0 || (userId is null && string.IsNullOrWhiteSpace(clientId)))
+            throw new ArgumentException("A session owner is required.");
 
-        RedisValue value =
-            await _database.HashGetAsync(
-                key,
-                operationId.ToString("N"));
+        var sessionKey = GameSessionRedisKeys.Session(_settings.KeyPrefix, type, sessionId);
+        var operationsKey = GameSessionRedisKeys.Operations(_settings.KeyPrefix, type, sessionId);
+        var result = await _database.ScriptEvaluateAsync(
+            ReadOperationScript,
+            [sessionKey, operationsKey],
+            [operationId.ToString("N"), userId?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", clientId ?? ""]);
 
-        if (value.IsNull)
-        {
+        if (result.IsNull)
             return null;
-        }
 
-        return JsonSerializer
-            .Deserialize<GameSessionOperationRecord>(
-                value.ToString(),
-                JsonOptions)
-            ?? throw new InvalidOperationException(
-                "Invalid game session operation data.");
+        return JsonSerializer.Deserialize<GameSessionOperationRecord>((string)result!, JsonOptions)
+            ?? throw new InvalidOperationException("Invalid game session operation data.");
     }
 
     public Task<GameSessionOperationResult> TryApplyOperationAsync(
@@ -416,7 +462,8 @@ public sealed class RedisGameSessionStore : IGameSessionStore
                 new RedisKey[]
                 {
                     sessionKey,
-                    operationsKey
+                    operationsKey,
+                    GameSessionRedisKeys.Unfinalized(_settings.KeyPrefix, session.Type, session.Id)
                 },
                 new RedisValue[]
                 {

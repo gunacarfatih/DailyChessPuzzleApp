@@ -1,4 +1,4 @@
-﻿
+
 using DailyChessPuzzleApi.Models.Games;
 
 namespace DailyChessPuzzleApi.Services.Games;
@@ -8,6 +8,8 @@ public interface IGameSessionStore
     Task<GameSession?> GetAsync(
         GameSessionType type,
         int sessionId);
+
+    IAsyncEnumerable<GameSession> GetUnfinalizedAsync(CancellationToken cancellationToken = default);
 
     Task<bool> CreateAsync(
         GameSession session);
@@ -19,7 +21,9 @@ public interface IGameSessionStore
     Task<GameSessionOperationRecord?> GetOperationAsync(
         GameSessionType type,
         int sessionId,
-        Guid operationId);
+        Guid operationId,
+        int? userId,
+        string? clientId);
 
     Task<GameSessionOperationResult> TryApplyOperationAsync(
         GameSession session,
