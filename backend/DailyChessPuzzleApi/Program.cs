@@ -1,5 +1,3 @@
-
-using System.Runtime.InteropServices;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -23,7 +21,6 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-using ReusableCaching.Extensions;
 using Serilog;
 using StackExchange.Redis;
 
@@ -32,6 +29,31 @@ var builder = WebApplication.CreateBuilder(args);
 // UseSerilog is the sole logging provider. Keeping the default console
 // provider here can print every application log twice in development.
 builder.Logging.ClearProviders();
+
+// --------------------------------------------------
+// SERILOG
+// --------------------------------------------------
+
+var logDirectory = builder.Configuration["Logging:Directory"];
+
+var logFilePath = string.IsNullOrWhiteSpace(logDirectory)
+    ? null
+    : Path.Combine(logDirectory, "log-.txt");
+
+builder.Host.UseSerilog((context, configuration) =>
+{
+    configuration.ReadFrom.Configuration(context.Configuration);
+
+    if (!string.IsNullOrWhiteSpace(logFilePath))
+    {
+        Directory.CreateDirectory(logDirectory!);
+        configuration.WriteTo.File(
+            path: logFilePath,
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 10,
+            outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] [{CorrelationId}] {Message:lj}{NewLine}{Exception}");
+    }
+});
 
 // --------------------------------------------------
 // LEADERBOARD AYARLARI
@@ -197,7 +219,6 @@ builder.Services
         };
     });
 
-builder.Services.AddMemoryCache();
 builder.Services.AddAuthorization();
 
 builder.Services.AddRateLimiter(options =>
@@ -218,10 +239,10 @@ builder.Services.AddRateLimiter(options =>
     };
 
     AddIpPolicy(
-    options,
-    "auth-register",
-    permitLimit: 5,
-    window: TimeSpan.FromMinutes(1));
+        options,
+        "auth-register",
+        permitLimit: 5,
+        window: TimeSpan.FromMinutes(1));
 
     AddIpPolicy(
         options,
@@ -288,27 +309,6 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-static void AddIpPolicy(
-    RateLimiterOptions options,
-    string name,
-    int permitLimit,
-    TimeSpan window)
-{
-    options.AddPolicy(name, context =>
-    {
-        var key = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter(
-            key,
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = permitLimit,
-                Window = window,
-                QueueLimit = 0,
-                AutoReplenishment = true
-            });
-    });
-}
-
 // --------------------------------------------------
 // AUTH SERVİSLERİ
 // --------------------------------------------------
@@ -327,8 +327,6 @@ builder.Services.AddScoped<
 // --------------------------------------------------
 // CACHE
 // --------------------------------------------------
-
-builder.Services.AddReusableCaching(builder.Configuration);
 
 var redisConnectionString = builder.Configuration
     .GetConnectionString("Redis");
@@ -353,6 +351,51 @@ builder.Services.AddSingleton<
     ILeaderboardCacheService,
     LeaderboardCacheService>();
 
+builder.Services.AddMemoryCache();
+
+// --------------------------------------------------
+// BULMACA CACHE VE OYUN OTURUMLARI
+// --------------------------------------------------
+
+builder.Services
+    .AddOptions<PuzzleCacheSettings>()
+    .Bind(builder.Configuration.GetSection(
+        PuzzleCacheSettings.SectionName))
+    .Validate(
+        settings =>
+            settings.MaxEntries > 0 &&
+            settings.SlidingExpirationMinutes > 0 &&
+            settings.AbsoluteExpirationMinutes >=
+                settings.SlidingExpirationMinutes,
+        "Invalid puzzle cache settings.")
+    .ValidateOnStart();
+
+builder.Services
+    .AddOptions<GameSessionSettings>()
+    .BindConfiguration(GameSessionSettings.SectionName)
+    .Validate(
+        settings =>
+            !string.IsNullOrWhiteSpace(settings.KeyPrefix) &&
+            !settings.KeyPrefix.Contains('{') &&
+            !settings.KeyPrefix.Contains('}') &&
+            settings.DailySessionTtlHours > 0 &&
+            settings.BonusSessionTtlHours > 0 &&
+            settings.FinalizedSessionTtlHours > 0 &&
+            settings.MaxOperationsPerSession > 0 &&
+            settings.MaxOperationResponseBytes > 0,
+        "Invalid game session settings.")
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<
+    IGameSessionStore,
+    RedisGameSessionStore>();
+
+builder.Services.AddSingleton<
+    IPuzzleCacheService,
+    PuzzleCacheService>();
+
+builder.Services.AddSingleton<PuzzleMoveValidator>();
+
 // --------------------------------------------------
 // SIGNALR
 // --------------------------------------------------
@@ -368,39 +411,12 @@ builder.Services
         });
 
 // --------------------------------------------------
-// SERILOG
-// --------------------------------------------------
-
-var logDirectory = builder.Configuration["Logging:Directory"];
-
-var logFilePath = string.IsNullOrWhiteSpace(logDirectory)
-    ? null
-    : Path.Combine(logDirectory, "log-.txt");
-
-builder.Host.UseSerilog((context, configuration) =>
-{
-    configuration.ReadFrom.Configuration(context.Configuration);
-
-    if (!string.IsNullOrWhiteSpace(logFilePath))
-    {
-        Directory.CreateDirectory(logDirectory!);
-        configuration.WriteTo.File(
-            path: logFilePath,
-            rollingInterval: RollingInterval.Day,
-            retainedFileCountLimit: 10,
-            outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] [{CorrelationId}] {Message:lj}{NewLine}{Exception}");
-    }
-});
-
-// --------------------------------------------------
 // DATABASE
 // --------------------------------------------------
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")
-    )
-);
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // --------------------------------------------------
 // CONTROLLERS VE VALIDATION
@@ -464,6 +480,21 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<IDailyPuzzleService, DailyPuzzleService>();
 
 // --------------------------------------------------
+// PUANLAMA
+// --------------------------------------------------
+
+builder.Services.AddSingleton<
+    IValidateOptions<ScoringSettings>,
+    ScoringSettingsValidator>();
+
+builder.Services.AddOptions<ScoringSettings>()
+    .Bind(builder.Configuration.GetRequiredSection(
+        ScoringSettings.SectionName))
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<IScoringService, ScoringService>();
+
+// --------------------------------------------------
 // BACKGROUND SERVICES
 // --------------------------------------------------
 
@@ -509,38 +540,6 @@ builder.Services.AddSwaggerGen(options =>
         });
 });
 
-builder.Services.AddSingleton<
-    IValidateOptions<ScoringSettings>,
-    ScoringSettingsValidator>();
-
-builder.Services.AddOptions<ScoringSettings>()
-    .Bind(builder.Configuration.GetRequiredSection(
-        ScoringSettings.SectionName))
-    .ValidateOnStart();
-
-builder.Services.AddSingleton<IScoringService, ScoringService>();
-
-// Puzzle memory cache configuration
-builder.Services
-    .AddOptions<PuzzleCacheSettings>()
-    .Bind(builder.Configuration.GetSection(
-        PuzzleCacheSettings.SectionName))
-    .Validate(
-        settings =>
-            settings.MaxEntries > 0 &&
-            settings.SlidingExpirationMinutes > 0 &&
-            settings.AbsoluteExpirationMinutes >=
-                settings.SlidingExpirationMinutes,
-        "Invalid puzzle cache settings.")
-    .ValidateOnStart();
-
-// Shared puzzle services
-builder.Services.AddSingleton<
-    IPuzzleCacheService,
-    PuzzleCacheService>();
-
-builder.Services.AddSingleton<PuzzleMoveValidator>();
-
 // --------------------------------------------------
 // APPLICATION PIPELINE
 // --------------------------------------------------
@@ -556,22 +555,22 @@ if (app.Environment.IsProduction())
 
 var forwardedHeaders = new ForwardedHeadersOptions
 {
-    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor |
-                       Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor |
+                       ForwardedHeaders.XForwardedProto,
     ForwardLimit = 1
 };
 foreach (var proxy in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
 {
     if (System.Net.IPAddress.TryParse(proxy, out var address))
+    {
         forwardedHeaders.KnownProxies.Add(address);
+    }
 }
 app.UseForwardedHeaders(forwardedHeaders);
 
 app.UseMiddleware<CorrelationIdMiddleware>();
 
 app.UseMiddleware<GlobalExceptionMiddleware>();
-
-app.UseSerilogRequestLogging();
 
 if (app.Environment.IsDevelopment())
 {
@@ -597,6 +596,32 @@ app.MapHub<LeaderboardHub>("/hubs/leaderboard");
 
 app.Run();
 
+// --------------------------------------------------
+// YARDIMCI METOTLAR
+// --------------------------------------------------
+
+static void AddIpPolicy(
+    RateLimiterOptions options,
+    string name,
+    int permitLimit,
+    TimeSpan window)
+{
+    options.AddPolicy(name, context =>
+    {
+        var key = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            key,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = window,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+}
+
+// HTTP integration testleri için giriş noktası.
 public partial class Program
 {
 }
