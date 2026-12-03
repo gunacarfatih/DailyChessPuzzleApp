@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
@@ -8,6 +11,7 @@ using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Services.Games;
 using DailyChessPuzzleApi.Services.Interfaces;
+using DailyChessPuzzleApi.Settings;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -15,13 +19,16 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using StackExchange.Redis;
+using StackExchange.Redis.Profiling;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace DailyChessPuzzleApi.Tests;
 
 [Collection("Postgres integration")]
-public sealed class PuzzleCacheHttpIntegrationTests
+public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
 {
     private const string Password = "CacheTest123!";
     private const string Fen =
@@ -753,6 +760,131 @@ public sealed class PuzzleCacheHttpIntegrationTests
             inner.TryApplyOperationAsync(session, expectedVersion, operation, responseJson);
     }
 
+    [PostgresRedisFact]
+    public async Task Warm_daily_and_bonus_actions_measure_redis_and_do_not_write_postgres()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
+        await using var redis = await RedisTestDatabase.CreateAsync();
+        await SeedPuzzlesAsync(database);
+        var counter = new PuzzleQueryCounter();
+        var store = new RedisGameSessionStore(redis.Connection,
+            Options.Create(new GameSessionSettings { KeyPrefix = redis.CreateKey("game") }));
+        using var factory = new TestWebApplicationFactory(database, counter);
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IGameSessionStore>();
+            services.AddSingleton<IGameSessionStore>(store);
+        }));
+        using var client = host.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        await CompleteDailyAsync(client, owner);
+        var daily = await PostAsync(client, owner, "session/start");
+        var sessionId = daily.GetProperty("sessionId").GetInt32();
+        await PostAsync(client, owner, "bonus/start");
+
+        ProfilingSession? profiling = null;
+        redis.Connection.RegisterProfiler(() => Volatile.Read(ref profiling)!);
+        foreach (var bonus in new[] { false, true })
+        {
+            var label = bonus ? "bonus" : "daily";
+            var movePath = bonus ? "bonus/move" : "move";
+            var hintPath = bonus ? "bonus/hint" : $"hint?sessionId={sessionId}";
+            var delimiter = bonus ? "?" : "&";
+            await PostAsync(client, owner, hintPath);
+
+            counter.Reset();
+            var timings = new List<double>();
+            var session = new ProfilingSession();
+            Volatile.Write(ref profiling, session);
+            try
+            {
+                for (var i = 0; i < 12; i++)
+                {
+                    var start = Stopwatch.GetTimestamp();
+                    if (i % 2 == 0)
+                    {
+                        await PostAsync(client, owner, movePath,
+                            new { sessionId, uci = "a7a6", expectedMoveIndex = 1, operationId = Guid.NewGuid() });
+                    }
+                    else
+                    {
+                        await PostAsync(client, owner, $"{hintPath}{delimiter}operationId={Guid.NewGuid():D}");
+                    }
+                    timings.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref profiling, null);
+            }
+
+            var redisTimes = session.FinishProfiling().Select(command => command.ElapsedTime.TotalMilliseconds).ToArray();
+            Assert.NotEmpty(redisTimes);
+            Assert.Equal(0, counter.WriteCommandCount);
+            Assert.Equal(0, counter.ExclusiveLockCount);
+            Assert.Equal(0, counter.QueryCount);
+            Assert.Equal(0, counter.BonusAssignmentQueryCount);
+            output.WriteLine(
+                $"{label}: {timings.Count} HTTP actions, SQL commands={counter.CommandCount}, " +
+                $"SQL writes={counter.WriteCommandCount}, exclusive SQL locks={counter.ExclusiveLockCount}, " +
+                $"HTTP p50={Percentile(timings, 0.50):F3} ms, p95={Percentile(timings, 0.95):F3} ms, " +
+                $"Redis commands={redisTimes.Length}, Redis p50={Percentile(redisTimes, 0.50):F3} ms, " +
+                $"p95={Percentile(redisTimes, 0.95):F3} ms");
+        }
+    }
+
+    [PostgresRedisFact]
+    public async Task Real_redis_connection_failure_returns_503_without_writing_game_progress()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await SeedPuzzlesAsync(database);
+        using var factory = new TestWebApplicationFactory(database);
+        using var client = factory.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        var start = await PostAsync(client, owner, "session/start");
+        var sessionId = start.GetProperty("sessionId").GetInt32();
+
+        // Reserve a local port without listening, so Redis gets a real connection failure.
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        var endpoint = (IPEndPoint)socket.LocalEndPoint!;
+        var options = new ConfigurationOptions
+        {
+            AbortOnConnectFail = false,
+            BacklogPolicy = BacklogPolicy.FailFast,
+            ConnectRetry = 0,
+            ConnectTimeout = 500
+        };
+        options.EndPoints.Add(endpoint);
+        using var unavailable = await ConnectionMultiplexer.ConnectAsync(options);
+        var store = new RedisGameSessionStore(unavailable, Options.Create(new GameSessionSettings()));
+        using var interruptedHost = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IGameSessionStore>();
+            services.AddSingleton<IGameSessionStore>(store);
+        }));
+        using var interruptedClient = interruptedHost.CreateClient();
+        var operation = new { sessionId, uci = "a7a6", expectedMoveIndex = 1, operationId = Guid.NewGuid() };
+
+        using var failure = await SendMoveAsync(interruptedClient, owner, operation);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.StatusCode);
+        await using var context = database.CreateContext();
+        Assert.False(await context.PuzzleAttempts.AnyAsync());
+        var reservation = await context.PuzzleGameSessions.AsNoTracking().SingleAsync(s => s.Id == sessionId);
+        Assert.Equal(0, reservation.WrongMoves);
+
+        var recovered = await PostAsync(client, owner, "move", operation);
+        Assert.Equal(1, recovered.GetProperty("wrongMoves").GetInt32());
+        var replayed = await PostAsync(client, owner, "move", operation);
+        Assert.Equal(recovered.GetRawText(), replayed.GetRawText());
+    }
+
+    private static double Percentile(IEnumerable<double> samples, double rank)
+    {
+        var sorted = samples.Order().ToArray();
+        return sorted[(int)Math.Ceiling(sorted.Length * rank) - 1];
+    }
+
     private static async Task<HttpResponseMessage> SendMoveAsync(HttpClient client, AuthResponse user, object payload)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/puzzle/move")
@@ -902,6 +1034,18 @@ public sealed class PuzzleCacheHttpIntegrationTests
     {
         private int _queryCount;
         private int _assignmentQueryCount;
+        private int _commandCount;
+        private int _writeCommandCount;
+        private int _exclusiveLockCount;
+        private int _bonusAssignmentQueryCount;
+        private static readonly Regex WriteCommand = new(
+            @"(?:^|;)\s*(INSERT|UPDATE|DELETE|MERGE|TRUNCATE)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        public int CommandCount => Volatile.Read(ref _commandCount);
+        public int WriteCommandCount => Volatile.Read(ref _writeCommandCount);
+        public int ExclusiveLockCount => Volatile.Read(ref _exclusiveLockCount);
+        public int BonusAssignmentQueryCount => Volatile.Read(ref _bonusAssignmentQueryCount);
 
         public int AssignmentQueryCount => Volatile.Read(ref _assignmentQueryCount);
 
@@ -912,6 +1056,10 @@ public sealed class PuzzleCacheHttpIntegrationTests
         {
             Interlocked.Exchange(ref _queryCount, 0);
             Interlocked.Exchange(ref _assignmentQueryCount, 0);
+            Interlocked.Exchange(ref _commandCount, 0);
+            Interlocked.Exchange(ref _writeCommandCount, 0);
+            Interlocked.Exchange(ref _exclusiveLockCount, 0);
+            Interlocked.Exchange(ref _bonusAssignmentQueryCount, 0);
         }
 
         public override InterceptionResult<DbDataReader>
@@ -943,8 +1091,34 @@ public sealed class PuzzleCacheHttpIntegrationTests
                 cancellationToken);
         }
 
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Count(command);
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<object> result,
+            CancellationToken cancellationToken = default)
+        {
+            Count(command);
+            return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
         private void Count(DbCommand command)
         {
+            Interlocked.Increment(ref _commandCount);
+            var sql = command.CommandText;
+            if (WriteCommand.IsMatch(sql))
+                Interlocked.Increment(ref _writeCommandCount);
+            if (sql.Contains("FOR UPDATE", StringComparison.OrdinalIgnoreCase) ||
+                sql.Contains("FOR NO KEY UPDATE", StringComparison.OrdinalIgnoreCase))
+                Interlocked.Increment(ref _exclusiveLockCount);
+            if (sql.Contains("SELECT", StringComparison.OrdinalIgnoreCase) &&
+                sql.Contains("\"BonusPuzzleAssignments\"", StringComparison.OrdinalIgnoreCase))
+                Interlocked.Increment(ref _bonusAssignmentQueryCount);
             if (command.CommandText.Contains(
                     "SELECT",
                     StringComparison.OrdinalIgnoreCase) &&
