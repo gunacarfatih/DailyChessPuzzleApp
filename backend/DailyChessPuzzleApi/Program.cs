@@ -161,10 +161,10 @@ builder.Services
                     .FindFirst("token_version")?
                     .Value;
 
-                if (!int.TryParse(userIdValue, out var userId) ||
+                if (!int.TryParse(userIdValue, out var userId) || userId <= 0 ||
                     !int.TryParse(
                         tokenVersionValue,
-                        out var tokenVersion))
+                        out var tokenVersion) || tokenVersion < 0)
                 {
                     context.Fail("INVALID_TOKEN_CLAIMS");
                     return;
@@ -174,15 +174,9 @@ builder.Services
                     .RequestServices
                     .GetRequiredService<ApplicationDbContext>();
 
-                var currentTokenVersion = await dbContext.Users
-                    .AsNoTracking()
-                    .Where(user => user.Id == userId)
-                    .Select(user => (int?)user.TokenVersion)
-                    .SingleOrDefaultAsync(
-                        context.HttpContext.RequestAborted);
-
-                if (!currentTokenVersion.HasValue ||
-                    currentTokenVersion.Value != tokenVersion)
+                var validator = context.HttpContext.RequestServices.GetRequiredService<TokenVersionValidator>();
+                if (!await validator.IsCurrentAsync(
+                    dbContext, userId, tokenVersion, context.HttpContext.RequestAborted))
                 {
                     context.Fail("TOKEN_REVOKED");
                 }
@@ -352,6 +346,8 @@ builder.Services.AddSingleton<
     LeaderboardCacheService>();
 
 builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TokenVersionValidator>();
 
 // --------------------------------------------------
 // BULMACA CACHE VE OYUN OTURUMLARI
