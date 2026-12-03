@@ -1,4 +1,4 @@
-﻿
+
 using System.Text.Json;
 using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Settings;
@@ -59,15 +59,14 @@ public sealed class RedisGameSessionStore : IGameSessionStore
             return {3, ''}
         end
 
-        if session.status ~= 1 then
-            return {4, ''}
-        end
-
         local updated = cjson.decode(ARGV[2])
+        local gameplay = session.status == 1
+            and (updated.status == 1 or updated.status == 2 or updated.status == 3)
+        local finalization = not hasOperation
+            and (((session.status == 2 or session.status == 3) and updated.status == 4)
+                or (session.status == 4 and updated.status == 5))
 
-        if updated.status ~= 1
-            and updated.status ~= 2
-            and updated.status ~= 3 then
+        if not gameplay and not finalization then
             return {4, ''}
         end
 
@@ -145,6 +144,8 @@ public sealed class RedisGameSessionStore : IGameSessionStore
                 ARGV[2],
                 'KEEPTTL'
             )
+        elseif updated.status == 5 then
+            redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[8])
         else
             redis.call(
                 'SET',
@@ -166,6 +167,8 @@ public sealed class RedisGameSessionStore : IGameSessionStore
             if redis.call('EXISTS', KEYS[2]) == 1 then
                 redis.call('PEXPIRE', KEYS[2], ttl)
             end
+        elseif updated.status == 5 then
+            redis.call('PEXPIRE', KEYS[2], ARGV[8])
         else
             redis.call('PERSIST', KEYS[2])
         end
@@ -363,9 +366,15 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         updated.UpdatedAtUtc = DateTime.UtcNow;
 
         if (updated.Status == GameSessionStatus.Solved ||
-            updated.Status == GameSessionStatus.Expired)
+            updated.Status == GameSessionStatus.Expired ||
+            updated.Status == GameSessionStatus.PendingFinalization)
         {
             updated.ExpiresAtUtc = null;
+        }
+
+        if (updated.Status == GameSessionStatus.Finalized)
+        {
+            updated.ExpiresAtUtc = updated.UpdatedAtUtc.AddHours(_settings.FinalizedSessionTtlHours);
         }
 
         string operationId = string.Empty;
@@ -416,11 +425,12 @@ public sealed class RedisGameSessionStore : IGameSessionStore
                     fingerprint,
                     operationJson,
                     _settings.MaxOperationsPerSession,
-                    _settings.MaxOperationResponseBytes
+                    _settings.MaxOperationResponseBytes,
+                    (long)TimeSpan.FromHours(_settings.FinalizedSessionTtlHours).TotalMilliseconds
                 });
 
         RedisResult[] results =
-            (RedisResult[])rawResult
+            (RedisResult[]?)rawResult
             ?? throw new InvalidOperationException(
                 "Invalid Redis update response.");
 
