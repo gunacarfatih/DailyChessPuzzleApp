@@ -28,6 +28,21 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         local session = cjson.decode(current)
         local hasOperation = ARGV[3] ~= ''
 
+        local updated = cjson.decode(ARGV[2])
+
+        if updated.id ~= session.id
+            or updated.type ~= session.type
+            or updated.puzzleId ~= session.puzzleId
+            or updated.userId ~= session.userId
+            or updated.clientId ~= session.clientId
+            or updated.countryCode ~= session.countryCode
+            or updated.puzzleDate ~= session.puzzleDate
+            or updated.startedAtUtc ~= session.startedAtUtc
+            or updated.deadlineUtc ~= session.deadlineUtc
+            or updated.createdAtUtc ~= session.createdAtUtc then
+            return {4, ''}
+        end
+
         local operationsType =
             redis.call('TYPE', KEYS[2]).ok
 
@@ -59,7 +74,6 @@ public sealed class RedisGameSessionStore : IGameSessionStore
             return {3, ''}
         end
 
-        local updated = cjson.decode(ARGV[2])
         local gameplay = session.status == 1
             and (updated.status == 1 or updated.status == 2 or updated.status == 3)
         local finalization = not hasOperation
@@ -72,19 +86,6 @@ public sealed class RedisGameSessionStore : IGameSessionStore
 
         if updated.version ~= session.version + 1 then
             return {3, ''}
-        end
-
-        if updated.id ~= session.id
-            or updated.type ~= session.type
-            or updated.puzzleId ~= session.puzzleId
-            or updated.userId ~= session.userId
-            or updated.clientId ~= session.clientId
-            or updated.countryCode ~= session.countryCode
-            or updated.puzzleDate ~= session.puzzleDate
-            or updated.startedAtUtc ~= session.startedAtUtc
-            or updated.deadlineUtc ~= session.deadlineUtc
-            or updated.createdAtUtc ~= session.createdAtUtc then
-            return {4, ''}
         end
 
         if updated.currentMoveIndex < session.currentMoveIndex

@@ -55,6 +55,12 @@ public sealed class RedisGameSessionStoreTests
         Assert.Equal(GameSessionUpdateResult.AlreadyProcessed, replay.Result);
         Assert.Equal("{}", replay.OperationRecord!.ResponseJson);
 
+        var wrongOwner = Assert.IsType<GameSession>(await store.GetAsync(session.Type, session.Id));
+        wrongOwner.UserId = 2;
+        var denied = await store.TryApplyOperationAsync(wrongOwner, 3, move, "{}");
+        Assert.Equal(GameSessionUpdateResult.InvalidStatus, denied.Result);
+        Assert.Null(denied.OperationRecord);
+
         var changedMove = new GameSessionOperation
         {
             OperationId = operationId,
