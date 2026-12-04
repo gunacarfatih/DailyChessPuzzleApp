@@ -2132,4 +2132,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get apiAuthenticationFailed =>
       'Your session could not be authenticated. Try again.';
+
+  @override
+  String get accountSecurity => 'Account and security';
+
+  @override
+  String get accountManagement => 'Account management';
 }

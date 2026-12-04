@@ -1,3 +1,4 @@
+import '../widgets/profile_section.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/localization/app_formatters.dart';
 import '../../../core/localization/api_error_localizer.dart';
@@ -14,7 +15,8 @@ import '../widgets/profile_state_widgets.dart';
 import 'profile_watch_page.dart';
 
 class ProfileHistoryPage extends StatefulWidget {
-  const ProfileHistoryPage({super.key});
+  const ProfileHistoryPage({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   State<ProfileHistoryPage> createState() => _ProfileHistoryPageState();
@@ -32,6 +34,8 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
   static const double _maxContentWidth = 760;
 
   final ScrollController _scrollController = ScrollController();
+  bool _historyExpanded = false;
+  bool _summaryExpanded = false;
 
   @override
   void initState() {
@@ -51,7 +55,7 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
   // ---------------------------------------------------------
 
   void _onScroll() {
-    if (!mounted || !_scrollController.hasClients) {
+    if (!mounted || !_historyExpanded || !_scrollController.hasClients) {
       return;
     }
 
@@ -105,9 +109,9 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
   // ---------------------------------------------------------
 
   EdgeInsets _contentPadding(
-    BoxConstraints constraints, {
-    double vertical = AppTheme.spacingMd,
-  }) {
+      BoxConstraints constraints, {
+        double vertical = AppTheme.spacingMd,
+      }) {
     final horizontalPadding = constraints.maxWidth >= 600
         ? AppTheme.spacingXl
         : AppTheme.spacingMd;
@@ -135,7 +139,9 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
 
     return Scaffold(
       backgroundColor: _background,
-      appBar: AppBar(
+      appBar: widget.embedded
+          ? null
+          : AppBar(
         backgroundColor: _background,
         title: Text(AppLocalizations.of(context).solutionHistory),
         actions: [
@@ -147,15 +153,15 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
             onPressed: isBusy ? null : _refresh,
             icon: isBusy
                 ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      color: _gold,
-                      strokeWidth: 2,
-                      semanticsLabel: AppLocalizations.of(context)
-                          .historyLoading,
-                    ),
-                  )
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                color: _gold,
+                strokeWidth: 2,
+                semanticsLabel: AppLocalizations.of(context)
+                    .historyLoading,
+              ),
+            )
                 : const Icon(Icons.refresh),
             tooltip: isBusy
                 ? AppLocalizations.of(context).loading
@@ -188,9 +194,9 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
   // ---------------------------------------------------------
 
   Widget _buildHistoryList(
-    ProfileProvider provider,
-    BoxConstraints constraints,
-  ) {
+      ProfileProvider provider,
+      BoxConstraints constraints,
+      ) {
     final history = provider.history;
 
     return ListView.builder(
@@ -199,11 +205,29 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
       padding: _contentPadding(constraints),
 
       // Header + history items + footer.
-      itemCount: history.length + 2,
+      itemCount: _historyExpanded ? history.length + 2 : 1,
 
       itemBuilder: (context, index) {
         if (index == 0) {
-          return _buildHistoryHeader(provider);
+          return Column(children: [
+            ProfileSection(
+              key: const PageStorageKey('history-summary'),
+              icon: Icons.history_rounded,
+              initiallyExpanded: _summaryExpanded,
+              onExpansionChanged: (value) => _summaryExpanded = value,
+              title: Text(AppLocalizations.of(context).totalSolutionHistory),
+              children: [_buildHistoryHeader(provider)],
+            ),
+            const SizedBox(height: 12),
+            Container(decoration: ProfileSection.decoration, child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              minTileHeight: 52,
+              leading: const Icon(Icons.history, color: _gold, size: 22),
+              title: Text(AppLocalizations.of(context).solutionHistory, style: const TextStyle(fontWeight: FontWeight.w700)),
+              trailing: Icon(_historyExpanded ? Icons.expand_less : Icons.expand_more, color: _gold),
+              onTap: () => setState(() => _historyExpanded = !_historyExpanded),
+            )),
+          ]);
         }
 
         if (index == history.length + 1) {
@@ -428,13 +452,13 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
           error: error,
           errorTitle: paginationFailed
               ? (page == null
-                    ? AppLocalizations.of(context).nextPageLoadFailed
-                    : AppFormatters.formatNumbersInText(
-                        AppLocalizations.of(context)
-                            .historyPageLoadFailed(page),
-                        [page],
-                        Localizations.localeOf(context),
-                      ))
+              ? AppLocalizations.of(context).nextPageLoadFailed
+              : AppFormatters.formatNumbersInText(
+            AppLocalizations.of(context)
+                .historyPageLoadFailed(page),
+            [page],
+            Localizations.localeOf(context),
+          ))
               : AppLocalizations.of(context).solutionHistoryRefreshFailed,
           onRetry: _retryHistory,
         ),
@@ -504,9 +528,9 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
   // ---------------------------------------------------------
 
   Widget _buildEmptyHistory(
-    ProfileProvider provider,
-    BoxConstraints constraints,
-  ) {
+      ProfileProvider provider,
+      BoxConstraints constraints,
+      ) {
     final errorFailure = provider.historyError;
     final error = errorFailure == null
         ? null

@@ -2175,4 +2175,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get apiAuthenticationFailed =>
       'Ta session n\'a pas pu être authentifiée. Réessaie.';
+
+  @override
+  String get accountSecurity => 'Compte et sécurité';
+
+  @override
+  String get accountManagement => 'Gestion du compte';
 }

@@ -19,7 +19,9 @@ class SettingsPage extends StatefulWidget {
     required this.userId,
     required this.sessionGeneration,
     this.onAuthChanged,
+    this.guestIdentity,
   });
+  final String? guestIdentity;
   final int? userId;
   final int sessionGeneration;
   final Future<void> Function()? onAuthChanged;
@@ -42,37 +44,109 @@ class _SettingsPageState extends State<SettingsPage> {
         auth.sessionGeneration == widget.sessionGeneration;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settings)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (current) ...[
-            ListTile(
-              title: Text(l10n.playerIdentity),
-              subtitle: Text(l10n.accountIdentity(auth.userId.toString())),
-            ),
-            ListTile(
-              title: Text(l10n.email),
-              subtitle: Text(auth.email ?? '-'),
-            ),
-            _buildEmailVerificationCard(),
-            if (!auth.emailVerified)
-              OutlinedButton.icon(
-                onPressed: auth.isLoading ? null : _linkGoogleAccount,
-                icon: const Icon(Icons.link),
-                label: Text(l10n.linkGoogleAccount),
-              ),
-            ListTile(
-              leading: const Icon(Icons.public),
-              title: Text(l10n.accountCountry),
-              subtitle: Text(_countryDisplayName(auth.countryCode)),
-              onTap: _isUpdatingCountry || _isLoggingOut
-                  ? null
-                  : _changeAccountCountry,
-            ),
-          ],
-          _buildSettings(),
-          if (current) _buildLoggedInActions(),
-        ],
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (current || !auth.isLoggedIn)
+                _section(l10n.playerInformation, Icons.person_outline, [
+                  ListTile(
+                    title: Text(l10n.playerIdentity),
+                    subtitle: Text(
+                      current
+                          ? l10n.accountIdentity(auth.userId.toString())
+                          : (widget.guestIdentity ?? l10n.guestPlayer),
+                    ),
+                  ),
+                  if (current) ...[
+                    ListTile(
+                      title: Text(l10n.username),
+                      subtitle: Text(auth.username ?? '-'),
+                    ),
+                    ListTile(
+                      title: Text(l10n.firstName),
+                      subtitle: Text(auth.firstName ?? '-'),
+                    ),
+                    ListTile(
+                      title: Text(l10n.lastName),
+                      subtitle: Text(auth.lastName ?? '-'),
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.public),
+                      title: Text(l10n.accountCountry),
+                      subtitle: Text(_countryDisplayName(auth.countryCode)),
+                      onTap: _isUpdatingCountry || _isLoggingOut
+                          ? null
+                          : _changeAccountCountry,
+                    ),
+                  ],
+                  ListTile(
+                    title: Text(l10n.rankingPeriod),
+                    subtitle: Text(l10n.periodAllTime),
+                  ),
+                ]),
+              if (current)
+                _section(l10n.accountSecurity, Icons.shield_outlined, [
+                  ListTile(
+                    title: Text(l10n.email),
+                    subtitle: Text(auth.email ?? '-'),
+                  ),
+                  _buildEmailVerificationCard(),
+                  if (!auth.emailVerified)
+                    OutlinedButton.icon(
+                      onPressed: auth.isLoading ? null : _linkGoogleAccount,
+                      icon: const Icon(Icons.link),
+                      label: Text(l10n.linkGoogleAccount),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: _isLoggingOut
+                        ? null
+                        : _openPasswordManagementPage,
+                    icon: const Icon(Icons.lock_outline),
+                    label: Text(
+                      auth.hasPassword ? l10n.changePassword : l10n.setPassword,
+                    ),
+                  ),
+                ]),
+              _section(l10n.language, Icons.language, [_buildSettings()]),
+              if (current)
+                _section(
+                  l10n.accountManagement,
+                  Icons.manage_accounts_outlined,
+                  [_buildLoggedInActions()],
+                  initiallyExpanded: true,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _section(
+    String title,
+    IconData icon,
+    List<Widget> children, {
+    bool initiallyExpanded = false,
+  }) {
+    return Card(
+      color: const Color(0xFF1B2923),
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(17),
+        side: const BorderSide(color: Colors.white10),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: PageStorageKey(title),
+        initiallyExpanded: initiallyExpanded,
+        leading: Icon(icon, color: const Color(0xFFB7D7A8)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
       ),
     );
   }
@@ -458,19 +532,6 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            height: 46,
-            child: OutlinedButton.icon(
-              onPressed: _openPasswordManagementPage,
-              icon: const Icon(Icons.lock_outline),
-              label: Text(
-                context.read<AuthProvider>().hasPassword
-                    ? AppLocalizations.of(context).changePassword
-                    : AppLocalizations.of(context).setPassword,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
           SizedBox(
             height: 46,
             child: OutlinedButton.icon(

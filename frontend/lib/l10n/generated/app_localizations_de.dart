@@ -2178,4 +2178,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get apiAuthenticationFailed =>
       'Deine Sitzung konnte nicht authentifiziert werden. Versuche es erneut.';
+
+  @override
+  String get accountSecurity => 'Konto und Sicherheit';
+
+  @override
+  String get accountManagement => 'Kontoverwaltung';
 }

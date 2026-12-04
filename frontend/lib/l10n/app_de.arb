@@ -620,5 +620,7 @@
     "apiTimeout":  "Die Anfrage hat zu lange gedauert. Versuche es erneut.",
     "apiInvalidResponse":  "Der Server hat eine ungültige Antwort gesendet. Versuche es erneut.",
     "apiRequestCancelled":  "Die Anfrage wurde abgebrochen.",
-    "apiAuthenticationFailed":  "Deine Sitzung konnte nicht authentifiziert werden. Versuche es erneut."
+    "apiAuthenticationFailed":  "Deine Sitzung konnte nicht authentifiziert werden. Versuche es erneut.",
+    "accountSecurity": "Konto und Sicherheit",
+    "accountManagement": "Kontoverwaltung"
 }

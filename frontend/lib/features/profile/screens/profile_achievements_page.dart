@@ -1,3 +1,4 @@
+import '../widgets/profile_section.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/localization/api_error_localizer.dart';
 import '../../../core/localization/app_formatters.dart';
@@ -16,7 +17,8 @@ import '../widgets/profile_state_widgets.dart';
 enum _AchievementFilter { all, unlocked, locked }
 
 class ProfileAchievementsPage extends StatefulWidget {
-  const ProfileAchievementsPage({super.key});
+  const ProfileAchievementsPage({super.key, this.embedded = false});
+  final bool embedded;
 
   @override
   State<ProfileAchievementsPage> createState() =>
@@ -59,8 +61,8 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
   }
 
   List<ProfileAchievement> _filterAchievements(
-    List<ProfileAchievement> achievements,
-  ) {
+      List<ProfileAchievement> achievements,
+      ) {
     switch (_filter) {
       case _AchievementFilter.all:
         return achievements;
@@ -94,7 +96,7 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
     return EdgeInsets.fromLTRB(
       horizontal,
-      AppTheme.spacingLg,
+      AppTheme.spacingMd,
       horizontal,
       AppTheme.spacingXxl,
     );
@@ -121,7 +123,9 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
 
     return Scaffold(
       backgroundColor: _background,
-      appBar: AppBar(
+      appBar: widget.embedded
+          ? null
+          : AppBar(
         backgroundColor: _background,
         title: Text(
           AppLocalizations.of(context).achievements,
@@ -136,15 +140,15 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
             onPressed: loading ? null : _refresh,
             icon: loading
                 ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      color: _gold,
-                      strokeWidth: 2,
-                      semanticsLabel: AppLocalizations.of(context)
-                          .achievementsLoading,
-                    ),
-                  )
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                color: _gold,
+                strokeWidth: 2,
+                semanticsLabel: AppLocalizations.of(context)
+                    .achievementsLoading,
+              ),
+            )
                 : const Icon(Icons.refresh),
             tooltip: loading
                 ? AppLocalizations.of(context).loading
@@ -159,69 +163,76 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             return RefreshIndicator(
-              color: _gold,
-              backgroundColor: _surface,
-              onRefresh: _refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: _contentPadding(constraints),
-                children: [
-                  if (summary == null) ...[
-                    if (loading)
-                      ProfileLoadingState(
-                        title: AppLocalizations.of(context).achievementsLoading,
-                      )
-                    else
-                      ProfileErrorState(
-                        title: error == null
-                            ? AppLocalizations.of(context).achievementsNotLoaded
-                            : AppLocalizations.of(context)
-                                  .achievementsLoadFailed,
-                        message:
-                            error ??
-                            AppLocalizations.of(context)
-                                .achievementsRetryDescription,
-                        onRetry: _refresh,
-                      ),
-                  ] else ...[
-                    if (loading || error != null) ...[
-                      ProfileRefreshNotice(
-                        isRefreshing: loading,
-                        error: error,
-                        refreshingMessage: AppLocalizations.of(context)
-                            .achievementsRefreshing,
-                        errorTitle: AppLocalizations.of(context)
-                            .achievementsRefreshFailed,
-                        onRetry: _refresh,
-                      ),
+                color: _gold,
+                backgroundColor: _surface,
+                onRefresh: _refresh,
+                child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: _contentPadding(constraints),
+                    children: [
+                    if (summary == null) ...[
+                if (loading)
+            ProfileLoadingState(
+              title: AppLocalizations.of(context).achievementsLoading,
+            )
+            else
+            ProfileErrorState(
+            title: error == null
+            ? AppLocalizations.of(context).achievementsNotLoaded
+                : AppLocalizations.of(context)
+                .achievementsLoadFailed,
+            message:
+            error ??
+            AppLocalizations.of(context)
+                .achievementsRetryDescription,
+            onRetry: _refresh,
+            ),
+            ] else ...[
+            if (loading || error != null) ...[
+            ProfileRefreshNotice(
+            isRefreshing: loading,
+            error: error,
+            refreshingMessage: AppLocalizations.of(context)
+                .achievementsRefreshing,
+            errorTitle: AppLocalizations.of(context)
+                .achievementsRefreshFailed,
+            onRetry: _refresh,
+            ),
 
-                      const SizedBox(height: AppTheme.spacingMd),
-                    ],
+            const SizedBox(height: AppTheme.spacingMd),
+            ],
 
-                    _buildSummaryCard(summary),
+            ProfileSection(
+            key: const PageStorageKey('achievement-summary'),
+            title: Text(AppLocalizations.of(context).achievementCollection),
+            icon: Icons.emoji_events_outlined,
+            children: [_buildSummaryCard(summary)],
+            ),
 
-                    const SizedBox(height: AppTheme.spacingXl),
+            const SizedBox(height: 12),
 
-                    _buildFilters(achievements),
+            _buildFilters(achievements),
 
-                    const SizedBox(height: AppTheme.spacingLg),
+            const SizedBox(height: 12),
 
-                    _buildListHeader(filteredAchievements.length),
-
-                    const SizedBox(height: AppTheme.spacingMd),
-
-                    if (filteredAchievements.isEmpty)
-                      _buildFilteredEmptyState()
-                    else
-                      ...filteredAchievements.map(
-                        (achievement) => ProfileAchievementCard(
-                          key: ValueKey(achievement.id),
-                          achievement: achievement,
-                        ),
-                      ),
-                  ],
-                ],
-              ),
+            ProfileSection(
+            key: const PageStorageKey('achievement-results'),
+            initiallyExpanded: false,
+            icon: Icons.military_tech_outlined,
+            title: _buildListHeader(filteredAchievements.length),
+            children: [
+            if (filteredAchievements.isEmpty)
+            _buildFilteredEmptyState()
+            else
+            ...filteredAchievements.map((achievement) => ProfileAchievementCard(
+            key: ValueKey(achievement.id), achievement: achievement,
+            ),
+            )
+            ],
+            ),
+            ],
+            ],
+            ),
             );
           },
         ),
@@ -273,11 +284,11 @@ class _ProfileAchievementsPageState extends State<ProfileAchievementsPage> {
                 : remaining == 0
                 ? AppLocalizations.of(context).allAchievementsUnlocked
                 : AppFormatters.formatNumbersInText(
-                    AppLocalizations.of(context)
-                        .remainingAchievements(remaining),
-                    [remaining],
-                    Localizations.localeOf(context),
-                  ),
+              AppLocalizations.of(context)
+                  .remainingAchievements(remaining),
+              [remaining],
+              Localizations.localeOf(context),
+            ),
             style: const TextStyle(
               color: _secondaryText,
               fontSize: 12,

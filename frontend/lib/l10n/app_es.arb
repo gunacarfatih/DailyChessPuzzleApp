@@ -620,5 +620,7 @@
     "apiTimeout":  "La solicitud ha agotado el tiempo de espera. Inténtalo de nuevo.",
     "apiInvalidResponse":  "Se recibió una respuesta no válida del servidor. Inténtalo de nuevo.",
     "apiRequestCancelled":  "La solicitud se ha cancelado.",
-    "apiAuthenticationFailed":  "No se pudo autenticar tu sesión. Inténtalo de nuevo."
+    "apiAuthenticationFailed":  "No se pudo autenticar tu sesión. Inténtalo de nuevo.",
+    "accountSecurity": "Cuenta y seguridad",
+    "accountManagement": "Gestión de la cuenta"
 }

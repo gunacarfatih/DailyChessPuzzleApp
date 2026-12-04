@@ -3829,6 +3829,18 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Oturum doğrulanamadı. Tekrar dene.'**
   String get apiAuthenticationFailed;
+
+  /// No description provided for @accountSecurity.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap ve güvenlik'**
+  String get accountSecurity;
+
+  /// No description provided for @accountManagement.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap yönetimi'**
+  String get accountManagement;
 }
 
 class _AppLocalizationsDelegate

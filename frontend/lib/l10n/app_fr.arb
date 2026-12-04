@@ -620,5 +620,7 @@
     "apiTimeout":  "Le délai de la requête a expiré. Réessaie.",
     "apiInvalidResponse":  "Une réponse invalide a été reçue du serveur. Réessaie.",
     "apiRequestCancelled":  "La requête a été annulée.",
-    "apiAuthenticationFailed":  "Ta session n\u0027a pas pu être authentifiée. Réessaie."
+    "apiAuthenticationFailed":  "Ta session n\u0027a pas pu être authentifiée. Réessaie.",
+    "accountSecurity": "Compte et sécurité",
+    "accountManagement": "Gestion du compte"
 }

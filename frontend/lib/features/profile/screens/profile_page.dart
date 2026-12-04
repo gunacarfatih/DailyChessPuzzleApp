@@ -1,3 +1,4 @@
+import '../widgets/profile_section.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,7 +7,6 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/profile_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
 import '../widgets/profile_progress_card.dart';
-import '../widgets/profile_achievement_summary_card.dart';
 import '../widgets/profile_streak_card.dart';
 import '../widgets/profile_statistics_card.dart';
 import '../widgets/profile_state_widgets.dart';
@@ -14,8 +14,6 @@ import '../widgets/profile_state_widgets.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 import '../../../core/localization/api_error_localizer.dart';
-import '../../../core/constants/country_catalog.dart';
-import '../../../core/localization/country_names.dart';
 
 import '../../../core/storage/client_id_storage.dart';
 import '../../auth/screens/login_page.dart';
@@ -37,6 +35,7 @@ class ProfilePage extends StatefulWidget {
 class ProfilePageState extends State<ProfilePage> {
   final ClientIdStorage _clientIdStorage = ClientIdStorage();
 
+  int _selectedTab = 0;
   bool _isLoading = true;
   bool _isLoggedIn = false;
 
@@ -100,6 +99,7 @@ class ProfilePageState extends State<ProfilePage> {
       }
 
       setState(() {
+        if (_loadedSessionGeneration != sessionGeneration) _selectedTab = 0;
         _loadedSessionGeneration = sessionGeneration;
         _clientId = clientId;
         _isLoggedIn = auth.isLoggedIn;
@@ -217,13 +217,13 @@ class ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final leaderboardLoading = context.select<LeaderboardProvider, bool>(
-      (leaderboard) => leaderboard.isLoadingFor(null, period: 'alltime'),
+          (leaderboard) => leaderboard.isLoadingFor(null, period: 'alltime'),
     );
     final summaryLoading = context.select<ProfileProvider, bool>(
-      (profile) => profile.summaryLoading,
+          (profile) => profile.summaryLoading,
     );
     context.select<AuthProvider, (bool, int?, int)>(
-      (auth) => (auth.isLoggedIn, auth.userId, auth.sessionGeneration),
+          (auth) => (auth.isLoggedIn, auth.userId, auth.sessionGeneration),
     );
     final auth = context.read<AuthProvider>();
     final isRefreshing = _isLoading || summaryLoading || leaderboardLoading;
@@ -263,13 +263,13 @@ class ProfilePageState extends State<ProfilePage> {
                 : () => refreshProfile(forceRefresh: true),
             icon: isRefreshing
                 ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Color(0xFFD4AF37),
-                    ),
-                  )
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Color(0xFFD4AF37),
+              ),
+            )
                 : const Icon(Icons.refresh),
             tooltip: AppLocalizations.of(context).refresh,
           ),
@@ -282,16 +282,14 @@ class ProfilePageState extends State<ProfilePage> {
                   userId: auth.userId,
                   sessionGeneration: auth.sessionGeneration,
                   onAuthChanged: widget.onAuthChanged,
+                  guestIdentity: _displayClientId,
                 ),
               ),
             ),
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => refreshProfile(forceRefresh: true),
-        child: _buildBody(),
-      ),
+      body: _buildBody(),
     );
   }
 
@@ -312,31 +310,90 @@ class ProfilePageState extends State<ProfilePage> {
       return _buildErrorState();
     }
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
-      children: [
-        Builder(builder: _buildProfileHeader),
+    final l10n = AppLocalizations.of(context);
+    final tab = _isLoggedIn ? _selectedTab : 0;
 
-        if (_isLoggedIn) ...[
-          const SizedBox(height: 16),
-          Builder(builder: _buildProgressCard),
-        ],
-
-        if (!_isLoggedIn) _buildGuestActions(),
-        const SizedBox(height: 24),
-        _buildSectionTitle(AppLocalizations.of(context).statistics),
-        const SizedBox(height: 14),
-        Builder(builder: _buildStatistics),
-
-        const SizedBox(height: 24),
-        _buildSectionTitle(AppLocalizations.of(context).playerInformation),
-        const SizedBox(height: 14),
-        Builder(builder: _buildPlayerInformation),
-
-        const SizedBox(height: 24),
-        _buildInformationCard(),
-      ],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Column(
+          children: [
+            if (_isLoggedIn)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Builder(builder: _buildProfileHeader),
+              ),
+            if (_isLoggedIn)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    expandedInsets: EdgeInsets.zero,
+                    segments: [
+                      ButtonSegment(
+                        value: 0,
+                        label: Text(
+                          l10n.statistics,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      ButtonSegment(
+                        value: 1,
+                        label: Text(
+                          l10n.achievements,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      ButtonSegment(
+                        value: 2,
+                        label: Text(
+                          l10n.puzzleHistory,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                    selected: {tab},
+                    onSelectionChanged: (value) =>
+                        setState(() => _selectedTab = value.first),
+                  ),
+                ),
+              ),
+            Expanded(
+              child: switch (tab) {
+                1 => const ProfileAchievementsPage(embedded: true),
+                2 => const ProfileHistoryPage(embedded: true),
+                _ => RefreshIndicator(
+                  onRefresh: () => refreshProfile(forceRefresh: true),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    children: [
+                      if (!_isLoggedIn) ...[
+                        Builder(builder: _buildProfileHeader),
+                        const SizedBox(height: 12),
+                        _buildGuestActions(),
+                      ],
+                      if (!_isLoggedIn)
+                        const SizedBox(height: 12),
+                      Builder(builder: _buildStatistics),
+                      const SizedBox(height: 12),
+                      if (_isLoggedIn)
+                        Builder(builder: _buildStreakSection),
+                      const SizedBox(height: 12),
+                      _buildInformationCard(),
+                    ],
+                  ),
+                ),
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -376,68 +433,20 @@ class ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 12),
           ],
-          ProfileProgressCard(summary: data),
-          const SizedBox(height: 12),
-          ProfileStreakCard(summary: data),
-          const SizedBox(height: 12),
-          ProfileAchievementSummaryCard(
-            summary: data,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ProfileAchievementsPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
+          ProfileProgressCard(summary: data, compact: true, embedded: true),
         ],
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFF171717),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF353535)),
-          ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (data == null)
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ProfileAchievementsPage(),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.military_tech),
-                  label: Text(AppLocalizations.of(context).achievements),
-                ),
-              TextButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const ProfileHistoryPage(),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.history),
-                label: Text(AppLocalizations.of(context).puzzleHistory),
-              ),
-              IconButton(
-                onPressed: loading
-                    ? null
-                    : () => profile.refresh(forceRefresh: true),
-                icon: const Icon(Icons.refresh),
-                tooltip: AppLocalizations.of(context).refreshProgress,
-              ),
-            ],
-          ),
-        ),
       ],
+    );
+  }
+
+  Widget _buildStreakSection(BuildContext context) {
+    final summary = context.watch<ProfileProvider>().summary;
+    if (summary == null) return const SizedBox.shrink();
+    return ProfileSection(
+      key: const PageStorageKey('profile-streak'),
+      icon: Icons.local_fire_department_rounded,
+      title: Text(AppLocalizations.of(context).solutionStreak),
+      children: [ProfileStreakCard(summary: summary)],
     );
   }
 
@@ -449,87 +458,130 @@ class ProfilePageState extends State<ProfilePage> {
 
   Widget _buildProfileHeader(BuildContext context) {
     final displayName = _isLoggedIn
-        ? _displayFullName
+        ? (_username?.trim().isNotEmpty == true
+        ? _username!
+        : _displayFullName)
         : AppLocalizations.of(context).chessPlayer;
 
-    final subtitle = _isLoggedIn ? (_username ?? '') : _displayClientId;
+    final subtitle = _isLoggedIn
+        ? _displayFullName
+        : _displayClientId;
 
     final emailVerified = context.select<AuthProvider, bool>(
-      (provider) =>
-          provider.isLoggedIn &&
+          (provider) =>
+      provider.isLoggedIn &&
           provider.userId == _userId &&
           provider.emailVerified,
     );
 
+    final summary = _isLoggedIn ? context.watch<ProfileProvider>().summary : null;
+
     return Container(
-      padding: const EdgeInsets.all(24),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF161616), Color(0xFF050505)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        color: const Color(0xFF26382D),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.white10,
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 92,
-            height: 92,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
               color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFD4AF37), width: 2),
+              border: Border.all(
+                color: const Color(0xFFD4AF37),
+                width: 2,
+              ),
             ),
             child: Icon(
-              emailVerified ? Icons.verified_user : Icons.person,
-              size: 52,
+              emailVerified
+                  ? Icons.verified_user
+                  : Icons.person,
+              size: 28,
               color: const Color(0xFFD4AF37),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 7),
           Text(
             displayName,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: 3),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white60, fontSize: 12),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: const Color(0xFFB7D7A8).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(20),
+            style: const TextStyle(
+              color: Colors.white60,
+              fontSize: 12,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _isLoggedIn
-                      ? (emailVerified ? Icons.verified : Icons.person_outline)
-                      : Icons.workspace_premium,
-                  size: 16,
-                  color: const Color(0xFFD6B46A),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  _isLoggedIn
-                      ? AppLocalizations.of(context).registeredPlayer
-                      : AppLocalizations.of(context).guestPlayer,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFFB7D7A8),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              if (summary != null) ...[
+                ProfileProgressCard(summary: summary).buildRankBadge(context),
+                const SizedBox(height: 14, child: VerticalDivider(width: 1, color: Colors.white24)),
               ],
-            ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFB7D7A8).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isLoggedIn
+                          ? (emailVerified
+                          ? Icons.verified
+                          : Icons.person_outline)
+                          : Icons.workspace_premium,
+                      size: 16,
+                      color: const Color(0xFFD6B46A),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _isLoggedIn
+                          ? AppLocalizations.of(context).registeredPlayer
+                          : AppLocalizations.of(context).guestPlayer,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFFB7D7A8),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
+          if (_isLoggedIn) ...[
+            const SizedBox(height: 8),
+            Builder(builder: _buildProgressCard),
+          ],
         ],
       ),
     );
@@ -587,13 +639,6 @@ class ProfilePageState extends State<ProfilePage> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
     );
   }
 
@@ -656,9 +701,9 @@ class ProfilePageState extends State<ProfilePage> {
     final leaderboardError = leaderboardFailure == null
         ? null
         : ApiErrorLocalizer.message(
-            AppLocalizations.of(context),
-            leaderboardFailure,
-          );
+      AppLocalizations.of(context),
+      leaderboardFailure,
+    );
 
     final entry = _profileData;
 
@@ -768,134 +813,6 @@ class ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _resolvePlayerStatus(BuildContext context) {
-    if (!_isLoggedIn) return AppLocalizations.of(context).guestPlayer;
-    final leaderboard = context.watch<LeaderboardProvider>();
-    final data = leaderboard.leaderboardFor(null, period: 'alltime');
-    if (data == null) {
-      if (leaderboard.isLoadingFor(null, period: 'alltime')) {
-        return AppLocalizations.of(context).loading;
-      }
-      if (leaderboard.errorFor(null, period: 'alltime') != null) {
-        return AppLocalizations.of(context).informationLoadFailed;
-      }
-      return AppLocalizations.of(context).notLoadedYet;
-    }
-    return data.allTime.currentUser == null
-        ? AppLocalizations.of(context).noScoreRecordYet
-        : AppLocalizations.of(context).activePlayer;
-  }
-
-  String _countryDisplayName(String? countryCode) {
-    final country = CountryCatalog.normalize(countryCode);
-
-    if (country == null) {
-      return AppLocalizations.of(context).notSetYet;
-    }
-
-    final language = Localizations.localeOf(context).languageCode;
-    final name = CountryNames.nameOf(country, language) ?? country;
-
-    return '${CountryCatalog.flagEmoji(country)} $name';
-  }
-
-  Widget _buildPlayerInformation(BuildContext context) {
-    final countryCode = context.select<AuthProvider, String?>(
-      (provider) => provider.countryCode,
-    );
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B2923),
-        borderRadius: BorderRadius.circular(17),
-      ),
-      child: Column(
-        children: [
-          _buildInformationRow(
-            icon: Icons.fingerprint,
-            title: AppLocalizations.of(context).playerIdentity,
-            value: _isLoggedIn
-                ? AppLocalizations.of(context)
-                      .accountIdentity(_userId?.toString() ?? '-')
-                : _displayClientId,
-          ),
-          const Divider(height: 1, color: Colors.white10),
-          if (_isLoggedIn) ...[
-            _buildInformationRow(
-              icon: Icons.badge_outlined,
-              title: AppLocalizations.of(context).firstName,
-              value: _firstName?.trim().isNotEmpty == true
-                  ? _firstName!.trim()
-                  : '-',
-            ),
-            const Divider(height: 1, color: Colors.white10),
-            _buildInformationRow(
-              icon: Icons.badge_outlined,
-              title: AppLocalizations.of(context).lastName,
-              value: _lastName?.trim().isNotEmpty == true
-                  ? _lastName!.trim()
-                  : '-',
-            ),
-            const Divider(height: 1, color: Colors.white10),
-            _buildInformationRow(
-              icon: Icons.person_outline,
-              title: AppLocalizations.of(context).username,
-              value: _username ?? '-',
-            ),
-            const Divider(height: 1, color: Colors.white10),
-            _buildInformationRow(
-              icon: Icons.public,
-              title: AppLocalizations.of(context).accountCountry,
-              value: _countryDisplayName(countryCode),
-            ),
-            const Divider(height: 1, color: Colors.white10),
-          ],
-          _buildInformationRow(
-            icon: Icons.emoji_events_outlined,
-            title: AppLocalizations.of(context).rankingPeriod,
-            value: AppLocalizations.of(context).periodAllTime,
-          ),
-          const Divider(height: 1, color: Colors.white10),
-          _buildInformationRow(
-            icon: Icons.check_circle_outline,
-            title: AppLocalizations.of(context).playerStatus,
-            value: _resolvePlayerStatus(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInformationRow({
-    required IconData icon,
-    required String title,
-    required String value,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: const Color(0xFFB7D7A8)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(fontSize: 13, color: Colors.white70),
-            ),
-          ),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
           ),
         ],

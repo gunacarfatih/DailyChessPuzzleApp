@@ -2038,4 +2038,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get apiAuthenticationFailed => 'Oturum doğrulanamadı. Tekrar dene.';
+
+  @override
+  String get accountSecurity => 'Hesap ve güvenlik';
+
+  @override
+  String get accountManagement => 'Hesap yönetimi';
 }

@@ -39,7 +39,7 @@ namespace DailyChessPuzzleApi.Settings
         {
             get;
             set;
-        } = 500;
+        } = 350;
 
         // Sunucu işlem süresi telafisi.
         public int MaximumServerCompensationPerRequestMilliseconds
