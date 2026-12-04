@@ -255,7 +255,51 @@ class PuzzlePageState extends State<PuzzlePage> {
     _loadTodayPuzzle();
   }
 
+  bool get _canResetDaily =>
+      _puzzle != null && !_isBonusMode && _isCurrentGeneration(_puzzleGeneration) &&
+      (!_isAuthenticated || _hasSubmitted);
+
+  bool _reloadOnEntry = false;
+  int? _resettableSessionId;
+
+  void leavePuzzleTab() {
+    if (!_canResetDaily) return;
+    _reloadOnEntry = true;
+    _puzzleGeneration++;
+    _stopTimer();
+  }
+
+  Future<void> _resetDaily() async {
+    if (!_canResetDaily || _isSubmitting || _isLoading) return;
+    final generation = _puzzleGeneration;
+    final sessionId = _sessionId ?? _resettableSessionId;
+    setState(() => _isSubmitting = true);
+    try {
+      if (sessionId != null) {
+        final clientId = await _clientIdStorage.getClientId();
+        if (!_isCurrentGeneration(generation)) return;
+        await _puzzleApiService.resetDailySession(sessionId: sessionId, clientId: clientId);
+        if (!_isCurrentGeneration(generation)) return;
+      }
+      await _loadTodayPuzzle();
+    } catch (error) {
+      if (!_isCurrentGeneration(generation)) return;
+      setState(() {
+        _isSubmitting = false;
+        _submissionError = ApiFailure.fromException(error);
+        _feedbackKind = _PuzzleFeedbackKind.info;
+        final failure = _submissionError!;
+        _feedback = (_) => _failureMessage(failure);
+      });
+    }
+  }
+
   Future<void> refreshPuzzle() async {
+    if (_reloadOnEntry) {
+      _reloadOnEntry = false;
+      await _loadTodayPuzzle(resetExisting: true);
+      return;
+    }
     if (!mounted ||
         _isLoading ||
         _isSubmitting ||
@@ -557,7 +601,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   // GÜNLÜK BULMACA
   // ------------------------------------------------------------
 
-  Future<void> _loadTodayPuzzle() async {
+  Future<void> _loadTodayPuzzle({bool resetExisting = false}) async {
     if (!mounted) return;
 
     final authProvider = context.read<AuthProvider>();
@@ -621,6 +665,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       _feedback = (l10n) => l10n.puzzleLoading;
 
       _puzzle = null;
+      _resettableSessionId = null;
       _position = null;
       _startingPosition = null;
       _lastMove = null;
@@ -671,6 +716,13 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
+      final previous = puzzle.resettableSessionId;
+      if (resetExisting && previous != null && (!isAuthenticated || puzzle.isSolved)) {
+        await _puzzleApiService.resetDailySession(sessionId: previous, clientId: clientId);
+        if (!_isCurrentGeneration(generation)) return;
+      }
+
+      _resettableSessionId = resetExisting ? null : previous;
       _puzzle = puzzle;
       _position = null;
       _startingPosition = null;
@@ -750,6 +802,13 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
+      final previous = _resettableSessionId;
+      if (_canResetDaily && previous != null) {
+        await _puzzleApiService.resetDailySession(sessionId: previous, clientId: clientId);
+        if (!_isCurrentGeneration(generation)) return;
+      }
+
+      _resettableSessionId = null;
       final response = await _puzzleApiService.startPuzzleSession(
         clientId: clientId,
       );
@@ -2033,9 +2092,9 @@ class PuzzlePageState extends State<PuzzlePage> {
         )
             : null,
         actions: [
-          if (!_isBonusMode)
+          if (_canResetDaily)
             IconButton(
-              onPressed: _isLoading || _isSubmitting ? null : _loadTodayPuzzle,
+              onPressed: _isLoading || _isSubmitting ? null : _resetDaily,
               icon: const Icon(Icons.refresh),
               tooltip: AppLocalizations.of(context).refreshPuzzle,
             ),

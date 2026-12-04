@@ -639,8 +639,47 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
         Assert.Equal(1, await finalContext.PuzzleAttempts.CountAsync(x => x.PuzzleId == puzzleId));
     }
 
+    [PostgresRedisFact]
+    public async Task First_attempt_denies_reset_and_replay_does_not_change_rewards()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await SeedPuzzlesAsync(database);
+        using var factory = new TestWebApplicationFactory(database);
+        using var client = factory.CreateClient();
+        var owner = await LoginAsync(database, factory);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.AccessToken);
+        var first = await PostAsync(client, owner, "session/start");
+        var id = first.GetProperty("sessionId").GetInt32();
+        await PostAsync(client, owner, $"hint?sessionId={id}");
+        using var denied = await client.PostAsync($"/api/puzzle/session/{id}/reset?isReplay=true", null);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        var resumed = await PostAsync(client, owner, "session/start?requireCleanPractice=true&clientId=another-device");
+        Assert.Equal(id, resumed.GetProperty("sessionId").GetInt32());
+        Assert.Equal(first.GetProperty("startedAtUtc").GetDateTime(), resumed.GetProperty("startedAtUtc").GetDateTime());
+        Assert.True(resumed.GetProperty("usedHint").GetBoolean());
+        var solved = await PostAsync(client, owner, "move", new { sessionId = id, uci = "e7e5" });
+
+        await using var db = database.CreateContext();
+        var xp = await db.ProfileProgress.SumAsync(x => x.Xp);
+        var achievements = await db.UserAchievements.CountAsync();
+        var outbox = await db.LeaderboardCacheOutboxes.CountAsync();
+        var replay = await PostAsync(client, owner, "session/start");
+        var practiceId = replay.GetProperty("sessionId").GetInt32();
+        using var reset = await client.PostAsync($"/api/puzzle/session/{practiceId}/reset", null);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        var fresh = await PostAsync(client, owner, "session/start?requireCleanPractice=true");
+        Assert.NotEqual(practiceId, fresh.GetProperty("sessionId").GetInt32());
+        var result = await PostAsync(client, owner, "move", new { sessionId = fresh.GetProperty("sessionId").GetInt32(), uci = "e7e5" });
+        Assert.True(result.GetProperty("score").GetDecimal() > 0);
+        Assert.Equal(solved.GetProperty("score").GetDecimal(), (await db.PuzzleAttempts.SingleAsync()).Score);
+        Assert.Equal(xp, await db.ProfileProgress.SumAsync(x => x.Xp));
+        Assert.Equal(achievements, await db.UserAchievements.CountAsync());
+        Assert.Equal(outbox, await db.LeaderboardCacheOutboxes.CountAsync());
+        Assert.False(await db.BonusPuzzleAssignments.AnyAsync());
+    }
+
     [PostgresFact]
-    public async Task Redis_key_loss_rejects_old_session_and_starts_with_a_new_id()
+    public async Task Redis_key_loss_denies_a_new_scored_session()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await SeedPuzzlesAsync(database);
@@ -654,9 +693,10 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
 
         using var lost = await SendMoveAsync(client, owner, new { sessionId, uci = "e7e5", expectedMoveIndex = 1 });
         Assert.Equal(HttpStatusCode.NotFound, lost.StatusCode);
-        var replacement = await PostAsync(client, owner, "session/start");
-        Assert.NotEqual(sessionId, replacement.GetProperty("sessionId").GetInt32());
-        Assert.Equal(1, replacement.GetProperty("currentMoveIndex").GetInt32());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.AccessToken);
+        using var restart = await client.PostAsync("/api/puzzle/session/start", null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, restart.StatusCode);
+        Assert.Equal(sessionId, await context.PuzzleGameSessions.Select(s => s.Id).SingleAsync());
         Assert.False(await context.PuzzleAttempts.AnyAsync());
     }
 

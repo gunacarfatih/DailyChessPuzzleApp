@@ -23,6 +23,18 @@ class _Guest extends AuthProvider {
 }
 
 class _Game extends PuzzleApiService {
+  final resets = <int>[];
+  Completer<void>? pendingReset;
+
+  @override
+  Future<void> resetDailySession({
+    required int sessionId,
+    required String clientId,
+  }) async {
+    resets.add(sessionId);
+    await pendingReset?.future;
+  }
+
   final replies = <Completer<ApiResponse<PuzzleActionResult>>>[];
   @override
   Future<ApiResponse<Puzzle>> getTodayPuzzle({
@@ -99,6 +111,100 @@ class _BonusGame extends _Game {
 }
 
 void main() {
+  Future<AppLocalizations> openGame(
+    WidgetTester tester,
+    AuthProvider account,
+    _Game game,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({'client_id': 'test-client'});
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: account,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PuzzlePage(puzzleApiService: game),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return AppLocalizations.of(tester.element(find.byType(PuzzlePage)));
+  }
+
+  testWidgets('First scored attempt hides refresh before and after start', (
+    tester,
+  ) async {
+    final l10n = await openGame(tester, _Member(), _Game());
+    expect(find.byTooltip(l10n.refreshPuzzle), findsNothing);
+    await tester.tap(find.text(l10n.startPuzzle));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(l10n.refreshPuzzle), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'Guest reset waits for confirmation, disables duplicates and permits retry',
+    (tester) async {
+      final game = _Game();
+      final l10n = await openGame(tester, _Guest(), game);
+      await tester.tap(find.text(l10n.startPuzzle));
+      await tester.pumpAndSettle();
+      game.pendingReset = Completer<void>();
+      final refresh = find.byWidgetPredicate(
+        (widget) =>
+            widget is IconButton && widget.tooltip == l10n.refreshPuzzle,
+      );
+      await tester.tap(refresh);
+      await tester.pump();
+      expect(game.resets, [1]);
+      expect(tester.widget<IconButton>(refresh).onPressed, isNull);
+      game.pendingReset!.completeError(StateError('offline'));
+      await tester.pump();
+      expect(find.byType(Chessboard), findsOneWidget);
+      expect(tester.widget<IconButton>(refresh).onPressed, isNotNull);
+      game.pendingReset = null;
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect(game.resets, [1, 1]);
+      expect(find.text(l10n.startPuzzle), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('Returning guest ignores the previous pending move response', (
+    tester,
+  ) async {
+    final game = _Game();
+    final l10n = await openGame(tester, _Guest(), game);
+    await tester.tap(find.text(l10n.startPuzzle));
+    await tester.pumpAndSettle();
+    tester.widget<Chessboard>(find.byType(Chessboard)).onMove!(
+      NormalMove.fromUci('a7a6'),
+    );
+    await tester.pump();
+    final page = tester.state<PuzzlePageState>(find.byType(PuzzlePage));
+    page.leavePuzzleTab();
+    final returning = page.refreshPuzzle();
+    await tester.pumpAndSettle();
+    await returning;
+    game.replies.single.complete(
+      ApiResponse(
+        success: true,
+        data: PuzzleActionResult.fromJson({
+          'playedMoves': ['e2e4'],
+          'wrongMoves': 1,
+        }),
+      ),
+    );
+    await tester.pump();
+    expect(find.text(l10n.startPuzzle), findsOneWidget);
+    expect(find.text(l10n.wrongMoveRetry), findsNothing);
+  });
+
   testWidgets(
     'Bonus expiry takes precedence over a wrong move and return restores daily entry',
     (tester) async {
@@ -120,8 +226,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       final l10n = AppLocalizations.of(tester.element(find.byType(PuzzlePage)));
+      expect(find.byTooltip(l10n.refreshPuzzle), findsOneWidget);
       await tester.tap(find.byIcon(Icons.bolt).last);
       await tester.pumpAndSettle();
+      expect(find.byTooltip(l10n.refreshPuzzle), findsNothing);
       expect(find.text(l10n.playingWhite), findsOneWidget);
       tester.widget<Chessboard>(find.byType(Chessboard)).onMove!(
         NormalMove.fromUci('e2e4'),

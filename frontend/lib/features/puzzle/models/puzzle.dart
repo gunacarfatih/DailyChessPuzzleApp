@@ -3,12 +3,14 @@ class Puzzle {
   final String difficulty;
   final bool isSolved;
   final double? previousScore;
+  final int? resettableSessionId;
 
   const Puzzle({
     required this.id,
     required this.difficulty,
     required this.isSolved,
     this.previousScore,
+    this.resettableSessionId,
   });
 
   factory Puzzle.fromJson(Map<String, dynamic> json) {
@@ -29,6 +31,8 @@ class Puzzle {
           'Bilinmiyor',
       isSolved: (json['isSolved'] ?? json['IsSolved']) == true,
       previousScore: previousScore,
+      resettableSessionId:
+          (json['resettableSessionId'] ?? json['ResettableSessionId']) as int?,
     );
   }
 }

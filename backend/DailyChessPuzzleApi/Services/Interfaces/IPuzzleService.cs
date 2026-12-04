@@ -13,7 +13,10 @@ namespace DailyChessPuzzleApi.Services.Interfaces
         Task<PuzzleSessionResponse> StartSessionAsync(
             int? userId,
             string? clientId,
-            CancellationToken cancellationToken = default);
+            CancellationToken cancellationToken = default,
+            bool requireCleanPractice = false);
+
+        Task ResetDailyAsync(int sessionId, int? userId, string? clientId, CancellationToken cancellationToken = default);
 
         Task<PuzzleSessionResponse> SubmitMoveAsync(
             PuzzleMoveRequest request,

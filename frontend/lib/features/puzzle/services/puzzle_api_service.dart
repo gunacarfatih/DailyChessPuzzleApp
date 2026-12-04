@@ -18,9 +18,7 @@ class PuzzleApiService {
   // ---------------------------------------------------------
 
   // Günlük bulmacayı getir.
-  Future<ApiResponse<Puzzle>> getTodayPuzzle({
-    required String clientId,
-  }) async {
+  Future<ApiResponse<Puzzle>> getTodayPuzzle({required String clientId}) async {
     final response = await _dio.get(
       ApiConstants.todayPuzzleEndpoint,
       queryParameters: {'clientId': clientId},
@@ -33,13 +31,23 @@ class PuzzleApiService {
     );
   }
 
+  Future<void> resetDailySession({
+    required int sessionId,
+    required String clientId,
+  }) async {
+    await _dio.post<void>(
+      ApiConstants.resetDailySessionEndpoint(sessionId),
+      queryParameters: {'clientId': clientId},
+    );
+  }
+
   // Yeni bir günlük bulmaca oturumu başlat.
   Future<ApiResponse<PuzzleSession>> startPuzzleSession({
     required String clientId,
   }) async {
     final response = await _dio.post(
       ApiConstants.startPuzzleSessionEndpoint,
-      queryParameters: {'clientId': clientId},
+      queryParameters: {'clientId': clientId, 'requireCleanPractice': true},
     );
 
     return ApiResponse<PuzzleSession>.fromJson(
@@ -99,9 +107,7 @@ class PuzzleApiService {
 
   // Bonus bulmacanın durumunu getir.
   Future<ApiResponse<BonusPuzzle>> getBonusPuzzle() async {
-    final response = await _dio.get(
-      ApiConstants.bonusPuzzleEndpoint,
-    );
+    final response = await _dio.get(ApiConstants.bonusPuzzleEndpoint);
 
     return ApiResponse<BonusPuzzle>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
@@ -112,9 +118,7 @@ class PuzzleApiService {
 
   // Bonus bulmacayı başlat.
   Future<ApiResponse<BonusPuzzle>> startBonusPuzzle() async {
-    final response = await _dio.post(
-      ApiConstants.startBonusPuzzleEndpoint,
-    );
+    final response = await _dio.post(ApiConstants.startBonusPuzzleEndpoint);
 
     return ApiResponse<BonusPuzzle>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
@@ -147,9 +151,7 @@ class PuzzleApiService {
   }) async {
     final response = await _dio.post(
       ApiConstants.useBonusHintEndpoint,
-      queryParameters: {
-        'operationId': ?operationId,
-      },
+      queryParameters: {'operationId': ?operationId},
     );
 
     return _parseActionResponse(response);
@@ -157,9 +159,7 @@ class PuzzleApiService {
 
   // Bonus bulmaca sonucunu kaydet.
   Future<ApiResponse<PuzzleActionResult>> submitBonusPuzzle() async {
-    final response = await _dio.post(
-      ApiConstants.submitBonusPuzzleEndpoint,
-    );
+    final response = await _dio.post(ApiConstants.submitBonusPuzzleEndpoint);
 
     return _parseActionResponse(response);
   }
@@ -168,15 +168,11 @@ class PuzzleApiService {
   // ORTAK RESPONSE PARSER
   // ---------------------------------------------------------
 
-  ApiResponse<PuzzleActionResult> _parseActionResponse(
-      Response response,
-      ) {
+  ApiResponse<PuzzleActionResult> _parseActionResponse(Response response) {
     return ApiResponse<PuzzleActionResult>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
       fromJsonT: (json) =>
-          PuzzleActionResult.fromJson(
-            Map<String, dynamic>.from(json as Map),
-          ),
+          PuzzleActionResult.fromJson(Map<String, dynamic>.from(json as Map)),
     );
   }
 }

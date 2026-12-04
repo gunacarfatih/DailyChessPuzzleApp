@@ -91,6 +91,32 @@ public sealed class RedisGameSessionStoreTests
     }
 
     [RedisFact]
+    public async Task Daily_reset_and_solving_move_compete_for_one_recoverable_terminal_state()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+        var settings = new GameSessionSettings { KeyPrefix = redis.CreateKey("reset") };
+        var store = new RedisGameSessionStore(redis.Connection, Options.Create(settings));
+        var reset = new GameSession { Id = 1, Type = GameSessionType.Daily, PuzzleId = 9, ClientId = "guest" };
+        Assert.True(await store.CreateAsync(reset));
+        var move = Assert.IsType<GameSession>(await store.GetAsync(reset.Type, reset.Id));
+        reset.Status = GameSessionStatus.Expired;
+        move.Status = GameSessionStatus.Solved;
+        move.CompletedAtUtc = DateTime.UtcNow;
+        var operation = new GameSessionOperation { OperationId = Guid.NewGuid(), Type = GameSessionOperationType.Move, Move = "e7e5" };
+        var resetTask = store.TryUpdateAsync(reset, 0);
+        var moveTask = store.TryApplyOperationAsync(move, 0, operation, "{}");
+        await Task.WhenAll(resetTask, moveTask);
+        var outcomes = new[] { await resetTask, (await moveTask).Result };
+        Assert.Single(outcomes, r => r == GameSessionUpdateResult.Success);
+        Assert.Single(outcomes, r => r == GameSessionUpdateResult.VersionConflict);
+        var terminal = Assert.IsType<GameSession>(await store.GetAsync(reset.Type, reset.Id));
+        Assert.Equal(1, terminal.Version);
+        Assert.Equal(outcomes[1] == GameSessionUpdateResult.Success, terminal.IsSolved);
+        Assert.True(await redis.Database.KeyExistsAsync(GameSessionRedisKeys.Unfinalized(settings.KeyPrefix, reset.Type, reset.Id)));
+        Assert.Null(await redis.Database.KeyTimeToLiveAsync(GameSessionRedisKeys.Session(settings.KeyPrefix, reset.Type, reset.Id)));
+    }
+
+    [RedisFact]
     public async Task Concurrent_bonus_moves_update_only_one_version()
     {
         await using var redis = await RedisTestDatabase.CreateAsync();

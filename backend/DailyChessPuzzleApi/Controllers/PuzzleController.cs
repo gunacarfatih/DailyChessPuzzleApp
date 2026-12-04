@@ -64,14 +64,15 @@ namespace DailyChessPuzzleApi.Controllers
 
         // ---------------------------------------------------------
         // YENİ GÜNLÜK OTURUM
-        // Her çağrıda yeni bir oturum oluşturulur.
+        // Kayıtlı ilk çözüm varsa mevcut oturum devam eder.
         // ---------------------------------------------------------
 
         [HttpPost("session/start")]
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> StartSession(
             [FromQuery] string? clientId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] bool requireCleanPractice = false)
         {
             var identityError = ValidateIdentity(false, out var userId);
 
@@ -89,7 +90,8 @@ namespace DailyChessPuzzleApi.Controllers
             var response = await _puzzleService.StartSessionAsync(
                 userId,
                 clientId,
-                cancellationToken);
+                cancellationToken,
+                requireCleanPractice);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,
@@ -98,10 +100,27 @@ namespace DailyChessPuzzleApi.Controllers
         }
 
         // ---------------------------------------------------------
-        // GÜNLÜK BULMACA HAMLESİ
-        // SessionId zorunludur.
+        // GÜNLÜK OTURUM SIFIRLAMA
         // ---------------------------------------------------------
 
+        [HttpPost("session/{sessionId:int:min(1)}/reset")]
+        [EnableRateLimiting("puzzle-write")]
+        public async Task<IActionResult> ResetDaily(int sessionId, [FromQuery] string? clientId, CancellationToken cancellationToken)
+        {
+            var identityError = ValidateIdentity(false, out var userId);
+            if (identityError != null)
+                return identityError;
+
+            clientId = NormalizeClientId(clientId);
+            var error = ValidateGuestClientId(userId, clientId) ?? ValidateClientIdLength(clientId);
+            if (error != null)
+                return error;
+
+            await _puzzleService.ResetDailyAsync(sessionId, userId, clientId, cancellationToken);
+            return NoContent();
+        }
+
+        // Günlük bulmaca hamlesi. SessionId zorunludur.
         [HttpPost("move")]
         [EnableRateLimiting("puzzle-move")]
         public async Task<IActionResult> SubmitMove(

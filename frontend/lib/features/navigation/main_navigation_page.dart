@@ -469,6 +469,8 @@ class _MainNavigationPageState extends State<MainNavigationPage>
       return;
     }
 
+    if (_selectedIndex == 1) _puzzlePageKey.currentState?.leavePuzzleTab();
+
     setState(() {
       _selectedIndex = index;
     });

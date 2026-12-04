@@ -14,6 +14,57 @@ public partial class PuzzleService
 {
     private static readonly JsonSerializerOptions GameResponseJson = new(JsonSerializerDefaults.Web);
 
+    private Task<bool> HasDailyAttemptAsync(int userId, PuzzleGameSession session, CancellationToken token) =>
+        _context.PuzzleAttempts.AnyAsync(a => a.UserId == userId && a.PlayedOn == session.PuzzleDate
+            && a.PuzzleId == session.PuzzleId, token);
+
+    public async Task ResetDailyAsync(int sessionId, int? userId, string? clientId, CancellationToken cancellationToken = default)
+    {
+        clientId = NormalizeClientId(clientId);
+        if (!userId.HasValue && clientId == null)
+            throw new ArgumentException("CLIENT_ID_REQUIRED");
+
+        var session = await _context.PuzzleGameSessions.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId
+                && (userId != null || s.ClientId == clientId), cancellationToken)
+            ?? throw new AppException(404, "SESSION_NOT_FOUND");
+        if (userId.HasValue && !await HasDailyAttemptAsync(userId.Value, session, cancellationToken))
+            throw new AppException(403, "FORBIDDEN");
+        if (session.IsCompleted)
+            return;
+
+        // Expiration and a solving move compete on the same Redis version.
+        // Terminal snapshots use the existing durable finalization queue.
+        try
+        {
+            for (var retry = 0; retry < 8; retry++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var game = await _sessions.GetAsync(GameSessionType.Daily, sessionId);
+                if (game == null)
+                    return; // Start retires this orphan before allocating a new ID.
+                if (game.Status == GameSessionStatus.Active)
+                {
+                    game.Status = GameSessionStatus.Expired;
+                    var update = await _sessions.TryUpdateAsync(game, game.Version);
+                    if (update != GameSessionUpdateResult.Success)
+                        continue;
+                }
+                await PersistDailyGameAsync(game, cancellationToken);
+                return;
+            }
+            throw new AppException(409, "SESSION_VERSION_CONFLICT");
+        }
+        catch (RedisException)
+        {
+            throw new AppException(503, "GAME_SESSION_UNAVAILABLE");
+        }
+        catch (RedisTimeoutException)
+        {
+            throw new AppException(503, "GAME_SESSION_UNAVAILABLE");
+        }
+    }
+
     private static GameSessionOperation MakeMove(PuzzleMoveRequest request) => new()
     {
         OperationId = request.OperationId ?? Guid.NewGuid(),
@@ -48,6 +99,9 @@ public partial class PuzzleService
                     ? firstSnapshot
                     : await _sessions.GetAsync(type, sessionId);
                 if (game == null || game.UserId != userId || (userId == null && game.ClientId != clientId))
+                    throw new AppException(404, "SESSION_NOT_FOUND");
+
+                if (type == GameSessionType.Daily && !game.IsSolved && game.Status != GameSessionStatus.Active)
                     throw new AppException(404, "SESSION_NOT_FOUND");
 
                 var record = await _sessions.GetOperationAsync(type, sessionId, operation.OperationId, userId, clientId);
@@ -339,7 +393,7 @@ public partial class PuzzleService
                 {
                     var puzzle = await GetCachedPuzzleAsync(session.PuzzleId, cancellationToken);
                     (_, outboxCreated) = await FinalizeDailySessionAsync(session, puzzle, session.PuzzleDate, cancellationToken);
-                    if (session.UserId.HasValue && session.WrongMoves == 0 && !session.UsedHint)
+                    if (outboxCreated && session.UserId.HasValue && session.WrongMoves == 0 && !session.UsedHint)
                         await TryCreateBonusAssignmentAsync(session.UserId.Value, session.PuzzleId, session.PuzzleDate, cancellationToken);
                 }
                 else

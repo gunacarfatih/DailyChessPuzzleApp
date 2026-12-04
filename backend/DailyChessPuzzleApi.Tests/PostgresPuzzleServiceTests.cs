@@ -16,6 +16,37 @@ namespace DailyChessPuzzleApi.Tests;
 [Collection("Postgres integration")]
 public sealed class PostgresPuzzleServiceTests
 {
+    [PostgresRedisFact]
+    public async Task Guest_reset_is_owner_scoped_and_duplicate_requests_cannot_reset_the_next_session()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await database.SeedDailyPuzzleAsync(PuzzleAudience.Guest);
+        await using var context = database.CreateContext();
+        var service = CreateService(context);
+        var initial = await service.StartSessionAsync(null, "guest-reset");
+        var id = initial.SessionId!.Value;
+        await service.UseHintAsync(id, null, "guest-reset");
+        await service.SubmitMoveAsync(new PuzzleMoveRequest { SessionId = id, ClientId = "guest-reset", Uci = "a2a3" }, null);
+        var denied = await Assert.ThrowsAsync<AppException>(() => service.ResetDailyAsync(id, null, "other"));
+        Assert.Equal("SESSION_NOT_FOUND", denied.ErrorCode);
+        Assert.Equal(id, (await service.GetTodayAsync(null, "guest-reset"))!.ResettableSessionId);
+
+        await using var secondContext = database.CreateContext();
+        await Task.WhenAll(service.ResetDailyAsync(id, null, "guest-reset"),
+            CreateService(secondContext).ResetDailyAsync(id, null, "guest-reset"));
+        var fresh = await service.StartSessionAsync(null, "guest-reset");
+        Assert.NotEqual(id, fresh.SessionId);
+        Assert.Equal(1, fresh.CurrentMoveIndex);
+        Assert.False(fresh.UsedHint);
+        Assert.Equal(0, fresh.WrongMoves);
+
+        await service.ResetDailyAsync(id, null, "guest-reset");
+        var late = await Assert.ThrowsAsync<AppException>(() => service.UseHintAsync(id, null, "guest-reset"));
+        Assert.Equal("SESSION_NOT_FOUND", late.ErrorCode);
+        Assert.Equal(fresh.SessionId, (await service.StartSessionAsync(null, "guest-reset")).SessionId);
+        Assert.False(await context.PuzzleAttempts.AnyAsync());
+    }
+
     [PostgresFact]
     public async Task Guest_session_resumes_counts_wrong_moves_and_finalizes_once()
     {

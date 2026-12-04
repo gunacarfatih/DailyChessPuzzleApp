@@ -110,7 +110,10 @@ namespace DailyChessPuzzleApi.Services
                 Id = puzzle.Id,
                 Difficulty = GetDifficulty(puzzle.Rating),
                 IsSolved = previousAttempt != null,
-                PreviousScore = previousAttempt?.Score
+                PreviousScore = previousAttempt?.Score,
+                ResettableSessionId = !userId.HasValue || previousAttempt != null
+                    ? (await FindActiveDailySessionAsync(userId, clientId, today, cancellationToken))?.Id
+                    : null
             };
         }
 
@@ -122,7 +125,8 @@ namespace DailyChessPuzzleApi.Services
         public async Task<PuzzleSessionResponse> StartSessionAsync(
             int? userId,
             string? clientId,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            bool requireCleanPractice = false)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
@@ -158,12 +162,17 @@ namespace DailyChessPuzzleApi.Services
                 var active = await _sessions.GetAsync(GameSessionType.Daily, existingSession.Id);
                 if (active != null)
                 {
+                    if (requireCleanPractice && (!userId.HasValue || await HasDailyAttemptAsync(userId.Value, existingSession, cancellationToken)))
+                        throw new AppException(409, "SESSION_VERSION_CONFLICT");
                     await transaction.CommitAsync(cancellationToken);
                     var content = await GetCachedPuzzleAsync(active.PuzzleId, cancellationToken);
                     return ToGameResponse(active, content);
                 }
 
-                // A missing Redis session can only be replaced by a new session ID.
+                // Mutable progress exists only in Redis. Never grant a fresh scored attempt after loss.
+                if (userId.HasValue && !await HasDailyAttemptAsync(userId.Value, existingSession, cancellationToken))
+                    throw new AppException(503, "GAME_SESSION_UNAVAILABLE");
+
                 existingSession.IsCompleted = true;
                 await _context.SaveChangesAsync(cancellationToken);
             }
@@ -216,6 +225,8 @@ namespace DailyChessPuzzleApi.Services
                 {
                     var concurrent = await _sessions.GetAsync(GameSessionType.Daily, concurrentSession.Id)
                         ?? throw new AppException(409, "SESSION_NOT_FOUND");
+                    if (requireCleanPractice && (!userId.HasValue || await HasDailyAttemptAsync(userId.Value, concurrentSession, cancellationToken)))
+                        throw new AppException(409, "SESSION_VERSION_CONFLICT");
                     await transaction.CommitAsync(cancellationToken);
                     return ToGameResponse(concurrent,
                         await GetCachedPuzzleAsync(concurrent.PuzzleId, cancellationToken));
