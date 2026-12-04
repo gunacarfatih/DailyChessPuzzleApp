@@ -334,13 +334,22 @@ void main() {
       );
       await tester.pump();
       expect(tester.getRect(board), rect);
+      final wrongMoveMessage = find.text(
+        l10n.wrongMove.toUpperCase(),
+      );
+
+      expect(wrongMoveMessage, findsOneWidget);
+
       expect(
-        tester.getRect(find.text(l10n.wrongMoveRetry)).top,
+        tester.getRect(wrongMoveMessage).top,
         greaterThanOrEqualTo(rect.bottom),
       );
       play('e7e5');
       await tester.pump();
+
+      expect(wrongMoveMessage, findsNothing);
       expect(game.replies.length, 2);
+
       game.replies.last.complete(
         ApiResponse(
           success: true,

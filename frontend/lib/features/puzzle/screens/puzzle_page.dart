@@ -469,13 +469,19 @@ class PuzzlePageState extends State<PuzzlePage> {
     final position = bonus ? _bonusPosition : _position;
     final busy = bonus ? _isBonusLoading : _isSubmitting;
     final started = bonus ? _isBonusStarted : _hasStarted;
+
     String status;
+
     if (bonus && _isBonusSubmitting) {
       status = l10n.bonusResultSaving;
     } else if (bonus && _isBonusExpired) {
       status = l10n.bonusTimeExpired;
-    } else if (bonus ? _isBonusCompleted : _showCompletionAnimation || _isSolved) {
-      status = bonus ? l10n.bonusPuzzleCompleted : l10n.puzzleCompleted;
+    } else if (bonus
+        ? _isBonusCompleted
+        : _showCompletionAnimation || _isSolved) {
+      status = bonus
+          ? l10n.bonusPuzzleCompleted
+          : l10n.puzzleCompleted;
     } else if (!started) {
       status = l10n.startPuzzle;
     } else if (busy && !_playingReply) {
@@ -485,26 +491,79 @@ class PuzzlePageState extends State<PuzzlePage> {
     } else {
       status = l10n.yourTurnFindMove;
     }
+
     return Semantics(
       liveRegion: true,
       child: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: _surface, borderRadius: BorderRadius.circular(14)),
-        child: Row(children: [
-          Container(width: 44, height: 44, alignment: Alignment.center,
-              decoration: BoxDecoration(color: side == Side.white ? Colors.white : Colors.black87,
-                  borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white24)),
-              child: Text('♞', style: TextStyle(fontSize: 30, color: side == Side.white ? Colors.black87 : Colors.white))),
-          const SizedBox(width: 10),
-          Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(side == Side.white ? l10n.playingWhite : l10n.playingBlack,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                Text(status, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: _primary)),
-              ])),
-        ]),
+        constraints: const BoxConstraints(
+          minHeight: 64,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: side == Side.white
+                    ? Colors.white
+                    : Colors.black87,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.white24,
+                ),
+              ),
+              child: Text(
+                '♞',
+                style: TextStyle(
+                  fontSize: 30,
+                  color: side == Side.white
+                      ? Colors.black87
+                      : Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    side == Side.white
+                        ? l10n.playingWhite
+                        : l10n.playingBlack,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    status,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

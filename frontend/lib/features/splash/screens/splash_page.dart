@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
-
-import '../../../l10n/generated/app_localizations.dart';
-
-import '../../navigation/main_navigation_page.dart';
-import '../../../providers/auth_provider.dart';
-
 import 'package:provider/provider.dart';
 
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../core/services/leaderboard_signalr_service.dart';
+import '../../../providers/auth_provider.dart';
+import '../../navigation/main_navigation_page.dart';
+
 class SplashPage extends StatefulWidget {
-  const SplashPage({super.key});
+  const SplashPage({
+    super.key,
+    this.signalRServiceFactory,
+  });
+
+  final LeaderboardSignalRService Function()?
+  signalRServiceFactory;
 
   @override
   State<SplashPage> createState() => _SplashPageState();
@@ -31,7 +36,9 @@ class _SplashPageState extends State<SplashPage> {
 
     await Future.wait<void>([
       authProvider.initialize(),
-      Future<void>.delayed(const Duration(milliseconds: 1800)),
+      Future<void>.delayed(
+        const Duration(milliseconds: 1800),
+      ),
     ]);
 
     if (!mounted) {
@@ -40,10 +47,17 @@ class _SplashPageState extends State<SplashPage> {
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (_, _, _) => const MainNavigationPage(),
+        transitionDuration:
+        const Duration(milliseconds: 450),
+        pageBuilder: (_, _, _) => MainNavigationPage(
+          signalRServiceFactory:
+          widget.signalRServiceFactory,
+        ),
         transitionsBuilder: (_, animation, _, child) {
-          return FadeTransition(opacity: animation, child: child);
+          return FadeTransition(
+            opacity: animation,
+            child: child,
+          );
         },
       ),
     );
@@ -60,7 +74,8 @@ class _SplashPageState extends State<SplashPage> {
           height: double.infinity,
           fit: BoxFit.cover,
           alignment: Alignment.center,
-          semanticLabel: AppLocalizations.of(context).appSlogan,
+          semanticLabel:
+          AppLocalizations.of(context).appSlogan,
         ),
       ),
     );

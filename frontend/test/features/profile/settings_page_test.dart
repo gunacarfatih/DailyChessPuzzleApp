@@ -9,12 +9,16 @@ import 'package:provider/provider.dart';
 class _Account extends AuthProvider {
   bool loggedIn = true;
   bool verified = false;
+
   @override
   bool get isLoggedIn => loggedIn;
+
   @override
   int? get userId => loggedIn ? 1 : null;
+
   @override
   bool get emailVerified => verified;
+
   void update({required bool logged, required bool confirmed}) {
     loggedIn = logged;
     verified = confirmed;
@@ -27,6 +31,7 @@ void main() {
     'Link action follows verification and guest state on the open route',
     (tester) async {
       final account = _Account();
+
       await tester.pumpWidget(
         MultiProvider(
           providers: [
@@ -43,16 +48,36 @@ void main() {
           ),
         ),
       );
+
+      await tester.pumpAndSettle();
+
       final l10n = AppLocalizations.of(
         tester.element(find.byType(SettingsPage)),
       );
+
+      // Hesap güvenliği bölümünü aç.
+      await tester.tap(find.text(l10n.accountSecurity));
+      await tester.pumpAndSettle();
+
+      // Doğrulanmamış hesap.
       expect(find.text(l10n.linkGoogleAccount), findsOneWidget);
+
+      // Doğrulanmış hesap.
       account.update(logged: true, confirmed: true);
-      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.accountSecurity), findsOneWidget);
+
       expect(find.text(l10n.linkGoogleAccount), findsNothing);
+
+      // Misafir kullanıcı.
       account.update(logged: false, confirmed: false);
-      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.accountSecurity), findsNothing);
+
       expect(find.text(l10n.linkGoogleAccount), findsNothing);
+
       expect(find.text(l10n.language), findsOneWidget);
     },
   );

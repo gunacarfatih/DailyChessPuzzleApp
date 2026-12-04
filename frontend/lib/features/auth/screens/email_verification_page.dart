@@ -268,7 +268,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
                     ),
                   ],
 
-                  if (_message != null) ...[
+                  if (isCurrentSession && _message != null) ...[
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(12),
