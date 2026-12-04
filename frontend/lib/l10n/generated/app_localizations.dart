@@ -104,6 +104,24 @@ abstract class AppLocalizations {
     Locale('tr'),
   ];
 
+  /// No description provided for @playingWhite.
+  ///
+  /// In tr, this message translates to:
+  /// **'Beyazla oynuyorsunuz'**
+  String get playingWhite;
+
+  /// No description provided for @playingBlack.
+  ///
+  /// In tr, this message translates to:
+  /// **'Siyahla oynuyorsunuz'**
+  String get playingBlack;
+
+  /// No description provided for @checkingMove.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşleminiz doğrulanıyor…'**
+  String get checkingMove;
+
   /// No description provided for @appName.
   ///
   /// In tr, this message translates to:

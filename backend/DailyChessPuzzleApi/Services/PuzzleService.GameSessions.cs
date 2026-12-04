@@ -30,7 +30,7 @@ public partial class PuzzleService
 
     private async Task<PuzzleSessionResponse> PlayAsync(
         GameSessionType type, int sessionId, int? userId, string? clientId,
-        GameSessionOperation operation, CancellationToken cancellationToken)
+        GameSessionOperation operation, CancellationToken cancellationToken, GameSession? firstSnapshot = null)
     {
         var receivedAt = DateTime.UtcNow;
         clientId = NormalizeClientId(clientId);
@@ -43,7 +43,10 @@ public partial class PuzzleService
             for (var retry = 0; retry < 8; retry++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var game = await _sessions.GetAsync(type, sessionId);
+                // Bonus lookup has already read this snapshot. Conflicts always retry with a fresh version.
+                var game = retry == 0 && firstSnapshot != null
+                    ? firstSnapshot
+                    : await _sessions.GetAsync(type, sessionId);
                 if (game == null || game.UserId != userId || (userId == null && game.ClientId != clientId))
                     throw new AppException(404, "SESSION_NOT_FOUND");
 

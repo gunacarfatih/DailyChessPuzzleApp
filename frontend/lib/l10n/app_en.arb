@@ -1,4 +1,7 @@
 {
+    "playingWhite": "You play White",
+    "playingBlack": "You play Black",
+    "checkingMove": "Checking your action…",
     "@@locale":  "en",
     "appName":  "Checkrix",
     "language":  "Language",

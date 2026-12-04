@@ -10,19 +10,18 @@ import '../widgets/profile_achievement_summary_card.dart';
 import '../widgets/profile_streak_card.dart';
 import '../widgets/profile_statistics_card.dart';
 import '../widgets/profile_state_widgets.dart';
-import '../../../providers/locale_provider.dart';
-import '../../../core/widgets/language_picker.dart';
+
 import '../../../l10n/generated/app_localizations.dart';
+
 import '../../../core/localization/api_error_localizer.dart';
 import '../../../core/constants/country_catalog.dart';
 import '../../../core/localization/country_names.dart';
-import '../../../core/widgets/country_picker.dart';
+
 import '../../../core/storage/client_id_storage.dart';
 import '../../auth/screens/login_page.dart';
 import '../../auth/screens/register_page.dart';
 import '../../leaderboard/models/leaderboard_entry.dart';
-import '../../auth/screens/email_verification_page.dart';
-import 'password_management_page.dart';
+import 'settings_page.dart';
 import 'profile_achievements_page.dart';
 import 'profile_history_page.dart';
 
@@ -40,16 +39,12 @@ class ProfilePageState extends State<ProfilePage> {
 
   bool _isLoading = true;
   bool _isLoggedIn = false;
-  bool _isLoggingOut = false;
-  bool _isUpdatingCountry = false;
-  bool _isSelectingLanguage = false;
-  bool _hasPassword = false;
 
   bool _hasLoadError = false;
 
   String _clientId = '';
   String? _username;
-  String? _email;
+
   String? _firstName;
   String? _lastName;
   int? _userId;
@@ -75,7 +70,7 @@ class ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> refreshProfile({bool forceRefresh = false}) async {
-    if (!mounted || _isLoggingOut) return;
+    if (!mounted) return;
     await _loadProfile(forceRefresh: forceRefresh);
   }
 
@@ -109,11 +104,11 @@ class ProfilePageState extends State<ProfilePage> {
         _clientId = clientId;
         _isLoggedIn = auth.isLoggedIn;
         _username = auth.username;
-        _email = auth.email;
+
         _firstName = auth.firstName;
         _lastName = auth.lastName;
         _userId = auth.userId;
-        _hasPassword = auth.hasPassword;
+
         _hasLoadError = false;
         _isLoading = false;
       });
@@ -147,64 +142,6 @@ class ProfilePageState extends State<ProfilePage> {
         _hasLoadError = true;
         _isLoading = false;
       });
-    }
-  }
-
-  Future<void> _linkGoogleAccount() async {
-    final passwordController = TextEditingController();
-    final password = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context).linkGoogleAccount),
-        content: TextField(
-          controller: passwordController,
-          obscureText: true,
-          decoration: InputDecoration(
-            labelText: AppLocalizations.of(context).currentPassword,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(AppLocalizations.of(context).cancel),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, passwordController.text),
-            child: Text(AppLocalizations.of(context).continueAction),
-          ),
-        ],
-      ),
-    );
-    passwordController.dispose();
-    if (password == null || password.isEmpty || !mounted) return;
-
-    try {
-      final result = await context.read<AuthProvider>().linkGoogleAccount(
-        currentPassword: password,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result.success
-                ? AppLocalizations.of(context).googleAccountLinked
-                : ApiErrorLocalizer.responseMessage(
-                    AppLocalizations.of(context),
-                    result,
-                    fallback: AppLocalizations.of(context)
-                        .googleAccountLinkFailed,
-                  ),
-          ),
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).googleAccountLinkFailed),
-        ),
-      );
     }
   }
 
@@ -277,227 +214,19 @@ class ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _openEmailVerificationPage() async {
-    final authProvider = context.read<AuthProvider>();
-    final email = authProvider.email?.trim();
-
-    if (!authProvider.isLoggedIn ||
-        authProvider.emailVerified ||
-        email == null ||
-        email.isEmpty) {
-      return;
-    }
-
-    await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => EmailVerificationPage(email: email)),
-    );
-  }
-
-  // Şifre belirleme/değiştirme ekranını açar.
-  Future<void> _openPasswordManagementPage() async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PasswordManagementPage(
-          hasPassword: context.read<AuthProvider>().hasPassword,
-        ),
-      ),
-    );
-
-    if (!mounted) return;
-
-    if (result == true) {
-      final authProvider = context.read<AuthProvider>();
-
-      if (!authProvider.isLoggedIn) {
-        await widget.onAuthChanged?.call();
-
-        if (!mounted) return;
-
-        await _loadProfile();
-        return;
-      }
-
-      setState(() {
-        _hasPassword = authProvider.hasPassword;
-      });
-    }
-  }
-
-  // Çıkış işlemini onaylatır.
-  Future<void> _confirmLogout() async {
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(AppLocalizations.of(context).logout),
-          content: Text(AppLocalizations.of(dialogContext).logoutConfirmation),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: Text(AppLocalizations.of(context).cancel),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              child: Text(AppLocalizations.of(context).logout),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted) return;
-
-    if (shouldLogout == true) {
-      await _logout();
-    }
-  }
-
-  Future<void> _confirmDeleteAccount() async {
-    if (_isLoggingOut) return;
-    final auth = context.read<AuthProvider>();
-    final hasPassword = auth.hasPassword;
-    String password = '';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context).deleteAccountConfirmation),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(AppLocalizations.of(context).deleteAccountWarning),
-            if (hasPassword)
-              TextField(
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: AppLocalizations.of(context).currentPassword,
-                ),
-                onChanged: (value) => password = value,
-              )
-            else
-              Text(AppLocalizations.of(context).googleReauthenticationRequired),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(AppLocalizations.of(context).cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(AppLocalizations.of(context).deleteAccount),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted || _isLoggingOut) return;
-    if (hasPassword && password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).currentPasswordRequired),
-        ),
-      );
-      return;
-    }
-    setState(() => _isLoggingOut = true);
-    try {
-      final result = await auth.deleteAccount(
-        currentPassword: hasPassword ? password : null,
-      );
-      if (!mounted) return;
-      if (result.success) {
-        await _loadProfile();
-        await widget.onAuthChanged?.call();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              ApiErrorLocalizer.responseMessage(
-                AppLocalizations.of(context),
-                result,
-                fallback: AppLocalizations.of(context).accountDeletionFailed,
-              ),
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).accountDeletionRetry),
-        ),
-      );
-    } finally {
-      password = '';
-      if (mounted) setState(() => _isLoggingOut = false);
-    }
-  }
-
-  // JWT oturumunu temizler ve misafir profilini yükler.
-  Future<void> _logout() async {
-    if (!mounted) return;
-
-    setState(() {
-      _isLoggingOut = true;
-    });
-
-    try {
-      final authProvider = context.read<AuthProvider>();
-
-      await authProvider.logout();
-
-      // MainNavigationPage üzerindeki SignalR bağlantısını yenile.
-      await widget.onAuthChanged?.call();
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).signedOut),
-          backgroundColor: Colors.green,
-        ),
-      );
-
-      // Çıkış sonrasında misafir profilini yükle.
-      await _loadProfile();
-    } catch (error) {
-      if (!mounted) return;
-
-      if (kDebugMode) {
-        debugPrint('Çıkış hatası: $error');
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).logoutFailed),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoggingOut = false;
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final leaderboard = context.watch<LeaderboardProvider>();
-    final profile = context.watch<ProfileProvider>();
-    final auth = context.watch<AuthProvider>();
-    final isRefreshing =
-        _isLoading ||
-        _isLoggingOut ||
-        profile.summaryLoading ||
-        leaderboard.isLoadingFor(null, period: 'alltime');
+    final leaderboardLoading = context.select<LeaderboardProvider, bool>(
+      (leaderboard) => leaderboard.isLoadingFor(null, period: 'alltime'),
+    );
+    final summaryLoading = context.select<ProfileProvider, bool>(
+      (profile) => profile.summaryLoading,
+    );
+    context.select<AuthProvider, (bool, int?, int)>(
+      (auth) => (auth.isLoggedIn, auth.userId, auth.sessionGeneration),
+    );
+    final auth = context.read<AuthProvider>();
+    final isRefreshing = _isLoading || summaryLoading || leaderboardLoading;
     if (!_isLoading &&
         (auth.isLoggedIn != _isLoggedIn ||
             auth.userId != _userId ||
@@ -544,7 +273,19 @@ class ProfilePageState extends State<ProfilePage> {
                 : const Icon(Icons.refresh),
             tooltip: AppLocalizations.of(context).refresh,
           ),
-          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: AppLocalizations.of(context).settings,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => SettingsPage(
+                  userId: auth.userId,
+                  sessionGeneration: auth.sessionGeneration,
+                  onAuthChanged: widget.onAuthChanged,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
       body: RefreshIndicator(
@@ -575,42 +316,23 @@ class ProfilePageState extends State<ProfilePage> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
       children: [
-        _buildProfileHeader(),
-
-        if (_isLoggedIn) ...[const SizedBox(height: 16), _buildProgressCard()],
+        Builder(builder: _buildProfileHeader),
 
         if (_isLoggedIn) ...[
           const SizedBox(height: 16),
-          _buildEmailVerificationCard(),
+          Builder(builder: _buildProgressCard),
         ],
 
-        const SizedBox(height: 20),
-
-        if (_isLoggedIn) _buildLoggedInActions() else _buildGuestActions(),
-
+        if (!_isLoggedIn) _buildGuestActions(),
         const SizedBox(height: 24),
         _buildSectionTitle(AppLocalizations.of(context).statistics),
         const SizedBox(height: 14),
-        _buildStatistics(),
+        Builder(builder: _buildStatistics),
 
         const SizedBox(height: 24),
         _buildSectionTitle(AppLocalizations.of(context).playerInformation),
         const SizedBox(height: 14),
-        _buildPlayerInformation(),
-
-        if (_isLoggedIn) ...[
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: _linkGoogleAccount,
-            icon: const Icon(Icons.link),
-            label: Text(AppLocalizations.of(context).linkGoogleAccount),
-          ),
-        ],
-
-        const SizedBox(height: 24),
-        _buildSectionTitle(AppLocalizations.of(context).settings),
-        const SizedBox(height: 14),
-        _buildSettings(),
+        Builder(builder: _buildPlayerInformation),
 
         const SizedBox(height: 24),
         _buildInformationCard(),
@@ -618,7 +340,7 @@ class ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildProgressCard() {
+  Widget _buildProgressCard(BuildContext context) {
     final profile = context.watch<ProfileProvider>();
     final data = profile.summary;
     final errorFailure = profile.summaryError;
@@ -725,12 +447,12 @@ class ProfilePageState extends State<ProfilePage> {
     super.dispose();
   }
 
-  Widget _buildProfileHeader() {
+  Widget _buildProfileHeader(BuildContext context) {
     final displayName = _isLoggedIn
         ? _displayFullName
         : AppLocalizations.of(context).chessPlayer;
 
-    final subtitle = _isLoggedIn ? (_email ?? '') : _displayClientId;
+    final subtitle = _isLoggedIn ? (_username ?? '') : _displayClientId;
 
     final emailVerified = context.select<AuthProvider, bool>(
       (provider) =>
@@ -868,160 +590,6 @@ class ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildEmailVerificationCard() {
-    final authProvider = context.watch<AuthProvider>();
-
-    if (!authProvider.isLoggedIn || authProvider.userId != _userId) {
-      return const SizedBox.shrink();
-    }
-
-    final emailVerified = authProvider.emailVerified;
-
-    final statusColor = emailVerified
-        ? const Color(0xFFB7D7A8)
-        : const Color(0xFFD6B46A);
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B2923),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: statusColor.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                emailVerified
-                    ? Icons.verified_user_outlined
-                    : Icons.mark_email_unread_outlined,
-                color: statusColor,
-                size: 25,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context).emailVerification,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            emailVerified
-                ? AppLocalizations.of(context).emailVerified
-                : AppLocalizations.of(context).emailNotVerified,
-            style: TextStyle(
-              color: statusColor,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            emailVerified
-                ? AppLocalizations.of(context).emailVerifiedDescription
-                : AppLocalizations.of(context).emailNotVerifiedDescription,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-              height: 1.5,
-            ),
-          ),
-          if (!emailVerified) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 46,
-              child: ElevatedButton.icon(
-                onPressed: _isLoggingOut || authProvider.isLoading
-                    ? null
-                    : _openEmailVerificationPage,
-                icon: const Icon(Icons.email_outlined),
-                label: Text(AppLocalizations.of(context).verifyEmail),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD6B46A),
-                  foregroundColor: const Color(0xFF101A17),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLoggedInActions() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B2923),
-        borderRadius: BorderRadius.circular(17),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.check_circle, color: Color(0xFFB7D7A8)),
-              const SizedBox(width: 10),
-              Text(
-                AppLocalizations.of(context).accountActive,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 46,
-            child: OutlinedButton.icon(
-              onPressed: _openPasswordManagementPage,
-              icon: const Icon(Icons.lock_outline),
-              label: Text(
-                _hasPassword
-                    ? AppLocalizations.of(context).changePassword
-                    : AppLocalizations.of(context).setPassword,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 46,
-            child: OutlinedButton.icon(
-              onPressed: _isLoggingOut ? null : _confirmLogout,
-              icon: _isLoggingOut
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.logout),
-              label: Text(
-                _isLoggingOut
-                    ? AppLocalizations.of(context).loggingOut
-                    : AppLocalizations.of(context).logout,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextButton.icon(
-            onPressed: _isLoggingOut ? null : _confirmDeleteAccount,
-            icon: const Icon(Icons.delete_forever_outlined, color: Colors.red),
-            label: Text(
-              AppLocalizations.of(context).deleteAccount,
-              style: const TextStyle(color: Colors.red),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
@@ -1029,7 +597,7 @@ class ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildStatistics() {
+  Widget _buildStatistics(BuildContext context) {
     final leaderboard = context.watch<LeaderboardProvider>();
     final profile = context.watch<ProfileProvider>();
 
@@ -1207,7 +775,7 @@ class ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  String _resolvePlayerStatus() {
+  String _resolvePlayerStatus(BuildContext context) {
     if (!_isLoggedIn) return AppLocalizations.of(context).guestPlayer;
     final leaderboard = context.watch<LeaderboardProvider>();
     final data = leaderboard.leaderboardFor(null, period: 'alltime');
@@ -1238,204 +806,7 @@ class ProfilePageState extends State<ProfilePage> {
     return '${CountryCatalog.flagEmoji(country)} $name';
   }
 
-  Future<void> _changeAccountCountry() async {
-    if (!mounted || _isUpdatingCountry || _isLoggingOut) return;
-
-    final auth = context.read<AuthProvider>();
-
-    if (!auth.isLoggedIn || auth.userId != _userId) return;
-
-    final sessionGeneration = auth.sessionGeneration;
-    final userId = auth.userId;
-    final previousCountry = CountryCatalog.normalize(auth.countryCode);
-
-    bool isCurrentSession() {
-      return mounted &&
-          auth.isLoggedIn &&
-          auth.userId == userId &&
-          auth.sessionGeneration == sessionGeneration;
-    }
-
-    setState(() => _isUpdatingCountry = true);
-
-    try {
-      final selected = await CountryPicker.show(
-        context,
-        selectedCountryCode: previousCountry,
-        languageCode: Localizations.localeOf(context).languageCode,
-      );
-
-      if (!mounted || !isCurrentSession()) return;
-
-      final country = CountryCatalog.normalize(selected);
-
-      if (country == null || country == previousCountry) return;
-
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(AppLocalizations.of(dialogContext).changeAccountCountry),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${_countryDisplayName(previousCountry)} → '
-                '${_countryDisplayName(country)}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 16),
-              Text(AppLocalizations.of(dialogContext).countryChangeDescription),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(AppLocalizations.of(context).cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(AppLocalizations.of(dialogContext).confirm),
-            ),
-          ],
-        ),
-      );
-
-      if (!mounted || confirmed != true || !isCurrentSession()) return;
-
-      final result = await auth.updateCountryCode(country);
-
-      if (!mounted || !isCurrentSession()) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result.success
-                ? AppLocalizations.of(context).accountCountryUpdated
-                : ApiErrorLocalizer.responseMessage(
-                    AppLocalizations.of(context),
-                    result,
-                    fallback: AppLocalizations.of(context)
-                        .accountCountryUpdateFailed,
-                  ),
-          ),
-          backgroundColor: result.success
-              ? const Color(0xFF26382D)
-              : Colors.red,
-        ),
-      );
-    } catch (error) {
-      if (!mounted || !isCurrentSession()) return;
-
-      if (kDebugMode) {
-        debugPrint('Hesap ülkesi güncelleme hatası: $error');
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).accountCountryUpdateRetry),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isUpdatingCountry = false);
-      }
-    }
-  }
-
-  Future<void> _changeLanguage() async {
-    if (!mounted || _isSelectingLanguage) return;
-
-    final localeProvider = context.read<LocaleProvider>();
-
-    if (!localeProvider.isInitialized || localeProvider.isChangingLanguage) {
-      return;
-    }
-
-    setState(() => _isSelectingLanguage = true);
-
-    try {
-      final selected = await LanguagePicker.show(
-        context,
-        selectedLanguageCode: localeProvider.locale?.languageCode,
-      );
-
-      if (!mounted || selected == null) return;
-
-      if (selected == LanguagePicker.systemLanguageCode) {
-        await localeProvider.useSystemLanguage();
-      } else {
-        await localeProvider.setLanguage(selected);
-      }
-    } catch (error) {
-      if (!mounted) return;
-
-      if (kDebugMode) {
-        debugPrint('Language change failed: $error');
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).languageChangeFailed),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _isSelectingLanguage = false);
-      }
-    }
-  }
-
-  Widget _buildSettings() {
-    final l10n = AppLocalizations.of(context);
-    final localeProvider = context.watch<LocaleProvider>();
-
-    final activeLanguageCode = Localizations.localeOf(context).languageCode;
-
-    final activeLanguageName = LanguagePicker.displayName(activeLanguageCode);
-
-    final subtitle = localeProvider.usesSystemLanguage
-        ? '${l10n.systemLanguage} · $activeLanguageName'
-        : activeLanguageName;
-
-    final busy = _isSelectingLanguage || localeProvider.isChangingLanguage;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1B2923),
-        borderRadius: BorderRadius.circular(17),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: const Icon(Icons.language, size: 22, color: Color(0xFFB7D7A8)),
-        title: Text(
-          l10n.language,
-          style: const TextStyle(fontSize: 13, color: Colors.white70),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-        trailing: busy
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Color(0xFFB7D7A8),
-                ),
-              )
-            : const Icon(Icons.chevron_right, color: Color(0xFFB7D7A8)),
-        onTap: busy || !localeProvider.isInitialized ? null : _changeLanguage,
-      ),
-    );
-  }
-
-  Widget _buildPlayerInformation() {
+  Widget _buildPlayerInformation(BuildContext context) {
     final countryCode = context.select<AuthProvider, String?>(
       (provider) => provider.countryCode,
     );
@@ -1480,50 +851,9 @@ class ProfilePageState extends State<ProfilePage> {
             ),
             const Divider(height: 1, color: Colors.white10),
             _buildInformationRow(
-              icon: Icons.email_outlined,
-              title: AppLocalizations.of(context).email,
-              value: _email ?? '-',
-            ),
-            const Divider(height: 1, color: Colors.white10),
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: const Icon(
-                Icons.public,
-                size: 20,
-                color: Color(0xFFB7D7A8),
-              ),
-              title: Text(
-                AppLocalizations.of(context).accountCountry,
-                style: const TextStyle(fontSize: 13, color: Colors.white70),
-              ),
-              subtitle: Text(
-                _countryDisplayName(countryCode),
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              trailing: _isUpdatingCountry
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFFB7D7A8),
-                      ),
-                    )
-                  : const Icon(
-                      Icons.edit_outlined,
-                      size: 20,
-                      color: Color(0xFFB7D7A8),
-                    ),
-              onTap: _isUpdatingCountry || _isLoggingOut
-                  ? null
-                  : _changeAccountCountry,
+              icon: Icons.public,
+              title: AppLocalizations.of(context).accountCountry,
+              value: _countryDisplayName(countryCode),
             ),
             const Divider(height: 1, color: Colors.white10),
           ],
@@ -1536,7 +866,7 @@ class ProfilePageState extends State<ProfilePage> {
           _buildInformationRow(
             icon: Icons.check_circle_outline,
             title: AppLocalizations.of(context).playerStatus,
-            value: _resolvePlayerStatus(),
+            value: _resolvePlayerStatus(context),
           ),
         ],
       ),

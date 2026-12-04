@@ -393,7 +393,7 @@ namespace DailyChessPuzzleApi.Services
 
             var game = await FindBonusGameAsync(userId, cancellationToken);
             return await PlayAsync(GameSessionType.Bonus, game.Id, userId, null,
-                MakeMove(request), cancellationToken);
+                MakeMove(request), cancellationToken, firstSnapshot: game);
         }
 
         public async Task<PuzzleSessionResponse> UseBonusHintAsync(
@@ -403,7 +403,7 @@ namespace DailyChessPuzzleApi.Services
         {
             var game = await FindBonusGameAsync(userId, cancellationToken);
             return await PlayAsync(GameSessionType.Bonus, game.Id, userId, null,
-                MakeHint(operationId), cancellationToken);
+                MakeHint(operationId), cancellationToken, firstSnapshot: game);
         }
 
         public async Task<BonusPuzzleSubmitResponse> SubmitBonusAsync(

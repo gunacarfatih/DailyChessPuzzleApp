@@ -1,4 +1,7 @@
 {
+    "playingWhite": "Du spielst Weiß",
+    "playingBlack": "Du spielst Schwarz",
+    "checkingMove": "Aktion wird geprüft…",
     "@@locale":  "de",
     "appName":  "Checkrix",
     "language":  "Sprache",

@@ -1,4 +1,7 @@
 {
+    "playingWhite": "Juegas con blancas",
+    "playingBlack": "Juegas con negras",
+    "checkingMove": "Comprobando la acción…",
     "@@locale":  "es",
     "appName":  "Checkrix",
     "language":  "Idioma",

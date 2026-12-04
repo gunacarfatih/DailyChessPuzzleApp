@@ -10,6 +10,15 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get playingWhite => 'Vous jouez les blancs';
+
+  @override
+  String get playingBlack => 'Vous jouez les noirs';
+
+  @override
+  String get checkingMove => 'Vérification en cours…';
+
+  @override
   String get appName => 'Checkrix';
 
   @override

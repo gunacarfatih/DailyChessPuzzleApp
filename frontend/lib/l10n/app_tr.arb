@@ -1,4 +1,7 @@
 {
+    "playingWhite": "Beyazla oynuyorsunuz",
+    "playingBlack": "Siyahla oynuyorsunuz",
+    "checkingMove": "İşleminiz doğrulanıyor…",
     "@@locale":  "tr",
     "appName":  "Checkrix",
     "language":  "Dil",

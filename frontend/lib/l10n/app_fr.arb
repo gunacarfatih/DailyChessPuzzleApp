@@ -1,4 +1,7 @@
 {
+    "playingWhite": "Vous jouez les blancs",
+    "playingBlack": "Vous jouez les noirs",
+    "checkingMove": "Vérification en cours…",
     "@@locale":  "fr",
     "appName":  "Checkrix",
     "language":  "Langue",
