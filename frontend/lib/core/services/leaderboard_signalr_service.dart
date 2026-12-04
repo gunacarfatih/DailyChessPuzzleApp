@@ -33,6 +33,16 @@ class LeaderboardUpdateEvent {
 }
 
 class LeaderboardSignalRService {
+  LeaderboardSignalRService({HubConnection Function()? connectionFactory})
+      : _createConnection = connectionFactory ?? _buildConnection;
+
+  final HubConnection Function() _createConnection;
+
+  static HubConnection _buildConnection() => HubConnectionBuilder()
+      .withUrl('${ApiConstants.baseUrl}/hubs/leaderboard')
+      .withAutomaticReconnect()
+      .build();
+
   HubConnection? _connection;
 
   Future<void> _operationQueue = Future<void>.value();
@@ -103,12 +113,7 @@ class LeaderboardSignalRService {
 
     await _disconnectInternal();
 
-    final hubUrl = '${ApiConstants.baseUrl}/hubs/leaderboard';
-
-    final connection = HubConnectionBuilder()
-        .withUrl(hubUrl)
-        .withAutomaticReconnect()
-        .build();
+    final connection = _createConnection();
 
     _connection = connection;
 

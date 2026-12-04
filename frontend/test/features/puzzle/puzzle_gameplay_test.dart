@@ -70,6 +70,18 @@ class _Game extends PuzzleApiService {
   }
 }
 
+class _HintGame extends _Game {
+  @override
+  Future<ApiResponse<PuzzleActionResult>> usePuzzleHint({
+    required int sessionId,
+    required String clientId,
+    String? operationId,
+  }) async => ApiResponse(
+    success: true,
+    data: PuzzleActionResult.fromJson({'hintSquare': 'e7', 'usedHint': true}),
+  );
+}
+
 class _Member extends _Guest {
   @override
   bool get isLoggedIn => true;
@@ -134,6 +146,30 @@ void main() {
     await tester.pumpAndSettle();
     return AppLocalizations.of(tester.element(find.byType(PuzzlePage)));
   }
+
+  testWidgets(
+    'A board touch dismisses the hint without restoring its use until reset',
+    (tester) async {
+      final game = _HintGame();
+      final l10n = await openGame(tester, _Guest(), game);
+      await tester.tap(find.text(l10n.startPuzzle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.getHint));
+      await tester.pump();
+      expect(find.text(l10n.hintMovePiece('e7')), findsOneWidget);
+      await tester.tap(find.byType(Chessboard));
+      await tester.pump();
+      expect(find.text(l10n.hintMovePiece('e7')), findsNothing);
+      expect(find.text(l10n.hintUsed), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.refreshPuzzle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.startPuzzle));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.getHint), findsOneWidget);
+      expect(find.text(l10n.hintUsed), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('First scored attempt hides refresh before and after start', (
     tester,

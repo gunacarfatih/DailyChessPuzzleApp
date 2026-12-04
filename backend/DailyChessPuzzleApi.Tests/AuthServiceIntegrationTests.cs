@@ -1474,18 +1474,65 @@ public sealed class AuthServiceIntegrationTests
         Assert.Equal(changedAt, savedUser.CountryChangedAtUtc);
     }
 
+    [PostgresFact]
+    public async Task Password_reset_consumes_the_code_and_revokes_prior_sessions()
+    {
+        await using var db = await PostgresTestDatabase.CreateAsync();
+        var login = await SeedLoginAsync(db);
+        await using var context = db.CreateContext();
+        var sender = new RecordingEmailSender();
+        var service = CreateService(context, emailSender: sender);
+        await service.RequestPasswordResetAsync(new PasswordResetCodeRequest { Email = TestEmail }, default);
+        var request = new ResetPasswordRequest { Email = TestEmail, Code = Assert.IsType<string>(sender.LastCode), NewPassword = NewPassword };
+        await service.ResetPasswordAsync(request, default);
+        var repeat = await Assert.ThrowsAsync<AppException>(() => service.ResetPasswordAsync(request, default));
+        Assert.Equal("PASSWORD_RESET_CODE_INVALID", repeat.ErrorCode);
+        await AssertActiveCountAsync(db, 0);
+        var current = await LoginAsync(db, NewPassword);
+        Assert.NotEqual(ReadVersion(login.AccessToken), ReadVersion(current.AccessToken));
+        var saved = await context.Users.AsNoTracking().SingleAsync();
+        Assert.Null(saved.PasswordResetCodeHash);
+        Assert.True(saved.EmailVerified);
+    }
+
+    [PostgresFact]
+    public async Task Fifth_incorrect_reset_code_invalidates_the_challenge_without_changing_password()
+    {
+        await using var db = await PostgresTestDatabase.CreateAsync();
+        await SeedLoginAsync(db);
+        await using var context = db.CreateContext();
+        var sender = new RecordingEmailSender();
+        var service = CreateService(context, emailSender: sender);
+        await service.RequestPasswordResetAsync(new PasswordResetCodeRequest { Email = TestEmail }, default);
+        var code = Assert.IsType<string>(sender.LastCode);
+        var request = new ResetPasswordRequest { Email = TestEmail, Code = code == "000000" ? "000001" : "000000", NewPassword = NewPassword };
+        for (int i = 0; i < 5; i++)
+        {
+            var failure = await Assert.ThrowsAsync<AppException>(() => service.ResetPasswordAsync(request, default));
+            Assert.Equal("PASSWORD_RESET_CODE_INVALID", failure.ErrorCode);
+        }
+        request.Code = code;
+        var denied = await Assert.ThrowsAsync<AppException>(() => service.ResetPasswordAsync(request, default));
+        Assert.Equal("PASSWORD_RESET_CODE_INVALID", denied.ErrorCode);
+        var user = await context.Users.AsNoTracking().SingleAsync();
+        Assert.Equal(5, user.PasswordResetFailedAttempts);
+        Assert.Null(user.PasswordResetCodeHash);
+        await AssertActiveCountAsync(db, 1);
+        Assert.Equal(user.Id, (await LoginAsync(db)).UserId);
+    }
+
     private static string ReadVersion(string token) =>
         new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
             .Single(x => x.Type == "token_version").Value;
 
-    private static AuthService CreateService(ApplicationDbContext context, IGoogleTokenValidator? googleTokenValidator = null) => new(
+    private static AuthService CreateService(ApplicationDbContext context, IGoogleTokenValidator? googleTokenValidator = null, IEmailSender? emailSender = null) => new(
         context, new PasswordHasher<User>(), Options.Create(new JwtSettings
         {
             Secret = new string('s', 64),
             Issuer = "DailyChessPuzzleApi.Tests",
             Audience = "DailyChessPuzzleClient.Tests",
             ExpirationMinutes = 60
-        }), new ConfigurationBuilder().Build(), new RecordingEmailSender(), googleTokenValidator);
+        }), new ConfigurationBuilder().Build(), emailSender ?? new RecordingEmailSender(), googleTokenValidator);
 
     private static async Task<AuthResponse> SeedLoginAsync(PostgresTestDatabase database)
     {

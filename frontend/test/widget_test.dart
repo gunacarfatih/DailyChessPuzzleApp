@@ -119,6 +119,16 @@ void main() {
       expect(find.text('Liderlik Tablosu'), findsOneWidget);
       expect(find.text('Profil'), findsOneWidget);
 
+      // Exercise real tab transitions while preserving the IndexedStack.
+
+      final navigation = find.byType(NavigationBar);
+      await tester.tap(find.descendant(of: navigation, matching: find.text('Bulmaca')));
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(navigation).selectedIndex, 1);
+      await tester.tap(find.descendant(of: navigation, matching: find.text('Ana Sayfa')));
+      await tester.pump();
+      expect(tester.widget<NavigationBar>(navigation).selectedIndex, 0);
+
       // Widget ağacını güvenli şekilde kaldır.
       await tester.pumpWidget(
         const SizedBox.shrink(),
