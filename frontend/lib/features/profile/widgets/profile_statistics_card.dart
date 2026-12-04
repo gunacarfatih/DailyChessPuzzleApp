@@ -1,3 +1,4 @@
+import 'profile_section.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/localization/app_formatters.dart';
 
@@ -25,7 +26,6 @@ class ProfileStatisticsCard extends StatelessWidget {
   static const Color _red = AppTheme.errorColor;
   static const Color _purple = AppTheme.bonusColor;
 
-  static const Color _background = AppTheme.profileSurfaceColor;
   static const Color _tileBackground = AppTheme.profileTileColor;
   static const Color _border = AppTheme.profileBorderColor;
 
@@ -67,7 +67,7 @@ class ProfileStatisticsCard extends StatelessWidget {
     return _buildSection(
       title: AppLocalizations.of(context).generalPerformance,
       icon: Icons.emoji_events_rounded,
-      highlighted: true,
+      highlighted: false,
       children: [
         Row(
           children: [
@@ -193,7 +193,7 @@ class ProfileStatisticsCard extends StatelessWidget {
             return Semantics(
               label: AppLocalizations.of(context).puzzleDistribution,
               value:
-                  "${AppLocalizations.of(context).dailyPercentage(AppFormatters.percentValue(dailyPercentage, Localizations.localeOf(context)))}, ${AppLocalizations.of(context).bonusPercentage(AppFormatters.percentValue(bonusPercentage, Localizations.localeOf(context)))}",
+              "${AppLocalizations.of(context).dailyPercentage(AppFormatters.percentValue(dailyPercentage, Localizations.localeOf(context)))}, ${AppLocalizations.of(context).bonusPercentage(AppFormatters.percentValue(bonusPercentage, Localizations.localeOf(context)))}",
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LayoutBuilder(
@@ -379,7 +379,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
             Text(
               '${_formatNumber(context, value)} / '
-              '${_formatNumber(context, total)}',
+                  '${_formatNumber(context, total)}',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
@@ -448,10 +448,10 @@ class ProfileStatisticsCard extends StatelessWidget {
 
     final wrongMoves = hasSolutions
         ? AppFormatters.decimal(
-            summary.averageWrongMoves,
-            Localizations.localeOf(context),
-            decimalDigits: 1,
-          )
+      summary.averageWrongMoves,
+      Localizations.localeOf(context),
+      decimalDigits: 1,
+    )
         : '—';
 
     return _buildSection(
@@ -508,51 +508,12 @@ class ProfileStatisticsCard extends StatelessWidget {
     required List<Widget> children,
     bool highlighted = false,
   }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: _background,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: highlighted ? _gold.withValues(alpha: 0.35) : _border,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: _gold.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: _gold, size: 22),
-              ),
-
-              const SizedBox(width: 10),
-
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 18),
-
-          ...children,
-        ],
-      ),
+    return ProfileSection(
+      key: PageStorageKey(title),
+      initiallyExpanded: highlighted,
+      icon: icon,
+      title: Text(title),
+      children: children,
     );
   }
 

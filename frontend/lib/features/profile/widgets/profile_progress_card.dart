@@ -9,7 +9,10 @@ import '../models/profile_summary.dart';
 class ProfileProgressCard extends StatelessWidget {
   final ProfileSummary summary;
 
-  const ProfileProgressCard({super.key, required this.summary});
+  final bool compact;
+  final bool embedded;
+
+  const ProfileProgressCard({super.key, required this.summary, this.compact = false, this.embedded = false});
 
   static const Color _gold = AppTheme.profileGoldColor;
   static const Color _background = AppTheme.profileSurfaceColor;
@@ -66,9 +69,54 @@ class ProfileProgressCard extends StatelessWidget {
     return AppFormatters.integer(value, Localizations.localeOf(context));
   }
 
+  Widget buildRankBadge(BuildContext context) {
+    final style = _rankStyle;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(style.icon, color: style.color, size: 18),
+        const SizedBox(width: 5),
+        Text(_localizedRank(context), style: TextStyle(
+          color: style.color, fontWeight: FontWeight.w700, fontSize: 13,
+        )),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final rankStyle = _rankStyle;
+    if (embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Divider(color: Colors.white24, height: 12),
+          _buildLevelProgress(context),
+        ],
+      );
+    }
+    if (compact) {
+      return Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: _background,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: rankStyle.color.withValues(alpha: 0.45)),
+        ),
+        child: Column(children: [
+          Row(children: [
+            Icon(rankStyle.icon, color: rankStyle.color, size: 20),
+            const SizedBox(width: 6),
+            Expanded(child: Text(_localizedRank(context),
+                style: TextStyle(color: rankStyle.color, fontWeight: FontWeight.bold))),
+            Text('${_formatXp(context, summary.xp)} XP',
+                style: const TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 6),
+          _buildLevelProgress(context),
+        ]),
+      );
+    }
 
     return Container(
       width: double.infinity,
@@ -256,6 +304,7 @@ class ProfileProgressCard extends StatelessWidget {
   }
 
   Widget _buildLevelProgress(BuildContext context) {
+    final progressColor = embedded ? const Color(0xFFE5C76B) : _gold;
     final progress = summary.levelProgressRatio;
     final percentage = summary.levelProgressPercentage;
 
@@ -285,6 +334,9 @@ class ProfileProgressCard extends StatelessWidget {
                 ),
               ),
 
+              if (embedded)
+                Text('${_formatXp(context, summary.xp)} XP',
+                    style: TextStyle(color: progressColor, fontWeight: FontWeight.bold)),
               Text(
                 AppFormatters.formatNumbersInText(
                   AppLocalizations.of(context).levelNumber(summary.level + 1),
@@ -317,9 +369,9 @@ class ProfileProgressCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppTheme.smallRadius),
               child: LinearProgressIndicator(
                 value: disableAnimations ? progress : value,
-                minHeight: 10,
-                backgroundColor: _border,
-                valueColor: const AlwaysStoppedAnimation<Color>(_gold),
+                minHeight: embedded ? 8 : 10,
+                backgroundColor: embedded ? const Color(0xFF15231B) : _border,
+                valueColor: AlwaysStoppedAnimation<Color>(progressColor),
                 semanticsLabel: AppLocalizations.of(context).levelProgress,
                 semanticsValue: AppFormatters.percentValue(
                   percentage,
@@ -342,7 +394,7 @@ class ProfileProgressCard extends StatelessWidget {
             children: [
               Text(
                 AppLocalizations.of(context).levelProgress,
-                style: const TextStyle(color: _mutedText, fontSize: 12),
+                style: TextStyle(color: embedded ? const Color(0xFFB7D7A8) : _mutedText, fontSize: 12),
               ),
 
               Text(
@@ -350,8 +402,8 @@ class ProfileProgressCard extends StatelessWidget {
                   percentage,
                   Localizations.localeOf(context),
                 ),
-                style: const TextStyle(
-                  color: _gold,
+                style: TextStyle(
+                  color: progressColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),

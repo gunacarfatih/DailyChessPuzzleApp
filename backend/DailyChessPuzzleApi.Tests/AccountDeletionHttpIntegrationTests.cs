@@ -1,4 +1,4 @@
-﻿using System.Data.Common;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -15,6 +15,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -592,7 +593,13 @@ public sealed class AccountDeletionHttpIntegrationTests
                         new { uci = "e7e5", expectedMoveIndex = 1 });
                     Assert.Equal(HttpStatusCode.OK, move.StatusCode);
                     await using var context = database.CreateContext();
-                    Assert.True(await context.BonusPuzzleAssignments.AnyAsync(x => x.UserId == login.UserId && x.CurrentMoveIndex == 2));
+                    var assignment = await context.BonusPuzzleAssignments.AsNoTracking()
+                        .SingleAsync(x => x.UserId == login.UserId);
+                    Assert.Null(assignment.PuzzleAttemptId);
+                    var live = Assert.IsType<GameSession>(await TestGameSessionStore.Create(context)
+                        .GetAsync(GameSessionType.Bonus, assignment.Id));
+                    Assert.Equal(2, live.CurrentMoveIndex);
+                    Assert.True(live.IsSolved);
                 }
             }
         }

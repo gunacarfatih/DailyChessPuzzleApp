@@ -20,7 +20,9 @@ import '../leaderboard/screens/leaderboard_page.dart';
 import '../profile/screens/profile_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({super.key});
+  const MainNavigationPage({super.key, this.signalRServiceFactory});
+
+  final LeaderboardSignalRService Function()? signalRServiceFactory;
 
   @override
   State<MainNavigationPage> createState() => _MainNavigationPageState();
@@ -41,7 +43,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
   final GlobalKey<ProfilePageState> _profilePageKey =
       GlobalKey<ProfilePageState>();
 
-  final LeaderboardSignalRService _signalRService = LeaderboardSignalRService();
+  late final LeaderboardSignalRService _signalRService;
 
   final CountryPreferenceStorage _countryPreferenceStorage =
       CountryPreferenceStorage();
@@ -107,6 +109,9 @@ class _MainNavigationPageState extends State<MainNavigationPage>
   @override
   void initState() {
     super.initState();
+
+    _signalRService =
+        widget.signalRServiceFactory?.call() ?? LeaderboardSignalRService();
 
     WidgetsBinding.instance.addObserver(this);
 
@@ -468,6 +473,8 @@ class _MainNavigationPageState extends State<MainNavigationPage>
         index == _selectedIndex) {
       return;
     }
+
+    if (_selectedIndex == 1) _puzzlePageKey.currentState?.leavePuzzleTab();
 
     setState(() {
       _selectedIndex = index;

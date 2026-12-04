@@ -31,13 +31,23 @@ class PuzzleApiService {
     );
   }
 
+  Future<void> resetDailySession({
+    required int sessionId,
+    required String clientId,
+  }) async {
+    await _dio.post<void>(
+      ApiConstants.resetDailySessionEndpoint(sessionId),
+      queryParameters: {'clientId': clientId},
+    );
+  }
+
   // Yeni bir günlük bulmaca oturumu başlat.
   Future<ApiResponse<PuzzleSession>> startPuzzleSession({
     required String clientId,
   }) async {
     final response = await _dio.post(
       ApiConstants.startPuzzleSessionEndpoint,
-      queryParameters: {'clientId': clientId},
+      queryParameters: {'clientId': clientId, 'requireCleanPractice': true},
     );
 
     return ApiResponse<PuzzleSession>.fromJson(
@@ -57,6 +67,7 @@ class PuzzleApiService {
     required String uci,
     required String clientId,
     required int expectedMoveIndex,
+    String? operationId,
   }) async {
     final response = await _dio.post(
       ApiConstants.submitPuzzleMoveEndpoint,
@@ -65,6 +76,7 @@ class PuzzleApiService {
         'uci': uci,
         'clientId': clientId,
         'expectedMoveIndex': expectedMoveIndex,
+        'operationId': ?operationId,
       },
     );
 
@@ -75,10 +87,15 @@ class PuzzleApiService {
   Future<ApiResponse<PuzzleActionResult>> usePuzzleHint({
     required int sessionId,
     required String clientId,
+    String? operationId,
   }) async {
     final response = await _dio.post(
       ApiConstants.usePuzzleHintEndpoint,
-      queryParameters: {'sessionId': sessionId, 'clientId': clientId},
+      queryParameters: {
+        'sessionId': sessionId,
+        'clientId': clientId,
+        'operationId': ?operationId,
+      },
     );
 
     return _parseActionResponse(response);
@@ -114,18 +131,28 @@ class PuzzleApiService {
   Future<ApiResponse<PuzzleActionResult>> submitBonusMove({
     required String uci,
     required int expectedMoveIndex,
+    String? operationId,
   }) async {
     final response = await _dio.post(
       ApiConstants.submitBonusMoveEndpoint,
-      data: {'uci': uci, 'expectedMoveIndex': expectedMoveIndex},
+      data: {
+        'uci': uci,
+        'expectedMoveIndex': expectedMoveIndex,
+        'operationId': ?operationId,
+      },
     );
 
     return _parseActionResponse(response);
   }
 
   // Bonus bulmacada ipucu kullan.
-  Future<ApiResponse<PuzzleActionResult>> useBonusHint() async {
-    final response = await _dio.post(ApiConstants.useBonusHintEndpoint);
+  Future<ApiResponse<PuzzleActionResult>> useBonusHint({
+    String? operationId,
+  }) async {
+    final response = await _dio.post(
+      ApiConstants.useBonusHintEndpoint,
+      queryParameters: {'operationId': ?operationId},
+    );
 
     return _parseActionResponse(response);
   }

@@ -10,6 +10,15 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get playingWhite => 'Beyazla oynuyorsunuz';
+
+  @override
+  String get playingBlack => 'Siyahla oynuyorsunuz';
+
+  @override
+  String get checkingMove => 'İşleminiz doğrulanıyor…';
+
+  @override
   String get appName => 'Checkrix';
 
   @override
@@ -2029,4 +2038,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get apiAuthenticationFailed => 'Oturum doğrulanamadı. Tekrar dene.';
+
+  @override
+  String get accountSecurity => 'Hesap ve güvenlik';
+
+  @override
+  String get accountManagement => 'Hesap yönetimi';
 }

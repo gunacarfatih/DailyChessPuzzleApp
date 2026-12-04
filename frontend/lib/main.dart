@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/constants/api_constants.dart';
+import 'core/services/leaderboard_signalr_service.dart';
 import 'features/splash/screens/splash_page.dart';
 
 import 'l10n/generated/app_localizations.dart';
@@ -44,7 +45,9 @@ Future<void> main() async {
 }
 
 class DailyChessPuzzleApp extends StatelessWidget {
-  const DailyChessPuzzleApp({super.key});
+  const DailyChessPuzzleApp({super.key, this.signalRServiceFactory});
+
+  final LeaderboardSignalRService Function()? signalRServiceFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +90,7 @@ class DailyChessPuzzleApp extends StatelessWidget {
 
             localeListResolutionCallback: LocaleProvider.resolveLocale,
 
-            home: const SplashPage(),
+            home: SplashPage(signalRServiceFactory: signalRServiceFactory),
           );
         },
       ),

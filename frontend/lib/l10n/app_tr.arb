@@ -1,4 +1,7 @@
 {
+    "playingWhite": "Beyazla oynuyorsunuz",
+    "playingBlack": "Siyahla oynuyorsunuz",
+    "checkingMove": "İşleminiz doğrulanıyor…",
     "@@locale":  "tr",
     "appName":  "Checkrix",
     "language":  "Dil",
@@ -895,5 +898,7 @@
     "apiTimeout":  "İşlem zaman aşımına uğradı. Tekrar dene.",
     "apiInvalidResponse":  "Sunucudan geçersiz bir yanıt alındı. Tekrar dene.",
     "apiRequestCancelled":  "İşlem iptal edildi.",
-    "apiAuthenticationFailed":  "Oturum doğrulanamadı. Tekrar dene."
+    "apiAuthenticationFailed":  "Oturum doğrulanamadı. Tekrar dene.",
+    "accountSecurity": "Hesap ve güvenlik",
+    "accountManagement": "Hesap yönetimi"
 }

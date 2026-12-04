@@ -1,8 +1,9 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿
+using System.ComponentModel.DataAnnotations;
 
 namespace DailyChessPuzzleApi.DTOs
 {
-    public class PuzzleMoveRequest
+    public class PuzzleMoveRequest : IValidatableObject
     {
         // Günlük puzzle oturumu için zorunludur.
         // Bonus puzzle akışında kullanılmaz.
@@ -19,5 +20,20 @@ namespace DailyChessPuzzleApi.DTOs
         // İstemcinin hamleyi gönderdiği sıradaki hamle indeksi.
         [Range(0, int.MaxValue)]
         public int? ExpectedMoveIndex { get; set; }
+
+        // Tekrarlanan isteklerin yeniden işlenmesini önler.
+        // Eski istemcilerle uyumluluk için opsiyoneldir.
+        public Guid? OperationId { get; set; }
+
+        public IEnumerable<ValidationResult> Validate(
+            ValidationContext validationContext)
+        {
+            if (OperationId == Guid.Empty)
+            {
+                yield return new ValidationResult(
+                    "OperationId cannot be empty.",
+                    new[] { nameof(OperationId) });
+            }
+        }
     }
 }

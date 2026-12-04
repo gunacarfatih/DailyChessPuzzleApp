@@ -1,4 +1,4 @@
-﻿
+
 using System.Security.Claims;
 using DailyChessPuzzleApi.DTOs;
 using DailyChessPuzzleApi.Responses;
@@ -64,14 +64,15 @@ namespace DailyChessPuzzleApi.Controllers
 
         // ---------------------------------------------------------
         // YENİ GÜNLÜK OTURUM
-        // Her çağrıda yeni bir oturum oluşturulur.
+        // Kayıtlı ilk çözüm varsa mevcut oturum devam eder.
         // ---------------------------------------------------------
 
         [HttpPost("session/start")]
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> StartSession(
             [FromQuery] string? clientId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] bool requireCleanPractice = false)
         {
             var identityError = ValidateIdentity(false, out var userId);
 
@@ -89,7 +90,8 @@ namespace DailyChessPuzzleApi.Controllers
             var response = await _puzzleService.StartSessionAsync(
                 userId,
                 clientId,
-                cancellationToken);
+                cancellationToken,
+                requireCleanPractice);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,
@@ -98,10 +100,27 @@ namespace DailyChessPuzzleApi.Controllers
         }
 
         // ---------------------------------------------------------
-        // GÜNLÜK BULMACA HAMLESİ
-        // SessionId zorunludur.
+        // GÜNLÜK OTURUM SIFIRLAMA
         // ---------------------------------------------------------
 
+        [HttpPost("session/{sessionId:int:min(1)}/reset")]
+        [EnableRateLimiting("puzzle-write")]
+        public async Task<IActionResult> ResetDaily(int sessionId, [FromQuery] string? clientId, CancellationToken cancellationToken)
+        {
+            var identityError = ValidateIdentity(false, out var userId);
+            if (identityError != null)
+                return identityError;
+
+            clientId = NormalizeClientId(clientId);
+            var error = ValidateGuestClientId(userId, clientId) ?? ValidateClientIdLength(clientId);
+            if (error != null)
+                return error;
+
+            await _puzzleService.ResetDailyAsync(sessionId, userId, clientId, cancellationToken);
+            return NoContent();
+        }
+
+        // Günlük bulmaca hamlesi. SessionId zorunludur.
         [HttpPost("move")]
         [EnableRateLimiting("puzzle-move")]
         public async Task<IActionResult> SubmitMove(
@@ -161,12 +180,14 @@ namespace DailyChessPuzzleApi.Controllers
         // SessionId zorunludur.
         // ---------------------------------------------------------
 
+
         [HttpPost("hint")]
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> UseHint(
             [FromQuery] int? sessionId,
             [FromQuery] string? clientId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] Guid? operationId = null)
         {
             var identityError = ValidateIdentity(false, out var userId);
 
@@ -190,17 +211,28 @@ namespace DailyChessPuzzleApi.Controllers
                     "SESSION_ID_REQUIRED"));
             }
 
+            if (operationId == Guid.Empty)
+            {
+                return BadRequest(ResponseFactory.Failure<object>(
+                    HttpContext,
+                    "OperationId cannot be empty.",
+                    StatusCodes.Status400BadRequest,
+                    "INVALID_OPERATION_ID"));
+            }
+
             var response = await _puzzleService.UseHintAsync(
                 sessionId.Value,
                 userId,
                 clientId,
-                cancellationToken);
+                cancellationToken,
+                operationId);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,
                 "Puzzle hint used successfully.",
                 response));
         }
+
 
         // ---------------------------------------------------------
         // BONUS BULMACA
@@ -282,25 +314,38 @@ namespace DailyChessPuzzleApi.Controllers
                 response));
         }
 
+
         [HttpPost("bonus/hint")]
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> UseBonusHint(
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            [FromQuery] Guid? operationId = null)
         {
             var identityError = ValidateIdentity(true, out var userId);
 
             if (identityError != null)
                 return identityError;
 
+            if (operationId == Guid.Empty)
+            {
+                return BadRequest(ResponseFactory.Failure<object>(
+                    HttpContext,
+                    "OperationId cannot be empty.",
+                    StatusCodes.Status400BadRequest,
+                    "INVALID_OPERATION_ID"));
+            }
+
             var response = await _puzzleService.UseBonusHintAsync(
                 userId!.Value,
-                cancellationToken);
+                cancellationToken,
+                operationId);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,
                 "Bonus puzzle hint used successfully.",
                 response));
         }
+
 
         [HttpPost("bonus/submit")]
         [EnableRateLimiting("puzzle-write")]

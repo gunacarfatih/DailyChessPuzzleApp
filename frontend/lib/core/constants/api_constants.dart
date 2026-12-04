@@ -7,6 +7,8 @@ class ApiConstants {
   // Daily Puzzle
   static const String todayPuzzleEndpoint = '/api/puzzle/today';
 
+  static String resetDailySessionEndpoint(int id) =>
+      '/api/puzzle/session/$id/reset';
   static const String startPuzzleSessionEndpoint = '/api/puzzle/session/start';
 
   static const String submitPuzzleMoveEndpoint = '/api/puzzle/move';

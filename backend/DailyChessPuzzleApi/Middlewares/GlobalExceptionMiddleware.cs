@@ -1,7 +1,8 @@
-﻿using System.Net;
+using System.Net;
 using System.Runtime.ExceptionServices;
 using DailyChessPuzzleApi.Responses;
 using DailyChessPuzzleApi.Exceptions;
+using StackExchange.Redis;
 
 namespace DailyChessPuzzleApi.Middlewares
 {
@@ -57,6 +58,12 @@ namespace DailyChessPuzzleApi.Middlewares
                     context,
                     ex,
                     HttpStatusCode.BadRequest);
+            }
+            catch (Exception ex) when (context.Request.Path.StartsWithSegments("/api/puzzle") &&
+                ex is RedisException or RedisTimeoutException)
+            {
+                _logger.LogWarning(ex, "Redis is unavailable for this puzzle request.");
+                await HandleAppExceptionAsync(context, new AppException(503, "GAME_SESSION_UNAVAILABLE"));
             }
             catch (Exception ex)
             {

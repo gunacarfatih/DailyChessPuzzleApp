@@ -9,6 +9,8 @@ namespace DailyChessPuzzleApi.DTOs
 
         public bool IsSolved { get; set; }
 
+        public int? ResettableSessionId { get; set; }
+
         public decimal? PreviousScore { get; set; }
     }
 }

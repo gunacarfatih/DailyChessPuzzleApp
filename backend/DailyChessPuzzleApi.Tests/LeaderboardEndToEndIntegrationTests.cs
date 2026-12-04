@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Threading.Channels;
 
 using DailyChessPuzzleApi.Data;
@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -525,7 +526,9 @@ public sealed class LeaderboardEndToEndIntegrationTests
         return new PuzzleService(
             context,
             NullLogger<PuzzleService>.Instance,
-            new NoOpDailyPuzzleService());
+            new NoOpDailyPuzzleService(),
+            new MemoryCache(new MemoryCacheOptions()),
+            TestGameSessionStore.Create(context));
     }
 
     private sealed class NoOpDailyPuzzleService

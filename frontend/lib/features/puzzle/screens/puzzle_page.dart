@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:math';
+
+import 'package:dio/dio.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:chessground/chessground.dart';
@@ -42,9 +45,9 @@ class PuzzlePageState extends State<PuzzlePage> {
   static const Color _primary = Color(0xFFB7D7A8);
   static const Color _secondary = Color(0xFFD6B46A);
   static const int _bonusDurationSeconds = 300;
-  static const _completionDuration = Duration(milliseconds: 1500);
-  static const _opponentReplyDelay = Duration(milliseconds: 600);
-  static const _opponentAnimationDelay = Duration(milliseconds: 300);
+  static const _completionDuration = Duration(milliseconds: 1000);
+  static const _opponentReplyDelay = Duration(milliseconds: 150);
+  static const _opponentAnimationDelay = Duration(milliseconds: 200);
 
   String _failureMessage(ApiFailure failure) =>
       ApiErrorLocalizer.message(AppLocalizations.of(context), failure);
@@ -57,6 +60,57 @@ class PuzzlePageState extends State<PuzzlePage> {
   // Hesap veya bulmaca oturumu değiştiğinde artırılır.
   // Önceki oturumlardan dönen asenkron cevaplar böylece geçersiz olur.
   int _puzzleGeneration = 0;
+
+  final Random _operationRandom = Random.secure();
+  final Map<String, String> _pendingOperationIds = {};
+
+  String _newOperationId() {
+    final bytes = List<int>.generate(16, (_) => _operationRandom.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
+        '${hex.substring(20)}';
+  }
+
+  bool _isUncertainOperationError(DioException error) =>
+      error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.connectionError ||
+          (error.response?.statusCode ?? 0) >= 500;
+
+  Future<T> _sendOperation<T>(
+      String key,
+      int generation,
+      Future<T> Function(String operationId) send,
+      ) async {
+    final operationId = _pendingOperationIds.putIfAbsent(key, _newOperationId);
+    try {
+      T result;
+      try {
+        result = await send(operationId);
+      } on DioException catch (error) {
+        if (!_isUncertainOperationError(error) ||
+            !_isCurrentGeneration(generation)) {
+          rethrow;
+        }
+        result = await send(operationId);
+      }
+      if (_pendingOperationIds[key] == operationId) {
+        _pendingOperationIds.remove(key);
+      }
+      return result;
+    } on DioException catch (error) {
+      if (!_isUncertainOperationError(error) &&
+          _pendingOperationIds[key] == operationId) {
+        _pendingOperationIds.remove(key);
+      }
+      rethrow;
+    }
+  }
+
 
   int? _puzzleAuthGeneration;
   int? _puzzleUserId;
@@ -105,9 +159,15 @@ class PuzzlePageState extends State<PuzzlePage> {
   Position? _startingPosition;
   ChessboardController? _controller;
   Move? _lastMove;
+  bool _playingReply = false;
+  bool _bonusSaveFailed = false;
+  final _clockTick = ValueNotifier<int>(0);
   String? _wrongMoveUci;
+  bool _wrongMoveMessageVisible = false;
   Timer? _wrongMoveTimer;
-  static const _wrongMoveDuration = Duration(milliseconds: 800);
+  Timer? _wrongMoveMessageTimer;
+  static const _wrongMoveMessageDuration = Duration(seconds: 2);
+  static const _wrongMoveDuration = Duration(milliseconds: 400);
   static const _wrongMoveColor = Color(0xFFD32F2F);
 
   Timer? _timer;
@@ -139,6 +199,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
   ApiFailure? _bonusError;
   String? _bonusHintSquare;
+  bool _bonusHintUsed = false;
   _PuzzleFeedbackMessage _bonusFeedback = (l10n) => l10n.bonusPreparing;
 
   Position? _bonusPosition;
@@ -183,6 +244,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         _bonusRemainingSeconds > 0 &&
         bonus != null &&
         !bonus.usedHint &&
+        !_bonusHintUsed &&
         position != null &&
         position.turn == _bonusPlayerSide;
   }
@@ -193,7 +255,51 @@ class PuzzlePageState extends State<PuzzlePage> {
     _loadTodayPuzzle();
   }
 
+  bool get _canResetDaily =>
+      _puzzle != null && !_isBonusMode && _isCurrentGeneration(_puzzleGeneration) &&
+      (!_isAuthenticated || _hasSubmitted);
+
+  bool _reloadOnEntry = false;
+  int? _resettableSessionId;
+
+  void leavePuzzleTab() {
+    if (!_canResetDaily) return;
+    _reloadOnEntry = true;
+    _puzzleGeneration++;
+    _stopTimer();
+  }
+
+  Future<void> _resetDaily() async {
+    if (!_canResetDaily || _isSubmitting || _isLoading) return;
+    final generation = _puzzleGeneration;
+    final sessionId = _sessionId ?? _resettableSessionId;
+    setState(() => _isSubmitting = true);
+    try {
+      if (sessionId != null) {
+        final clientId = await _clientIdStorage.getClientId();
+        if (!_isCurrentGeneration(generation)) return;
+        await _puzzleApiService.resetDailySession(sessionId: sessionId, clientId: clientId);
+        if (!_isCurrentGeneration(generation)) return;
+      }
+      await _loadTodayPuzzle();
+    } catch (error) {
+      if (!_isCurrentGeneration(generation)) return;
+      setState(() {
+        _isSubmitting = false;
+        _submissionError = ApiFailure.fromException(error);
+        _feedbackKind = _PuzzleFeedbackKind.info;
+        final failure = _submissionError!;
+        _feedback = (_) => _failureMessage(failure);
+      });
+    }
+  }
+
   Future<void> refreshPuzzle() async {
+    if (_reloadOnEntry) {
+      _reloadOnEntry = false;
+      await _loadTodayPuzzle(resetExisting: true);
+      return;
+    }
     if (!mounted ||
         _isLoading ||
         _isSubmitting ||
@@ -212,6 +318,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     if (!mounted) return;
 
     // Önceki hesap için devam eden istekleri geçersiz kıl.
+    _pendingOperationIds.clear();
     _puzzleGeneration++;
     _clearWrongMoveHighlight();
 
@@ -228,6 +335,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   @override
   void dispose() {
     // Widget kapandığında devam eden bütün asenkron işlemleri geçersiz kıl.
+    _pendingOperationIds.clear();
     _puzzleGeneration++;
     _clearWrongMoveHighlight();
 
@@ -235,6 +343,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     _bonusTimer?.cancel();
     _controller?.dispose();
 
+    _clockTick.dispose();
     super.dispose();
   }
 
@@ -245,20 +354,44 @@ class PuzzlePageState extends State<PuzzlePage> {
   void _clearWrongMoveHighlight() {
     _wrongMoveTimer?.cancel();
     _wrongMoveTimer = null;
+
+    _wrongMoveMessageTimer?.cancel();
+    _wrongMoveMessageTimer = null;
+
     _wrongMoveUci = null;
+    _wrongMoveMessageVisible = false;
   }
 
   void _showWrongMoveHighlight(Move move) {
     if (!mounted) return;
+
     _clearWrongMoveHighlight();
+
     final generation = _puzzleGeneration;
 
     if (!_isCurrentGeneration(generation)) return;
 
-    setState(() => _wrongMoveUci = move.uci);
+    setState(() {
+      _wrongMoveUci = move.uci;
+      _wrongMoveMessageVisible = true;
+    });
+
     _wrongMoveTimer = Timer(_wrongMoveDuration, () {
       if (!_isCurrentGeneration(generation)) return;
-      setState(_clearWrongMoveHighlight);
+
+      setState(() {
+        _wrongMoveUci = null;
+        _wrongMoveTimer = null;
+      });
+    });
+
+    _wrongMoveMessageTimer = Timer(_wrongMoveMessageDuration, () {
+      if (!_isCurrentGeneration(generation)) return;
+
+      setState(() {
+        _wrongMoveMessageVisible = false;
+        _wrongMoveMessageTimer = null;
+      });
     });
   }
 
@@ -275,12 +408,12 @@ class PuzzlePageState extends State<PuzzlePage> {
               if (RegExp(r'^[a-h][1-8]$').hasMatch(square))
                 Positioned(
                   left:
-                      squareSize *
+                  squareSize *
                       (orientation == Side.white
                           ? square.codeUnitAt(0) - 97
                           : 104 - square.codeUnitAt(0)),
                   top:
-                      squareSize *
+                  squareSize *
                       (orientation == Side.white
                           ? 8 - int.parse(square[1])
                           : int.parse(square[1]) - 1),
@@ -296,44 +429,149 @@ class PuzzlePageState extends State<PuzzlePage> {
     );
   }
 
-  Widget _buildWrongMoveWarning() {
-    return Positioned.fill(
+  Widget _buildHintHighlight(double boardSize, Side orientation, String? hint) {
+    if (hint == null || !RegExp(r'^[a-h][1-8]$').hasMatch(hint.toLowerCase())) {
+      return const SizedBox.shrink();
+    }
+    final square = hint.toLowerCase();
+    final size = boardSize / 8;
+    final file = square.codeUnitAt(0) - 97;
+    final rank = int.parse(square[1]);
+    return Positioned(
+      left: size * (orientation == Side.white ? file : 7 - file),
+      top: size * (orientation == Side.white ? 8 - rank : rank - 1),
+      width: size,
+      height: size,
       child: IgnorePointer(
-        child: Center(
-          child: AnimatedOpacity(
-            opacity: _wrongMoveUci != null ? 1 : 0,
-            duration: const Duration(milliseconds: 150),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF8B2020).withValues(alpha: 0.96),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.cancel_outlined,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    AppLocalizations.of(context).wrongMoveWarning,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFD600).withValues(alpha: 0.30),
+            border: Border.all(
+              color: const Color(0xFFFFD600),
+              width: 5,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFFD600).withValues(alpha: 0.65),
+                blurRadius: 12,
+                spreadRadius: 2,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _buildTurnStatus({required bool bonus}) {
+    final l10n = AppLocalizations.of(context);
+    final side = bonus ? _bonusPlayerSide : _playerSide;
+    final position = bonus ? _bonusPosition : _position;
+    final busy = bonus ? _isBonusLoading : _isSubmitting;
+    final started = bonus ? _isBonusStarted : _hasStarted;
+
+    String status;
+
+    if (bonus && _isBonusSubmitting) {
+      status = l10n.bonusResultSaving;
+    } else if (bonus && _isBonusExpired) {
+      status = l10n.bonusTimeExpired;
+    } else if (bonus
+        ? _isBonusCompleted
+        : _showCompletionAnimation || _isSolved) {
+      status = bonus
+          ? l10n.bonusPuzzleCompleted
+          : l10n.puzzleCompleted;
+    } else if (!started) {
+      status = l10n.startPuzzle;
+    } else if (busy && !_playingReply) {
+      status = l10n.checkingMove;
+    } else if (_playingReply || position?.turn != side) {
+      status = l10n.waitForOpponent;
+    } else {
+      status = l10n.yourTurnFindMove;
+    }
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: 64,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: side == Side.white
+                    ? Colors.white
+                    : Colors.black87,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.white24,
+                ),
+              ),
+              child: Text(
+                '♞',
+                style: TextStyle(
+                  fontSize: 30,
+                  color: side == Side.white
+                      ? Colors.black87
+                      : Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    side == Side.white
+                        ? l10n.playingWhite
+                        : l10n.playingBlack,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    status,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _clockWidget(Widget Function() build) => ListenableBuilder(
+    listenable: _clockTick,
+    builder: (_, _) => build(),
+  );
 
   Position _buildPositionFromPlayedMoves(String fen, List<String> playedMoves) {
     Position position = Chess.fromSetup(Setup.parseFen(fen));
@@ -346,9 +584,6 @@ class PuzzlePageState extends State<PuzzlePage> {
       }
 
       position = position.play(move);
-      debugPrint('APPLIED MOVE: $uci');
-      debugPrint('POSITION AFTER MOVE: ${position.fen}');
-      debugPrint('TURN AFTER MOVE: ${position.turn}');
     }
 
     return position;
@@ -425,11 +660,12 @@ class PuzzlePageState extends State<PuzzlePage> {
   // GÜNLÜK BULMACA
   // ------------------------------------------------------------
 
-  Future<void> _loadTodayPuzzle() async {
+  Future<void> _loadTodayPuzzle({bool resetExisting = false}) async {
     if (!mounted) return;
 
     final authProvider = context.read<AuthProvider>();
 
+    _pendingOperationIds.clear();
     final generation = ++_puzzleGeneration;
 
     _bindPuzzleSession(authProvider);
@@ -455,6 +691,8 @@ class PuzzlePageState extends State<PuzzlePage> {
       _isAuthenticated = false;
       _showCompletionAnimation = false;
 
+      _bonusSaveFailed = false;
+      _playingReply = false;
       _isBonusMode = false;
       _isBonusLoading = false;
       _isBonusSubmitting = false;
@@ -465,6 +703,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       _showBonusCompletionAnimation = false;
 
       _bonusPuzzle = null;
+      _bonusHintUsed = false;
       _bonusError = null;
       _bonusHintSquare = null;
       _bonusScore = null;
@@ -485,6 +724,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       _feedback = (l10n) => l10n.puzzleLoading;
 
       _puzzle = null;
+      _resettableSessionId = null;
       _position = null;
       _startingPosition = null;
       _lastMove = null;
@@ -535,6 +775,13 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
+      final previous = puzzle.resettableSessionId;
+      if (resetExisting && previous != null && (!isAuthenticated || puzzle.isSolved)) {
+        await _puzzleApiService.resetDailySession(sessionId: previous, clientId: clientId);
+        if (!_isCurrentGeneration(generation)) return;
+      }
+
+      _resettableSessionId = resetExisting ? null : previous;
       _puzzle = puzzle;
       _position = null;
       _startingPosition = null;
@@ -551,7 +798,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
         _feedbackKind = _PuzzleFeedbackKind.info;
         _feedback = (l10n) =>
-            puzzle.isSolved ? l10n.puzzlePreviouslyCompleted : l10n.puzzleReady;
+        puzzle.isSolved ? l10n.puzzlePreviouslyCompleted : l10n.puzzleReady;
       });
 
       if (isAuthenticated && puzzle.isSolved) {
@@ -614,6 +861,13 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
+      final previous = _resettableSessionId;
+      if (_canResetDaily && previous != null) {
+        await _puzzleApiService.resetDailySession(sessionId: previous, clientId: clientId);
+        if (!_isCurrentGeneration(generation)) return;
+      }
+
+      _resettableSessionId = null;
       final response = await _puzzleApiService.startPuzzleSession(
         clientId: clientId,
       );
@@ -665,10 +919,10 @@ class PuzzlePageState extends State<PuzzlePage> {
       _dailyElapsedAtSync = startedAtUtc == null
           ? 0
           : responseTimeUtc
-                .difference(startedAtUtc)
-                .inSeconds
-                .clamp(0, 86400)
-                .toInt();
+          .difference(startedAtUtc)
+          .inSeconds
+          .clamp(0, 86400)
+          .toInt();
       _elapsedSeconds = _dailyElapsedAtSync;
 
       _wrongMoves = data.wrongMoves;
@@ -741,12 +995,11 @@ class PuzzlePageState extends State<PuzzlePage> {
         return;
       }
 
-      setState(() {
-        _elapsedSeconds =
-            (_dailyElapsedAtSync + _dailyElapsedClock.elapsed.inSeconds)
-                .clamp(0, 86400)
-                .toInt();
-      });
+      _elapsedSeconds =
+          (_dailyElapsedAtSync + _dailyElapsedClock.elapsed.inSeconds)
+              .clamp(0, 86400)
+              .toInt();
+      _clockTick.value++;
     });
   }
 
@@ -807,6 +1060,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     final expectedMoveIndex = _nextMoveIndex;
 
     setState(() {
+      _playingReply = false;
       _clearWrongMoveHighlight();
       _isSubmitting = true;
     });
@@ -816,11 +1070,16 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
-      final response = await _puzzleApiService.submitPuzzleMove(
-        sessionId: sessionId,
-        uci: move.uci,
-        clientId: clientId,
-        expectedMoveIndex: expectedMoveIndex,
+      final response = await _sendOperation(
+        'daily:$generation:$sessionId:move:$expectedMoveIndex:${move.uci}',
+        generation,
+            (operationId) => _puzzleApiService.submitPuzzleMove(
+          sessionId: sessionId,
+          uci: move.uci,
+          clientId: clientId,
+          expectedMoveIndex: expectedMoveIndex,
+          operationId: operationId,
+        ),
       );
 
       if (!_isCurrentGeneration(generation)) return;
@@ -860,9 +1119,6 @@ class PuzzlePageState extends State<PuzzlePage> {
       }
 
       final playedMoves = data.playedMoves;
-      debugPrint('SERVER PLAYED MOVES: $playedMoves');
-      debugPrint('OLD MOVE INDEX: $_nextMoveIndex');
-      debugPrint('NEW MOVE INDEX: ${data.currentMoveIndex}');
       final serverMoveIndex = data.currentMoveIndex ?? playedMoves.length;
       final serverWrongMoves = data.wrongMoves ?? _wrongMoves;
       final serverUsedHint = data.usedHint;
@@ -870,17 +1126,24 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       final oldMoveCount = _nextMoveIndex;
 
+      if (playedMoves.length <= oldMoveCount && serverCompleted) {
+        _wrongMoves = serverWrongMoves;
+        _usedHint = serverUsedHint;
+        await _finishPuzzle(data, generation: generation);
+        return;
+      }
       if (playedMoves.length <= oldMoveCount) {
+        final wrong = serverWrongMoves > _wrongMoves;
         setState(() {
           _isSubmitting = false;
           _wrongMoves = serverWrongMoves;
           _usedHint = serverUsedHint;
-          _feedbackKind = _PuzzleFeedbackKind.wrong;
-          _feedback = (l10n) => l10n.wrongMoveRetry;
+          _feedbackKind = wrong ? _PuzzleFeedbackKind.wrong : _PuzzleFeedbackKind.info;
+          _feedback = (l10n) => wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
         });
 
         _restoreBoard();
-        _showWrongMoveHighlight(move);
+        if (wrong) _showWrongMoveHighlight(move);
         return;
       }
 
@@ -904,38 +1167,21 @@ class PuzzlePageState extends State<PuzzlePage> {
       );
 
       if (playedMoves.length > oldMoveCount + 1) {
+        setState(() => _playingReply = true);
         await Future.delayed(_opponentReplyDelay);
-
         if (!_isCurrentGeneration(generation)) return;
-      }
-      debugPrint('STARTING POSITION FEN: ${_startingPosition!.fen}');
-      debugPrint('REPLAYED MOVES: ${playedMoves.skip(1).toList()}');
-      final newPosition = _buildPositionFromPlayedMoves(
-        _startingPosition!.fen,
-        playedMoves.skip(1).toList(),
-      );
-      debugPrint('FINAL BOARD FEN: ${newPosition.fen}');
-      debugPrint('FINAL BOARD TURN: ${newPosition.turn}');
-
-      _position = newPosition;
-      _lastMove = _lastPlayedMove(playedMoves);
-
-      _nextMoveIndex = serverMoveIndex > 0
-          ? serverMoveIndex
-          : playedMoves.length;
-
-      _hintSquare = data.hintSquare;
-
-      _controller?.updatePosition(
-        _buildGame(newPosition),
-        animate: true,
-        resetPremove: true,
-      );
-
-      if (playedMoves.length > oldMoveCount + 1) {
+        final replyPosition = _buildPositionFromPlayedMoves(
+            playerPosition.fen, playedMoves.skip(oldMoveCount + 1).toList());
+        _position = replyPosition;
+        _lastMove = _lastPlayedMove(playedMoves);
+        _controller?.updatePosition(_buildGame(replyPosition), animate: true, resetPremove: true);
         await Future.delayed(_opponentAnimationDelay);
         if (!_isCurrentGeneration(generation)) return;
+        _playingReply = false;
       }
+      _nextMoveIndex = serverMoveIndex > 0 ? serverMoveIndex : playedMoves.length;
+      _hintSquare = data.hintSquare;
+
 
       if (serverCompleted) {
         await _finishPuzzle(data, generation: generation);
@@ -988,6 +1234,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     if (!_isCurrentGeneration(generation)) return;
 
     setState(() {
+      _playingReply = false;
       _clearWrongMoveHighlight();
       _isSubmitting = true;
     });
@@ -997,9 +1244,14 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       if (!_isCurrentGeneration(generation)) return;
 
-      final response = await _puzzleApiService.usePuzzleHint(
-        sessionId: sessionId,
-        clientId: clientId,
+      final response = await _sendOperation(
+        'daily:$generation:$sessionId:hint:$_nextMoveIndex',
+        generation,
+            (operationId) => _puzzleApiService.usePuzzleHint(
+          sessionId: sessionId,
+          clientId: clientId,
+          operationId: operationId,
+        ),
       );
 
       if (!_isCurrentGeneration(generation)) return;
@@ -1037,9 +1289,9 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   Future<void> _finishPuzzle(
-    PuzzleActionResult data, {
-    required int generation,
-  }) async {
+      PuzzleActionResult data, {
+        required int generation,
+      }) async {
     if (!_isCurrentGeneration(generation) || _isSolved) return;
 
     _stopTimer();
@@ -1058,13 +1310,10 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     if (!_isCurrentGeneration(generation)) return;
 
-    setState(() {
-      _showCompletionAnimation = false;
-    });
-
     final score = data.score;
 
     setState(() {
+      _showCompletionAnimation = false;
       _isSolved = true;
       _hasSubmitted = true;
       _isSubmitting = false;
@@ -1094,18 +1343,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
   }
 
-  void _restartPuzzle() {
-    final position = _position;
 
-    if (position == null || _isSubmitting) return;
-
-    setState(() {
-      _feedbackKind = _PuzzleFeedbackKind.info;
-      _feedback = (l10n) => l10n.sessionContinues;
-    });
-
-    _restoreBoard();
-  }
 
   // ------------------------------------------------------------
   // BONUS BULMACA
@@ -1142,6 +1380,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _bonusPuzzle = bonus;
+        _bonusHintUsed = bonus.usedHint;
         _isBonusEligible = bonus.isEligible;
         _isBonusCompleted = bonus.isCompleted;
         _isBonusExpired = bonus.isExpired;
@@ -1184,6 +1423,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     setState(() {
       _isBonusLoading = true;
       _bonusError = null;
+      _playingReply = false;
       _clearWrongMoveHighlight();
       _bonusFeedbackKind = _PuzzleFeedbackKind.info;
       _bonusFeedback = (l10n) => l10n.bonusPreparing;
@@ -1203,6 +1443,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (bonus.isExpired || bonus.isCompleted) {
         setState(() {
           _bonusPuzzle = bonus;
+          _bonusHintUsed = bonus.usedHint;
           _isBonusExpired = bonus.isExpired;
           _isBonusCompleted = bonus.isCompleted;
           _bonusScore = bonus.score;
@@ -1222,6 +1463,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       // Bu aşamada sunucunun FEN döndürmemesi gerekir.
       if (!isStarted) {
         _bonusPuzzle = bonus;
+        _bonusHintUsed = bonus.usedHint;
         _bonusPosition = null;
         _bonusStartingPosition = null;
         _bonusLastMove = null;
@@ -1264,6 +1506,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       _bonusPuzzle = bonus;
+      _bonusHintUsed = bonus.usedHint;
       _bonusPosition = currentPosition;
       _bonusStartingPosition = startingPosition;
       _bonusLastMove = _lastPlayedMove(playedMoves);
@@ -1336,6 +1579,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (bonus.isExpired || bonus.isCompleted) {
         setState(() {
           _bonusPuzzle = bonus;
+          _bonusHintUsed = bonus.usedHint;
           _isBonusExpired = bonus.isExpired;
           _isBonusCompleted = bonus.isCompleted;
           _bonusScore = bonus.score;
@@ -1368,6 +1612,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (!_isCurrentGeneration(generation)) return;
 
       _bonusPuzzle = bonus;
+      _bonusHintUsed = bonus.usedHint;
       _bonusPosition = currentPosition;
       _bonusStartingPosition = startingPosition;
       _bonusLastMove = _lastPlayedMove(playedMoves);
@@ -1452,9 +1697,8 @@ class PuzzlePageState extends State<PuzzlePage> {
         return;
       }
 
-      setState(() {
-        _bonusRemainingSeconds--;
-      });
+      _bonusRemainingSeconds--;
+      _clockTick.value++;
     });
   }
 
@@ -1495,6 +1739,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       setState(() {
         _bonusPuzzle = bonus;
+        _bonusHintUsed = bonus.usedHint;
         _isBonusExpired = bonus.isExpired;
         _isBonusCompleted = bonus.isCompleted;
         _bonusRemainingSeconds = bonus.remainingSeconds ?? 0;
@@ -1545,14 +1790,20 @@ class PuzzlePageState extends State<PuzzlePage> {
     }
 
     setState(() {
+      _playingReply = false;
       _clearWrongMoveHighlight();
       _isBonusLoading = true;
     });
 
     try {
-      final response = await _puzzleApiService.submitBonusMove(
-        uci: move.uci,
-        expectedMoveIndex: expectedMoveIndex,
+      final response = await _sendOperation(
+        'bonus:$generation:move:$expectedMoveIndex:${move.uci}',
+        generation,
+            (operationId) => _puzzleApiService.submitBonusMove(
+          uci: move.uci,
+          expectedMoveIndex: expectedMoveIndex,
+          operationId: operationId,
+        ),
       );
 
       if (!_isCurrentGeneration(generation)) return;
@@ -1609,16 +1860,27 @@ class PuzzlePageState extends State<PuzzlePage> {
 
       final oldMoveCount = _bonusNextMoveIndex;
 
+      if (serverExpired || (serverCompleted && playedMoves.length <= oldMoveCount)) {
+        setState(() {
+          _isBonusLoading = false;
+          _isBonusExpired = serverExpired;
+          _isBonusCompleted = serverCompleted;
+          _bonusWrongMoves = serverWrongMoves;
+        });
+        if (serverCompleted && !serverExpired) await _finishBonusPuzzle(generation: generation);
+        return;
+      }
       if (playedMoves.length <= oldMoveCount) {
+        final wrong = serverWrongMoves > _bonusWrongMoves;
         setState(() {
           _isBonusLoading = false;
           _bonusWrongMoves = serverWrongMoves;
-          _bonusFeedbackKind = _PuzzleFeedbackKind.wrong;
-          _bonusFeedback = (l10n) => l10n.wrongMoveRetry;
+          _bonusFeedbackKind = wrong ? _PuzzleFeedbackKind.wrong : _PuzzleFeedbackKind.info;
+          _bonusFeedback = (l10n) => wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
         });
 
         _restoreBonusBoard();
-        if (_isBonusMode &&
+        if (wrong && _isBonusMode &&
             !_isBonusExpired &&
             !_isBonusCompleted &&
             !serverExpired &&
@@ -1648,35 +1910,21 @@ class PuzzlePageState extends State<PuzzlePage> {
       );
 
       if (playedMoves.length > oldMoveCount + 1) {
+        setState(() => _playingReply = true);
         await Future.delayed(_opponentReplyDelay);
-
         if (!_isCurrentGeneration(generation)) return;
-      }
-
-      final newPosition = _buildPositionFromPlayedMoves(
-        bonus.fen!,
-        playedMoves,
-      );
-
-      _bonusPosition = newPosition;
-      _bonusLastMove = _lastPlayedMove(playedMoves);
-
-      _bonusNextMoveIndex = serverMoveIndex > 0
-          ? serverMoveIndex
-          : playedMoves.length;
-
-      _bonusHintSquare = null;
-
-      _controller?.updatePosition(
-        _buildBonusGame(newPosition),
-        animate: true,
-        resetPremove: true,
-      );
-
-      if (playedMoves.length > oldMoveCount + 1) {
+        final replyPosition = _buildPositionFromPlayedMoves(
+            playerPosition.fen, playedMoves.skip(oldMoveCount + 1).toList());
+        _bonusPosition = replyPosition;
+        _bonusLastMove = _lastPlayedMove(playedMoves);
+        _controller?.updatePosition(_buildBonusGame(replyPosition), animate: true, resetPremove: true);
         await Future.delayed(_opponentAnimationDelay);
         if (!_isCurrentGeneration(generation)) return;
+        _playingReply = false;
       }
+      _bonusNextMoveIndex = serverMoveIndex > 0 ? serverMoveIndex : playedMoves.length;
+      _bonusHintSquare = null;
+
 
       setState(() {
         _isBonusLoading = false;
@@ -1730,11 +1978,18 @@ class PuzzlePageState extends State<PuzzlePage> {
     if (!_isCurrentGeneration(generation)) return;
 
     setState(() {
+      _clearWrongMoveHighlight();
       _isBonusLoading = true;
     });
 
     try {
-      final response = await _puzzleApiService.useBonusHint();
+      final response = await _sendOperation(
+        'bonus:$generation:hint:$_bonusNextMoveIndex',
+        generation,
+            (operationId) => _puzzleApiService.useBonusHint(
+          operationId: operationId,
+        ),
+      );
 
       if (!_isCurrentGeneration(generation)) return;
 
@@ -1752,6 +2007,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isBonusLoading = false;
         _bonusHintSquare = hintSquare;
+        _bonusHintUsed = true;
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
         _bonusFeedback = (l10n) => l10n.hintMovePiece(hintSquare);
       });
@@ -1780,6 +2036,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     _stopBonusTimer();
 
     setState(() {
+      _bonusSaveFailed = false;
       _isBonusSubmitting = true;
       _bonusFeedbackKind = _PuzzleFeedbackKind.info;
       _bonusFeedback = (l10n) => l10n.bonusResultSaving;
@@ -1805,7 +2062,7 @@ class PuzzlePageState extends State<PuzzlePage> {
         _bonusRemainingSeconds = 0;
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
         _bonusFeedback = (l10n) =>
-            score != null ? l10n.bonusScoreSaved : l10n.bonusPuzzleCompleted;
+        score != null ? l10n.bonusScoreSaved : l10n.bonusPuzzleCompleted;
 
         _showBonusCompletionAnimation = true;
       });
@@ -1830,6 +2087,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       setState(() {
         _isBonusSubmitting = false;
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+        _bonusSaveFailed = true;
         _bonusFeedback = (l10n) => l10n.bonusResultSaveFailed;
       });
     }
@@ -1842,11 +2100,12 @@ class PuzzlePageState extends State<PuzzlePage> {
 
     final position = _position;
 
-    if (position == null) return;
-
+    _puzzleGeneration++;
+    _playingReply = false;
+    _isBonusLoading = false;
     _controller?.dispose();
 
-    _controller = ChessboardController(game: _buildGame(position));
+    _controller = position == null ? null : ChessboardController(game: _buildGame(position));
 
     setState(() {
       _isBonusMode = false;
@@ -1865,7 +2124,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
   @override
   Widget build(BuildContext context) {
-    context.watch<AuthProvider>();
+    context.select<AuthProvider, (int, int?, bool)>((auth) => (auth.sessionGeneration, auth.userId, auth.isLoggedIn));
 
     if (!_isCurrentGeneration(_puzzleGeneration)) {
       return Scaffold(
@@ -1884,17 +2143,17 @@ class PuzzlePageState extends State<PuzzlePage> {
         ),
         leading: _isBonusMode
             ? IconButton(
-                onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
-                    ? null
-                    : _returnToDailyPuzzle,
-                icon: const Icon(Icons.arrow_back),
-                tooltip: AppLocalizations.of(context).returnToDailyPuzzle,
-              )
+          onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
+              ? null
+              : _returnToDailyPuzzle,
+          icon: const Icon(Icons.arrow_back),
+          tooltip: AppLocalizations.of(context).returnToDailyPuzzle,
+        )
             : null,
         actions: [
-          if (!_isBonusMode)
+          if (_canResetDaily)
             IconButton(
-              onPressed: _isLoading || _isSubmitting ? null : _loadTodayPuzzle,
+              onPressed: _isLoading || _isSubmitting ? null : _resetDaily,
               icon: const Icon(Icons.refresh),
               tooltip: AppLocalizations.of(context).refreshPuzzle,
             ),
@@ -2002,328 +2261,167 @@ class PuzzlePageState extends State<PuzzlePage> {
     );
   }
 
-  Widget _buildPuzzleBody() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final boardSize = constraints.maxWidth - 32;
-
-        return SizedBox(
-          width: constraints.maxWidth,
-          height: constraints.maxHeight,
-          child: Stack(
-            children: [
-              ImageFiltered(
-                imageFilter: ImageFilter.blur(
-                  sigmaX: _hasStarted ? 0 : 7,
-                  sigmaY: _hasStarted ? 0 : 7,
-                ),
-                child: IgnorePointer(
-                  ignoring: !_hasStarted,
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                        child: _buildPuzzleInfo(),
-                      ),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: SizedBox(
-                          width: boardSize,
-                          height: boardSize,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              AbsorbPointer(
-                                absorbing: _isSubmitting,
-                                child: Chessboard(
-                                  key: ValueKey('daily-puzzle-$_hasStarted'),
-                                  controller: _controller!,
-                                  size: boardSize,
-                                  orientation: _playerSide,
-                                  onMove: _onMove,
-                                ),
-                              ),
-                              _buildWrongMoveHighlight(boardSize, _playerSide),
-                              _buildWrongMoveWarning(),
-                              _buildCompletionOverlay(
-                                boardSize: boardSize,
-                                visible: _showCompletionAnimation,
-                                title: AppLocalizations.of(context)
-                                    .puzzleCompleted,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildTimerAndMistakes(),
-                              const SizedBox(height: 12),
-                              _buildLiveScoreCard(),
-                              const SizedBox(height: 16),
-                              _buildFeedback(),
-                              if (_hintSquare != null) ...[
-                                const SizedBox(height: 12),
-                                _buildHintCard(),
-                              ],
-                              const SizedBox(height: 16),
-                              _buildControls(),
-                              const SizedBox(height: 16),
-                              _buildPuzzleStatistics(),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (!_hasStarted) Positioned.fill(child: _buildStartOverlay()),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ------------------------------------------------------------
-  // BONUS BULMACA ARAYÜZÜ
-  // ------------------------------------------------------------
+  Widget _buildPuzzleBody() => _buildActivePuzzle(bonus: false);
 
   Widget _buildBonusPuzzleBody() {
-    final position = _bonusPosition;
-    final controller = _controller;
-
-    if (!_isBonusStarted && position == null && controller == null) {
+    if (!_isBonusStarted && _bonusPosition == null && _controller == null) {
       return _buildBonusStartOverlay();
     }
-
-    if (position == null || controller == null) {
-      return Center(
-        child: _isBonusLoading
-            ? const CircularProgressIndicator(color: _primary)
-            : Text(AppLocalizations.of(context).bonusLoadFailed),
-      );
+    if (_bonusPosition == null || _controller == null) {
+      return Center(child: _isBonusLoading
+          ? const CircularProgressIndicator(color: _primary)
+          : Text(AppLocalizations.of(context).bonusLoadFailed));
     }
+    return _buildActivePuzzle(bonus: true);
+  }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final boardSize = constraints.maxWidth - 32;
+  Widget _buildActivePuzzle({required bool bonus}) {
+    final l10n = AppLocalizations.of(context);
+    final started = bonus ? _isBonusStarted : _hasStarted;
+    final side = bonus ? _bonusPlayerSide : _playerSide;
+    final busy = bonus ? _isBonusLoading || _isBonusSubmitting || _isBonusCompleted || _isBonusExpired || _showBonusCompletionAnimation : _isSubmitting;
+    final panel = _buildGameplayPanel(bonus: bonus);
+    final board = LayoutBuilder(builder: (context, constraints) {
+      final size = min(constraints.maxWidth, constraints.maxHeight);
+      if (size <= 0) return const SizedBox.shrink();
+      return Center(child: SizedBox.square(dimension: size, child: Stack(
+        alignment: Alignment.center, children: [
+        AbsorbPointer(
+          absorbing: busy,
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) {
+              final hint = bonus ? _bonusHintSquare : _hintSquare;
 
-        return SizedBox(
-          width: constraints.maxWidth,
-          height: constraints.maxHeight,
-          child: Stack(
-            children: [
-              Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _surface,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.bolt, color: _secondary, size: 30),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppLocalizations.of(context).bonusPuzzle,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 17,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  AppLocalizations.of(context)
-                                      .bonusTimeDescription,
-                                  style: const TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            AppFormatters.formatNumbersInText(
-                              AppLocalizations.of(context)
-                                  .secondsShort(_bonusRemainingSeconds),
-                              [_bonusRemainingSeconds],
-                              Localizations.localeOf(context),
-                            ),
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: _bonusRemainingSeconds <= 10
-                                  ? const Color(0xFFE69A91)
-                                  : _secondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: SizedBox(
-                      width: boardSize,
-                      height: boardSize,
-                      child: Stack(
-                        children: [
-                          AbsorbPointer(
-                            absorbing:
-                                _isBonusLoading ||
-                                _isBonusSubmitting ||
-                                _isBonusCompleted ||
-                                _showBonusCompletionAnimation,
-                            child: Chessboard(
-                              key: ValueKey('bonus-puzzle-$_isBonusStarted'),
-                              controller: controller,
-                              size: boardSize,
-                              orientation: _bonusPlayerSide,
-                              onMove: _onMove,
-                            ),
-                          ),
-                          _buildWrongMoveHighlight(boardSize, _bonusPlayerSide),
-                          _buildWrongMoveWarning(),
-                          _buildCompletionOverlay(
-                            boardSize: boardSize,
-                            visible: _showBonusCompletionAnimation,
-                            title: AppLocalizations.of(context)
-                                .bonusPuzzleCompleted,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: IgnorePointer(
-                      ignoring: !_isBonusStarted,
-                      child: ImageFiltered(
-                        imageFilter: ImageFilter.blur(
-                          sigmaX: _isBonusStarted ? 0 : 7,
-                          sigmaY: _isBonusStarted ? 0 : 7,
-                        ),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildMiniStatistic(
-                                      icon: Icons.timer_outlined,
-                                      label: AppLocalizations.of(context)
-                                          .remainingTime,
-                                      value: AppFormatters.formatNumbersInText(
-                                        AppLocalizations.of(
-                                          context,
-                                        ).secondsShort(_bonusRemainingSeconds),
-                                        [_bonusRemainingSeconds],
-                                        Localizations.localeOf(context),
-                                      ),
-                                      color: _secondary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _buildMiniStatistic(
-                                      icon: Icons.close_rounded,
-                                      label: AppLocalizations.of(context)
-                                          .wrongMove,
-                                      value: '$_bonusWrongMoves',
-                                      color: const Color(0xFFE69A91),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 14),
-                              _buildBonusFeedback(),
-                              if (_bonusHintSquare != null) ...[
-                                const SizedBox(height: 12),
-                                _buildBonusHintCard(),
-                              ],
-                              const SizedBox(height: 14),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed:
-                                          _isBonusSubmitting ||
-                                              _showBonusCompletionAnimation
-                                          ? null
-                                          : _returnToDailyPuzzle,
-                                      icon: const Icon(Icons.arrow_back),
-                                      label: Text(
-                                        AppLocalizations.of(context).goBack,
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: Colors.white70,
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 14,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: _canUseBonusHint
-                                          ? _useBonusHint
-                                          : null,
-                                      icon: const Icon(Icons.lightbulb_outline),
-                                      label: Text(
-                                        AppLocalizations.of(context).getHint,
-                                      ),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: _secondary,
-                                        foregroundColor: _background,
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 14,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_isBonusLoading) ...[
-                                const SizedBox(height: 12),
-                                const Center(
-                                  child: CircularProgressIndicator(
-                                    color: _primary,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              if (hint == null) return;
+
+              setState(() {
+                if (bonus) {
+                  _bonusHintSquare = null;
+                  _bonusFeedback = (l10n) => l10n.yourTurnFindMove;
+                } else {
+                  _hintSquare = null;
+                  _feedback = (l10n) => l10n.yourTurnFindMove;
+                }
+              });
+            },
+            child: Chessboard(
+              key: ValueKey(
+                bonus
+                    ? 'bonus-puzzle-$_isBonusStarted'
+                    : 'daily-puzzle-$_hasStarted',
               ),
-              if (!_isBonusStarted)
-                Positioned.fill(child: _buildBonusStartOverlay()),
-            ],
+              controller: _controller!,
+              size: size,
+              orientation: side,
+              onMove: _onMove,
+            ),
           ),
-        );
-      },
-    );
+        ),
+        _buildHintHighlight(size, side, bonus ? _bonusHintSquare : _hintSquare),
+        _buildWrongMoveHighlight(size, side),
+        _buildCompletionOverlay(boardSize: size,
+            visible: bonus ? _showBonusCompletionAnimation : _showCompletionAnimation,
+            title: bonus ? l10n.bonusPuzzleCompleted : l10n.puzzleCompleted),
+      ],
+      )));
+    });
+    return Stack(children: [
+      Positioned.fill(child: IgnorePointer(ignoring: !started,
+        child: ImageFiltered(enabled: !started, imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+          child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+            child: LayoutBuilder(builder: (context, constraints) {
+              if (constraints.maxWidth > constraints.maxHeight * 1.35) {
+                return Row(children: [Expanded(child: board), const SizedBox(width: 10),
+                  Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown,
+                      child: SizedBox(width: constraints.maxWidth / 2 - 5, child: panel))))]);
+              }
+              return Column(children: [
+                if (!bonus) _buildPuzzleInfo(),
+                const SizedBox(height: 6), Expanded(child: board), const SizedBox(height: 6),
+                panel,
+              ]);
+            }),
+          ),
+        ),
+      )),
+      if (!started) Positioned.fill(child: bonus ? _buildBonusStartOverlay() : _buildStartOverlay()),
+    ]);
+  }
+
+  Widget _buildGameplayPanel({required bool bonus}) {
+    final l10n = AppLocalizations.of(context);
+    final hint = bonus ? _bonusHintSquare : _hintSquare;
+    final feedbackKind = bonus ? _bonusFeedbackKind : _feedbackKind;
+    final feedback = bonus ? _bonusFeedback : _feedback;
+    final feedbackText = feedback(l10n);
+    final hintUsed = bonus ? _bonusHintUsed || (_bonusPuzzle?.usedHint ?? false) : _usedHint;
+    final wrongVisible = _wrongMoveMessageVisible;
+    final duplicateStatus = feedbackText == l10n.yourTurnFindMove ||
+        feedbackText == l10n.correctMoveYourTurn ||
+        feedbackText == l10n.waitForOpponent ||
+        feedbackText == l10n.checkingMove;
+    final message = wrongVisible
+        ? (Localizations.localeOf(context).languageCode == 'tr'
+        ? l10n.wrongMove.replaceAll('i', 'İ').toUpperCase()
+        : l10n.wrongMove.toUpperCase())
+        : hint != null
+        ? l10n.hintMovePiece(hint)
+        : feedbackKind == _PuzzleFeedbackKind.wrong || duplicateStatus
+        ? '' : feedbackText;
+    final messageColor = wrongVisible ? const Color(0xFFFF5252)
+        : hint != null ? const Color(0xFFFFD369) : Colors.white70;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      _buildTurnStatus(bonus: bonus),
+      const SizedBox(height: 6),
+      Row(children: [
+        Expanded(child: _clockWidget(() => _buildMiniStatistic(
+            icon: Icons.timer_outlined, label: bonus ? l10n.remainingTime : l10n.time,
+            value: _formatTime(bonus ? _bonusRemainingSeconds : _elapsedSeconds),
+            color: bonus && _bonusRemainingSeconds <= 10 ? const Color(0xFFE69A91) : _primary))),
+        const SizedBox(width: 6),
+        Expanded(child: _buildMiniStatistic(icon: Icons.close_rounded, label: l10n.wrongMove,
+            value: '${bonus ? _bonusWrongMoves : _wrongMoves}', color: const Color(0xFFE69A91))),
+        const SizedBox(width: 6),
+        Expanded(child: SizedBox(height: 64, child: ElevatedButton(
+          onPressed: bonus ? (_canUseBonusHint ? _useBonusHint : null) : (_canUseHint ? _useHint : null),
+          style: ElevatedButton.styleFrom(backgroundColor: _secondary, foregroundColor: _background,
+              disabledBackgroundColor: hintUsed ? const Color(0xFF443B24) : null,
+              disabledForegroundColor: hintUsed ? const Color(0xFFFFD369) : null,
+              side: hintUsed ? const BorderSide(color: _secondary) : null,
+              padding: const EdgeInsets.symmetric(horizontal: 4), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const Icon(Icons.lightbulb_outline, size: 21),
+            Text(hintUsed ? l10n.hintUsed : l10n.getHint,
+                textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: hintUsed ? FontWeight.bold : FontWeight.normal)),
+          ]),
+        ))),
+      ]),
+      const SizedBox(height: 4),
+      SizedBox(
+        height: 42,
+        child: Semantics(
+          liveRegion: true,
+          child: Center(
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: wrongVisible ? 20 : hint != null ? 15 : 12,
+                fontWeight: wrongVisible || hint != null ? FontWeight.bold : FontWeight.normal,
+                color: messageColor,
+              ),
+            ),
+          ),
+        ),
+      ),
+      SizedBox(height: 26, child: Center(child: Text(
+          l10n.maximumScoreTip,
+          textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, color: _secondary)))),
+    ]);
   }
 
   Widget _buildBonusStartOverlay() {
@@ -2382,13 +2480,13 @@ class PuzzlePageState extends State<PuzzlePage> {
                 onPressed: _isBonusLoading ? null : _beginBonusPuzzle,
                 icon: _isBonusLoading
                     ? const SizedBox(
-                        width: 19,
-                        height: 19,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: _background,
-                        ),
-                      )
+                  width: 19,
+                  height: 19,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: _background,
+                  ),
+                )
                     : const Icon(Icons.play_arrow_rounded, size: 27),
                 label: Text(
                   _isBonusLoading
@@ -2433,61 +2531,15 @@ class PuzzlePageState extends State<PuzzlePage> {
     );
   }
 
-  Widget _buildBonusFeedback() {
-    final isWrong = _bonusFeedbackKind == _PuzzleFeedbackKind.wrong;
-    final color = isWrong ? const Color(0xFFE69A91) : _primary;
 
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isWrong ? Icons.close_rounded : Icons.info_outline,
-            color: color,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _bonusFeedback(AppLocalizations.of(context)),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBonusHintCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _secondary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.lightbulb, color: _secondary),
-          const SizedBox(width: 10),
-          Expanded(child: Text(AppLocalizations.of(context).hintStartSquare)),
-          Text(
-            _bonusHintSquare!,
-            style: const TextStyle(
-              color: _secondary,
-              fontWeight: FontWeight.bold,
-              fontSize: 18,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildBonusResultBody() {
+    if (_bonusSaveFailed) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(AppLocalizations.of(context).bonusResultSaveFailed),
+        TextButton(onPressed: () => _finishBonusPuzzle(generation: _puzzleGeneration), child: Text(AppLocalizations.of(context).retry)),
+      ]));
+    }
     final expired = _isBonusExpired;
 
     return SingleChildScrollView(
@@ -2642,7 +2694,7 @@ class PuzzlePageState extends State<PuzzlePage> {
             Text(
               _hasSubmitted
                   ? AppLocalizations.of(context)
-                        .dailyPuzzleAlreadySolvedDescription
+                  .dailyPuzzleAlreadySolvedDescription
                   : AppLocalizations.of(context).puzzleStartDescription,
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -2743,7 +2795,7 @@ class PuzzlePageState extends State<PuzzlePage> {
 
   Widget _buildPuzzleInfo() {
     return Container(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: _surface,
         borderRadius: BorderRadius.circular(18),
@@ -2814,279 +2866,14 @@ class PuzzlePageState extends State<PuzzlePage> {
     );
   }
 
-  Widget _buildTimerAndMistakes() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildMiniStatistic(
-            icon: Icons.timer_outlined,
-            label: AppLocalizations.of(context).time,
-            value: _formatTime(_elapsedSeconds),
-            color: _primary,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildMiniStatistic(
-            icon: Icons.close_rounded,
-            label: AppLocalizations.of(context).wrongMove,
-            value: '$_wrongMoves',
-            color: const Color(0xFFE69A91),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMiniStatistic({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(fontSize: 11, color: Colors.white54),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLiveScoreCard() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: _primary.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _primary.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: _primary.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(Icons.stars_rounded, color: _primary, size: 25),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppLocalizations.of(context).solutionScore,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  AppLocalizations.of(context).serverCalculatesScore,
-                  style: const TextStyle(fontSize: 11, color: Colors.white60),
-                ),
-              ],
-            ),
-          ),
-          const Text(
-            '—',
-            style: TextStyle(
-              fontSize: 27,
-              fontWeight: FontWeight.bold,
-              color: _primary,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFeedback() {
-    final isWrong = _feedbackKind == _PuzzleFeedbackKind.wrong;
-    final isSuccess = _feedbackKind == _PuzzleFeedbackKind.success;
-
-    final color = isWrong
-        ? const Color(0xFFE69A91)
-        : isSuccess
-        ? _primary
-        : _secondary;
-
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isWrong
-                ? Icons.close_rounded
-                : isSuccess
-                ? Icons.check_circle_outline
-                : Icons.info_outline,
-            color: color,
-            size: 23,
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Text(
-              _feedback(AppLocalizations.of(context)),
-              style: const TextStyle(fontSize: 13, height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHintCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _secondary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: _secondary.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.lightbulb, color: _secondary, size: 27),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppLocalizations.of(context).hint,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: _secondary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  AppLocalizations.of(context).hintStartSquare,
-                  style: const TextStyle(fontSize: 12, color: Colors.white70),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(
-              color: _secondary,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              _hintSquare!,
-              style: const TextStyle(
-                color: _background,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildControls() {
-    return Row(
-      children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: _isSubmitting ? null : _restartPuzzle,
-            icon: const Icon(Icons.restart_alt),
-            label: Text(AppLocalizations.of(context).refreshBoard),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white70,
-              side: const BorderSide(color: Colors.white24),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: _canUseHint ? _useHint : null,
-            icon: const Icon(Icons.lightbulb_outline),
-            label: Text(
-              _usedHint
-                  ? AppLocalizations.of(context).hintUsed
-                  : AppLocalizations.of(context).getHint,
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _secondary,
-              foregroundColor: _background,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              disabledBackgroundColor: _surface,
-              disabledForegroundColor: Colors.white38,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPuzzleStatistics() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.emoji_events_outlined, color: _secondary, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              AppLocalizations.of(context).maximumScoreTip,
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
-            ),
-          ),
-          if (_usedHint)
-            const Text(
-              '-250',
-              style: TextStyle(
-                color: Color(0xFFE69A91),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-        ],
-      ),
-    );
+  Widget _buildMiniStatistic({required IconData icon, required String label, required String value, required Color color}) {
+    return Container(height: 64, padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: _surface, borderRadius: BorderRadius.circular(12)),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: color, size: 17),
+          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white70)),
+        ]));
   }
 
   // ------------------------------------------------------------

@@ -10,6 +10,15 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get playingWhite => 'Vous jouez les blancs';
+
+  @override
+  String get playingBlack => 'Vous jouez les noirs';
+
+  @override
+  String get checkingMove => 'Vérification en cours…';
+
+  @override
   String get appName => 'Checkrix';
 
   @override
@@ -2166,4 +2175,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get apiAuthenticationFailed =>
       'Ta session n\'a pas pu être authentifiée. Réessaie.';
+
+  @override
+  String get accountSecurity => 'Compte et sécurité';
+
+  @override
+  String get accountManagement => 'Gestion du compte';
 }

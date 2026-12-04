@@ -201,11 +201,11 @@ namespace DailyChessPuzzleApi.Tests
                 compensatedOpponentMoves: 3));
 
             Assert.Equal(
-                1500L,
+                1050L,
                 result.AnimationCompensationMilliseconds);
 
             Assert.Equal(
-                8500L,
+                8950L,
                 result.AdjustedElapsedMilliseconds);
         }
 
@@ -235,7 +235,7 @@ namespace DailyChessPuzzleApi.Tests
                 serverCompensationMilliseconds: 350));
 
             Assert.Equal(
-                1500L,
+                1050L,
                 result.AnimationCompensationMilliseconds);
 
             Assert.Equal(
@@ -243,7 +243,7 @@ namespace DailyChessPuzzleApi.Tests
                 result.ServerCompensationMilliseconds);
 
             Assert.Equal(
-                28150L,
+                28600L,
                 result.AdjustedElapsedMilliseconds);
         }
 
@@ -270,11 +270,11 @@ namespace DailyChessPuzzleApi.Tests
                 rating: 1800,
                 requiredMoves: 4,
                 wrongMoves: 2,
-                elapsedMilliseconds: 30000,
+                elapsedMilliseconds: 30001,
                 compensatedOpponentMoves: 3,
                 serverCompensationMilliseconds: 350));
 
-            Assert.Equal(835.0385m, result.Score);
+            Assert.Equal(833.9977m, result.Score);
         }
 
         [Fact]

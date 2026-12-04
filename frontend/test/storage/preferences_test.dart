@@ -1,3 +1,4 @@
+import 'package:daily_chess_puzzle/core/storage/client_id_storage.dart';
 import 'package:daily_chess_puzzle/core/storage/country_preference_storage.dart';
 import 'package:daily_chess_puzzle/core/storage/language_preference_storage.dart';
 import 'package:daily_chess_puzzle/providers/locale_provider.dart';
@@ -8,6 +9,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test(
+    'Guest identity repairs an empty value and survives a new storage instance',
+    () async {
+      SharedPreferences.setMockInitialValues({'client_id': ''});
+      final id = await ClientIdStorage().getClientId();
+      expect(id, matches(RegExp(r'^[0-9a-f-]{36}$')));
+      expect(await ClientIdStorage().getClientId(), id);
+    },
+  );
 
   test('country preference normalizes saved codes and clears', () async {
     final storage = CountryPreferenceStorage();

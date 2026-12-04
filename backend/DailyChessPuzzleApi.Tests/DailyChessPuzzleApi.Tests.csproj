@@ -22,5 +22,6 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\DailyChessPuzzleApi\DailyChessPuzzleApi.csproj" />
+		<ProjectReference Include="..\DailyChessPuzzle.DataImporter\DailyChessPuzzle.DataImporter.csproj" Aliases="importer" />
 	</ItemGroup>
 </Project>
