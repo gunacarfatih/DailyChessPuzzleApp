@@ -28,6 +28,7 @@ dependencies:
   google_sign_in: ^7.2.0
   signalr_netcore: ^1.4.4
   provider: ^6.1.5+1
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
@@ -51,7 +52,7 @@ flutter:
   assets:
     - assets/branding/app_icon.png
     - assets/branding/splash_screen.png
-    - assets/branding/checkrix_logo.png
+    - assets/branding/checkrix_mark.svg
     - licenses/UNICODE-CLDR-LICENSE.txt
 
 flutter_native_splash:

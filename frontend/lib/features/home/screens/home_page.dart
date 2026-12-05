@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/localization/api_error_localizer.dart';
 import '../../../core/localization/app_formatters.dart';
+import '../../../core/widgets/checkrix_logo.dart';
 
 import '../../../providers/auth_provider.dart';
 import '../../../providers/leaderboard_provider.dart';
@@ -139,16 +140,9 @@ class HomePageState extends State<HomePage> {
       appBar: AppBar(
         centerTitle: false,
         toolbarHeight: 72,
-        title: Align(
+        title: const Align(
           alignment: Alignment.centerLeft,
-          child: Image.asset(
-            'assets/branding/checkrix_logo.png',
-            height: 56,
-            width: 180,
-            fit: BoxFit.contain,
-            alignment: Alignment.centerLeft,
-            semanticLabel: 'Checkrix',
-          ),
+          child: CheckrixLogo(),
         ),
         actions: [
           IconButton(

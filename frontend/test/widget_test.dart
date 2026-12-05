@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'package:daily_chess_puzzle/main.dart';
 import 'package:daily_chess_puzzle/core/constants/api_constants.dart';
+import 'package:daily_chess_puzzle/core/widgets/checkrix_logo.dart';
 import 'package:daily_chess_puzzle/core/network/api_client.dart';
 import 'package:daily_chess_puzzle/core/services/leaderboard_signalr_service.dart';
 import 'package:daily_chess_puzzle/providers/auth_provider.dart';
@@ -204,6 +205,13 @@ void main() {
 
     // Ana ekran kontrolü.
     expect(find.byType(MainNavigationPage), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(CheckrixLogo),
+      ),
+      findsOneWidget,
+    );
 
     expect(find.byType(SplashPage), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
