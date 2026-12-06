@@ -11,6 +11,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'dotnet-tools.json'
       - '.github/workflows/backend-ci.yml'
       - '.github/workflows/backend-cd.yml'
 
@@ -21,6 +22,7 @@ on:
     paths:
       - 'backend/**'
       - 'frontend/**'
+      - 'dotnet-tools.json'
       - '.github/workflows/backend-ci.yml'
       - '.github/workflows/backend-cd.yml'
 
@@ -55,8 +57,10 @@ jobs:
 
       redis:
         image: redis:7-alpine
+
         ports:
           - 6379:6379
+
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -86,6 +90,9 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore backend/DailyChessPuzzleApi.Tests/DailyChessPuzzleApi.Tests.csproj
 
+      - name: Restore .NET tools
+        run: dotnet tool restore
+
       - name: Build backend
         run: >
           dotnet build
@@ -110,11 +117,81 @@ jobs:
           path: TestResults/
           retention-days: 14
 
+      - name: Generate expected migration list
+        shell: bash
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+
+          if [[ ! "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Invalid commit SHA."
+            exit 1
+          fi
+
+          mkdir -p deployment-artifacts
+
+          JSON_FILE="deployment-artifacts/migrations.json"
+          MIGRATIONS_FILE="deployment-artifacts/$COMMIT_SHA.txt"
+
+          dotnet tool run dotnet-ef migrations list \
+            --project backend/DailyChessPuzzleApi/DailyChessPuzzleApi.csproj \
+            --startup-project backend/DailyChessPuzzleApi/DailyChessPuzzleApi.csproj \
+            --configuration Release \
+            --no-build \
+            --no-connect \
+            --json \
+            > "$JSON_FILE"
+
+          if ! jq -e '
+            type == "array" and
+            length > 0 and
+            all(.[];
+              (.id | type == "string") and
+              (.id | test("^[0-9]{14}_[A-Za-z0-9_]+$"))
+            )
+          ' "$JSON_FILE" > /dev/null; then
+            echo "Invalid EF Core migration output."
+            exit 1
+          fi
+
+          jq -r '.[].id' "$JSON_FILE" > "$MIGRATIONS_FILE"
+
+          if [[ ! -s "$MIGRATIONS_FILE" ]]; then
+            echo "Migration list is empty."
+            exit 1
+          fi
+
+          if grep -qvE '^[0-9]{14}_[A-Za-z0-9_]+$' "$MIGRATIONS_FILE"; then
+            echo "Invalid migration identifier."
+            exit 1
+          fi
+
+          if ! sort -c -u "$MIGRATIONS_FILE"; then
+            echo "Migration list is unsorted or contains duplicates."
+            exit 1
+          fi
+
+          echo "Commit SHA: $COMMIT_SHA"
+          echo "Migration count: $(wc -l < "$MIGRATIONS_FILE")"
+          echo "Expected migrations:"
+          cat "$MIGRATIONS_FILE"
+
+      - name: Upload expected migration list
+        uses: actions/upload-artifact@v4
+        with:
+          name: expected-migrations-${{ github.sha }}
+          path: deployment-artifacts/${{ github.sha }}.txt
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Build Docker image
         run: docker build -t dailychess-api:ci ./backend
 
   publish-image:
     name: Publish ARM64 Docker Image
+
     needs:
       - build-and-test
       - flutter-checks
@@ -160,6 +237,7 @@ jobs:
     name: Analyze and Test Flutter
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
