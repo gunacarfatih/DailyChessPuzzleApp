@@ -2,6 +2,14 @@
 name: Backend CD
 
 on:
+  workflow_run:
+    workflows:
+      - Backend CI
+    types:
+      - completed
+    branches:
+      - main
+
   workflow_dispatch:
     inputs:
       commit_sha:
@@ -18,19 +26,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy Backend to Production
+  validate:
+    name: Validate Deployment
 
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository
+        )
+      )
 
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+
+    outputs:
+      commit_sha: ${{ steps.validate-sha.outputs.commit_sha }}
 
     steps:
       - name: Validate commit SHA
+        id: validate-sha
         shell: bash
         env:
-          COMMIT_SHA: ${{ inputs.commit_sha }}
+          COMMIT_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.commit_sha }}
         run: |
           set -euo pipefail
 
@@ -39,13 +61,14 @@ jobs:
             exit 1
           fi
 
-          echo "Commit SHA validated."
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+          echo "Commit SHA validated: $COMMIT_SHA"
 
       - name: Verify successful CI run
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT_SHA: ${{ inputs.commit_sha }}
+          COMMIT_SHA: ${{ steps.validate-sha.outputs.commit_sha }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -77,6 +100,11 @@ jobs:
             )
             and
             any(
+              .name == "Analyze and Test Flutter"
+              and .conclusion == "success"
+            )
+            and
+            any(
               .name == "Publish ARM64 Docker Image"
               and .conclusion == "success"
             )
@@ -85,8 +113,21 @@ jobs:
             exit 1
           fi
 
-          echo "Build, tests and image publishing verified."
+          echo "Backend, Flutter and image publishing verified."
 
+  deploy:
+    name: Deploy Backend to Production
+    needs: validate
+
+    if: github.ref == 'refs/heads/main'
+
+    environment:
+      name: production
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
       - name: Configure SSH
         shell: bash
         env:
@@ -114,7 +155,7 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          COMMIT_SHA: ${{ inputs.commit_sha }}
+          COMMIT_SHA: ${{ needs.validate.outputs.commit_sha }}
         run: |
           set -euo pipefail
 

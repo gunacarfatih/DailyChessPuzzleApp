@@ -38,6 +38,7 @@ secrets.json
 # ==========================================
 
 **/.dart_tool/
+**/.widget_preview/
 **/build/
 **/coverage/
 **/.flutter-plugins

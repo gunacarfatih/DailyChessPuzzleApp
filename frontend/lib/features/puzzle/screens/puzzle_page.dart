@@ -162,12 +162,12 @@ class PuzzlePageState extends State<PuzzlePage> {
   bool _playingReply = false;
   bool _bonusSaveFailed = false;
   final _clockTick = ValueNotifier<int>(0);
-  String? _wrongMoveUci;
+  Square? _wrongMoveTarget;
   bool _wrongMoveMessageVisible = false;
-  Timer? _wrongMoveTimer;
   Timer? _wrongMoveMessageTimer;
-  static const _wrongMoveMessageDuration = Duration(seconds: 2);
-  static const _wrongMoveDuration = Duration(milliseconds: 400);
+  static const _wrongMoveMessageDuration = Duration(milliseconds: 1000);
+  static const _wrongMoveDuration = Duration(milliseconds: 200);
+  static const _playerMoveDuration = Duration(milliseconds: 150);
   static const _wrongMoveColor = Color(0xFFD32F2F);
 
   Timer? _timer;
@@ -352,17 +352,14 @@ class PuzzlePageState extends State<PuzzlePage> {
   // ------------------------------------------------------------
 
   void _clearWrongMoveHighlight() {
-    _wrongMoveTimer?.cancel();
-    _wrongMoveTimer = null;
-
     _wrongMoveMessageTimer?.cancel();
     _wrongMoveMessageTimer = null;
 
-    _wrongMoveUci = null;
+    _wrongMoveTarget = null;
     _wrongMoveMessageVisible = false;
   }
 
-  void _showWrongMoveHighlight(Move move) {
+  void _showWrongMoveHighlight(Square target) {
     if (!mounted) return;
 
     _clearWrongMoveHighlight();
@@ -372,17 +369,8 @@ class PuzzlePageState extends State<PuzzlePage> {
     if (!_isCurrentGeneration(generation)) return;
 
     setState(() {
-      _wrongMoveUci = move.uci;
+      _wrongMoveTarget = target;
       _wrongMoveMessageVisible = true;
-    });
-
-    _wrongMoveTimer = Timer(_wrongMoveDuration, () {
-      if (!_isCurrentGeneration(generation)) return;
-
-      setState(() {
-        _wrongMoveUci = null;
-        _wrongMoveTimer = null;
-      });
     });
 
     _wrongMoveMessageTimer = Timer(_wrongMoveMessageDuration, () {
@@ -396,35 +384,17 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   Widget _buildWrongMoveHighlight(double boardSize, Side orientation) {
-    final uci = _wrongMoveUci;
-    if (uci == null || uci.length < 4) return const SizedBox.shrink();
-    final squareSize = boardSize / 8;
-    final squares = {uci.substring(0, 2), uci.substring(2, 4)};
-    return Positioned.fill(
+    final target = _wrongMoveTarget;
+    if (target == null) return const SizedBox.shrink();
+    final size = boardSize / 8;
+    final white = orientation == Side.white;
+    return Positioned(
+      left: size * (white ? target.file : 7 - target.file),
+      top: size * (white ? 7 - target.rank : target.rank),
+      width: size,
+      height: size,
       child: IgnorePointer(
-        child: Stack(
-          children: [
-            for (final square in squares)
-              if (RegExp(r'^[a-h][1-8]$').hasMatch(square))
-                Positioned(
-                  left:
-                  squareSize *
-                      (orientation == Side.white
-                          ? square.codeUnitAt(0) - 97
-                          : 104 - square.codeUnitAt(0)),
-                  top:
-                  squareSize *
-                      (orientation == Side.white
-                          ? 8 - int.parse(square[1])
-                          : int.parse(square[1]) - 1),
-                  width: squareSize,
-                  height: squareSize,
-                  child: ColoredBox(
-                    color: _wrongMoveColor.withValues(alpha: 0.55),
-                  ),
-                ),
-          ],
-        ),
+        child: ColoredBox(color: _wrongMoveColor.withValues(alpha: 0.55)),
       ),
     );
   }
@@ -484,7 +454,7 @@ class PuzzlePageState extends State<PuzzlePage> {
           : l10n.puzzleCompleted;
     } else if (!started) {
       status = l10n.startPuzzle;
-    } else if (busy && !_playingReply) {
+    } else if (busy && !_playingReply && !_wrongMoveMessageVisible) {
       status = l10n.checkingMove;
     } else if (_playingReply || position?.turn != side) {
       status = l10n.waitForOpponent;
@@ -1024,13 +994,68 @@ class PuzzlePageState extends State<PuzzlePage> {
     );
   }
 
+  // Only the controller displays this speculative FEN. Session positions and
+  // move indices advance exclusively from the server's playedMoves.
+  Future<void> _previewMove(Position position, Move move) {
+    if (move case NormalMove(:final from, promotion: final role?)) {
+      // Chessground translates matching piece roles between two FENs.
+      _stagePromotion(position, from, Piece(color: position.turn, role: role));
+    }
+    _displayPreview(position.play(move));
+    return Future<void>.delayed(_playerMoveDuration);
+  }
+
+  void _displayPreview(Position position, {bool animate = true}) {
+    _controller!.updatePosition(
+      GameData(
+        fen: position.fen,
+        playerSide: PlayerSide.none,
+        sideToMove: position.turn,
+        validMoves: const {},
+      ),
+      animate: animate,
+      resetPremove: true,
+    );
+  }
+
+  void _stagePromotion(Position position, Square square, Piece piece) {
+    final board = position.board.setPieceAt(square, piece);
+    _displayPreview(position.copyWith(board: board), animate: false);
+  }
+
+  Future<void> _returnWrongMove(
+    Position position,
+    Move move,
+    Future<void> arrival,
+    int generation,
+  ) async {
+    await arrival;
+    if (!_isCurrentGeneration(generation)) return;
+    final normal = move as NormalMove;
+    // Castling can be encoded as a king move to its own rook's square.
+    final target = position.board.roleAt(normal.from) == Role.king
+        ? position.play(move).board.kingOf(position.turn)!
+        : normal.to;
+    _showWrongMoveHighlight(target);
+    await Future<void>.delayed(_wrongMoveDuration);
+    if (!_isCurrentGeneration(generation)) return;
+    setState(() => _wrongMoveTarget = null);
+    if (normal.promotion != null) {
+      _stagePromotion(position.play(move), normal.to, position.board.pieceAt(normal.from)!);
+    }
+    final game = _isBonusMode ? _buildBonusGame(position) : _buildGame(position);
+    _controller!.updatePosition(game, resetPremove: true);
+    await Future<void>.delayed(_playerMoveDuration);
+  }
+
   Future<void> _onMove(Move move, {bool? viaDragAndDrop}) async {
     if (_isBonusMode) {
       await _onBonusMove(move);
       return;
     }
 
-    if (!_hasStarted || _isSolved || _isLoading || _isSubmitting) {
+    if (_isSubmitting) return;
+    if (!_hasStarted || _isSolved || _isLoading) {
       _restoreBoard();
       return;
     }
@@ -1044,10 +1069,10 @@ class PuzzlePageState extends State<PuzzlePage> {
       return;
     }
 
-    await _submitDailyMove(move);
+    await _submitDailyMove(position, move);
   }
 
-  Future<void> _submitDailyMove(Move move) async {
+  Future<void> _submitDailyMove(Position position, Move move) async {
     final sessionId = _sessionId;
 
     if (_isSubmitting || !_hasStarted || _isSolved || sessionId == null) {
@@ -1066,6 +1091,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     });
 
     try {
+      final arrival = _previewMove(position, move);
       final clientId = await _clientIdStorage.getClientId();
 
       if (!_isCurrentGeneration(generation)) return;
@@ -1127,6 +1153,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       final oldMoveCount = _nextMoveIndex;
 
       if (playedMoves.length <= oldMoveCount && serverCompleted) {
+        _restoreBoard();
         _wrongMoves = serverWrongMoves;
         _usedHint = serverUsedHint;
         await _finishPuzzle(data, generation: generation);
@@ -1135,15 +1162,19 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (playedMoves.length <= oldMoveCount) {
         final wrong = serverWrongMoves > _wrongMoves;
         setState(() {
-          _isSubmitting = false;
           _wrongMoves = serverWrongMoves;
           _usedHint = serverUsedHint;
           _feedbackKind = wrong ? _PuzzleFeedbackKind.wrong : _PuzzleFeedbackKind.info;
           _feedback = (l10n) => wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
         });
 
-        _restoreBoard();
-        if (wrong) _showWrongMoveHighlight(move);
+        if (wrong) {
+          await _returnWrongMove(position, move, arrival, generation);
+          if (!_isCurrentGeneration(generation)) return;
+        } else {
+          _restoreBoard();
+        }
+        setState(() => _isSubmitting = false);
         return;
       }
 
@@ -1178,6 +1209,9 @@ class PuzzlePageState extends State<PuzzlePage> {
         await Future.delayed(_opponentAnimationDelay);
         if (!_isCurrentGeneration(generation)) return;
         _playingReply = false;
+      } else {
+        await arrival;
+        if (!_isCurrentGeneration(generation)) return;
       }
       _nextMoveIndex = serverMoveIndex > 0 ? serverMoveIndex : playedMoves.length;
       _hintSquare = data.hintSquare;
@@ -1685,6 +1719,12 @@ class PuzzlePageState extends State<PuzzlePage> {
       }
 
       if (_bonusRemainingSeconds <= 1) {
+        // Let the in-flight response settle before reconciling expiry.
+        if (_isBonusLoading) {
+          _bonusRemainingSeconds = 0;
+          _clockTick.value++;
+          return;
+        }
         _bonusTimer?.cancel();
 
         setState(() {
@@ -1762,11 +1802,10 @@ class PuzzlePageState extends State<PuzzlePage> {
   }
 
   Future<void> _onBonusMove(Move move) async {
+    if (_isBonusLoading || _isBonusSubmitting) return;
     if (!_isAuthenticated ||
         !_isBonusMode ||
         !_isBonusStarted ||
-        _isBonusLoading ||
-        _isBonusSubmitting ||
         _isBonusCompleted ||
         _isBonusExpired ||
         _bonusRemainingSeconds <= 0) {
@@ -1796,6 +1835,7 @@ class PuzzlePageState extends State<PuzzlePage> {
     });
 
     try {
+      final arrival = _previewMove(position, move);
       final response = await _sendOperation(
         'bonus:$generation:move:$expectedMoveIndex:${move.uci}',
         generation,
@@ -1861,6 +1901,7 @@ class PuzzlePageState extends State<PuzzlePage> {
       final oldMoveCount = _bonusNextMoveIndex;
 
       if (serverExpired || (serverCompleted && playedMoves.length <= oldMoveCount)) {
+        _restoreBonusBoard();
         setState(() {
           _isBonusLoading = false;
           _isBonusExpired = serverExpired;
@@ -1873,21 +1914,18 @@ class PuzzlePageState extends State<PuzzlePage> {
       if (playedMoves.length <= oldMoveCount) {
         final wrong = serverWrongMoves > _bonusWrongMoves;
         setState(() {
-          _isBonusLoading = false;
           _bonusWrongMoves = serverWrongMoves;
           _bonusFeedbackKind = wrong ? _PuzzleFeedbackKind.wrong : _PuzzleFeedbackKind.info;
           _bonusFeedback = (l10n) => wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
         });
 
-        _restoreBonusBoard();
-        if (wrong && _isBonusMode &&
-            !_isBonusExpired &&
-            !_isBonusCompleted &&
-            !serverExpired &&
-            !serverCompleted &&
-            _bonusRemainingSeconds > 0) {
-          _showWrongMoveHighlight(move);
+        if (wrong && _bonusRemainingSeconds > 0) {
+          await _returnWrongMove(position, move, arrival, generation);
+          if (!_isCurrentGeneration(generation)) return;
+        } else {
+          _restoreBonusBoard();
         }
+        setState(() => _isBonusLoading = false);
         return;
       }
 
@@ -1921,6 +1959,9 @@ class PuzzlePageState extends State<PuzzlePage> {
         await Future.delayed(_opponentAnimationDelay);
         if (!_isCurrentGeneration(generation)) return;
         _playingReply = false;
+      } else {
+        await arrival;
+        if (!_isCurrentGeneration(generation)) return;
       }
       _bonusNextMoveIndex = serverMoveIndex > 0 ? serverMoveIndex : playedMoves.length;
       _bonusHintSquare = null;
@@ -2314,6 +2355,9 @@ class PuzzlePageState extends State<PuzzlePage> {
               controller: _controller!,
               size: size,
               orientation: side,
+              settings: _playingReply
+                  ? const ChessboardSettings()
+                  : const ChessboardSettings(animationDuration: _playerMoveDuration),
               onMove: _onMove,
             ),
           ),
