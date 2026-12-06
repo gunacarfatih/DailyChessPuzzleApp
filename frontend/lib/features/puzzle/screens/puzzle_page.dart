@@ -165,7 +165,7 @@ class PuzzlePageState extends State<PuzzlePage> {
   Square? _wrongMoveTarget;
   bool _wrongMoveMessageVisible = false;
   Timer? _wrongMoveMessageTimer;
-  static const _wrongMoveMessageDuration = Duration(seconds: 2);
+  static const _wrongMoveMessageDuration = Duration(milliseconds: 1000);
   static const _wrongMoveDuration = Duration(milliseconds: 200);
   static const _playerMoveDuration = Duration(milliseconds: 150);
   static const _wrongMoveColor = Color(0xFFD32F2F);
