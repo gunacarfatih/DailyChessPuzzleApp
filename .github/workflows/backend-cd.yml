@@ -46,6 +46,7 @@ jobs:
 
     outputs:
       commit_sha: ${{ steps.validate-sha.outputs.commit_sha }}
+      ci_run_id: ${{ steps.verify-ci.outputs.ci_run_id }}
 
     steps:
       - name: Validate commit SHA
@@ -65,29 +66,52 @@ jobs:
           echo "Commit SHA validated: $COMMIT_SHA"
 
       - name: Verify successful CI run
+        id: verify-ci
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_SHA: ${{ steps.validate-sha.outputs.commit_sha }}
           REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
 
-          RUN_ID=$(gh api \
-            --method GET \
-            "repos/$REPOSITORY/actions/workflows/backend-ci.yml/runs" \
-            -f branch="main" \
-            -f head_sha="$COMMIT_SHA" \
-            -f event="push" \
-            -f status="success" \
-            --jq '.workflow_runs[0].id // empty')
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            RUN_ID="$TRIGGER_RUN_ID"
+          else
+            RUN_ID=$(gh api \
+              --method GET \
+              "repos/$REPOSITORY/actions/workflows/backend-ci.yml/runs" \
+              -f branch="main" \
+              -f head_sha="$COMMIT_SHA" \
+              -f event="push" \
+              -f status="success" \
+              --jq '.workflow_runs[0].id // empty')
+          fi
 
-          if [[ -z "$RUN_ID" ]]; then
-            echo "No successful CI run found for this commit."
+          if [[ ! "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "No valid successful CI run found."
             exit 1
           fi
 
-          echo "Successful CI run found: $RUN_ID"
+          RUN=$(gh api \
+            "repos/$REPOSITORY/actions/runs/$RUN_ID")
+
+          if ! printf '%s\n' "$RUN" | jq -e \
+            --arg sha "$COMMIT_SHA" \
+            --arg repo "$REPOSITORY" '
+              .head_sha == $sha and
+              .head_branch == "main" and
+              .event == "push" and
+              .status == "completed" and
+              .conclusion == "success" and
+              .head_repository.full_name == $repo and
+              .path == ".github/workflows/backend-ci.yml"
+            ' > /dev/null; then
+            echo "CI run validation failed."
+            exit 1
+          fi
 
           JOBS=$(gh api --paginate \
             "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs")
@@ -113,7 +137,40 @@ jobs:
             exit 1
           fi
 
-          echo "Backend, Flutter and image publishing verified."
+          echo "ci_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Successful CI run verified: $RUN_ID"
+
+      - name: Verify migration artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ steps.validate-sha.outputs.commit_sha }}
+          CI_RUN_ID: ${{ steps.verify-ci.outputs.ci_run_id }}
+        run: |
+          set -euo pipefail
+
+          ARTIFACT_NAME="expected-migrations-$COMMIT_SHA"
+
+          ARTIFACTS=$(gh api --paginate \
+            "repos/$REPOSITORY/actions/runs/$CI_RUN_ID/artifacts")
+
+          if ! printf '%s\n' "$ARTIFACTS" | jq -es \
+            --arg name "$ARTIFACT_NAME" '
+              [
+                .[].artifacts[] |
+                select(
+                  .name == $name and
+                  .expired == false and
+                  .size_in_bytes > 0
+                )
+              ] | length == 1
+            ' > /dev/null; then
+            echo "Expected migration artifact is missing, expired or invalid."
+            exit 1
+          fi
+
+          echo "Migration artifact verified: $ARTIFACT_NAME"
 
   deploy:
     name: Deploy Backend to Production
@@ -128,6 +185,71 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      - name: Download expected migration list
+        uses: actions/download-artifact@v4
+        with:
+          name: expected-migrations-${{ needs.validate.outputs.commit_sha }}
+          path: deployment-artifacts
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.validate.outputs.ci_run_id }}
+
+      - name: Validate expected migration list
+        shell: bash
+        env:
+          COMMIT_SHA: ${{ needs.validate.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+
+          if [[ ! "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Invalid commit SHA."
+            exit 1
+          fi
+
+          MIGRATIONS_FILE="deployment-artifacts/$COMMIT_SHA.txt"
+
+          if [[ ! -f "$MIGRATIONS_FILE" ||
+                -L "$MIGRATIONS_FILE" ||
+                ! -s "$MIGRATIONS_FILE" ]]; then
+            echo "Expected migration file is missing or invalid."
+            exit 1
+          fi
+
+          FILE_SIZE=$(stat -c '%s' "$MIGRATIONS_FILE")
+
+          if (( FILE_SIZE > 1048576 )); then
+            echo "Migration file exceeds the allowed size."
+            exit 1
+          fi
+
+          python3 - "$MIGRATIONS_FILE" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          data = pathlib.Path(sys.argv[1]).read_bytes()
+
+          if not data.endswith(b"\n"):
+              sys.exit("Migration file must end with a newline.")
+
+          lines = data[:-1].split(b"\n")
+
+          if not all(
+              re.fullmatch(rb"[0-9]{14}_[A-Za-z0-9_]+", line)
+              for line in lines
+          ):
+              sys.exit("Invalid migration identifier.")
+
+          if lines != sorted(set(lines)):
+              sys.exit("Migration list is unsorted or contains duplicates.")
+
+          print(f"Validated migration count: {len(lines)}")
+          PY
+
+          echo "Migration file validated successfully."
+          sha256sum "$MIGRATIONS_FILE"
+
       - name: Configure SSH
         shell: bash
         env:
@@ -159,6 +281,8 @@ jobs:
         run: |
           set -euo pipefail
 
+          MIGRATIONS_FILE="deployment-artifacts/$COMMIT_SHA.txt"
+
           ssh \
             -i "$HOME/.ssh/dailychess_deploy" \
             -o IdentitiesOnly=yes \
@@ -170,7 +294,8 @@ jobs:
             -o ServerAliveCountMax=3 \
             -T \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "deploy $COMMIT_SHA"
+            "deploy $COMMIT_SHA" \
+            < "$MIGRATIONS_FILE"
 
       - name: Cleanup SSH credentials
         if: always()
