@@ -235,5 +235,15 @@ internal sealed class TestWebApplicationFactory
 
             return Task.CompletedTask;
         }
+
+        public Task SendAccountDeletionCodeAsync(
+            string email,
+            string code,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return Task.CompletedTask;
+        }
     }
 }

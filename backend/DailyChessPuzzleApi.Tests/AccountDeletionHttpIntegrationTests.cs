@@ -40,21 +40,60 @@ public sealed class AccountDeletionHttpIntegrationTests
     }
 
     [PostgresFact]
-    public async Task Password_account_requires_password_even_with_google_token()
+    public async Task Password_account_requires_password_even_with_otp()
     {
-        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
+        await using var database =
+            await PostgresTestDatabase.CreateMigratedAsync();
+
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
-        var login = await SeedLoginAsync(database, factory, linkedGoogle: true);
-        using var missing = await DeleteAsync(client, login.AccessToken, new { });
-        await AssertErrorAsync(missing, HttpStatusCode.BadRequest, "CURRENT_PASSWORD_REQUIRED");
-        using var bypass = await DeleteAsync(client, login.AccessToken, new { googleIdToken = "not-a-valid-token" });
-        await AssertErrorAsync(bypass, HttpStatusCode.BadRequest, "CURRENT_PASSWORD_REQUIRED");
-        using var wrong = await DeleteAsync(client, login.AccessToken, new { currentPassword = "wrong", googleIdToken = "not-a-valid-token" });
-        await AssertErrorAsync(wrong, HttpStatusCode.Forbidden, "INVALID_CURRENT_PASSWORD");
+
+        var login = await SeedLoginAsync(
+            database,
+            factory,
+            linkedGoogle: true);
+
+        using var missing = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new { });
+
+        await AssertErrorAsync(
+            missing,
+            HttpStatusCode.BadRequest,
+            "CURRENT_PASSWORD_REQUIRED");
+
+        using var bypass = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new { verificationCode = "123456" });
+
+        await AssertErrorAsync(
+            bypass,
+            HttpStatusCode.BadRequest,
+            "CURRENT_PASSWORD_REQUIRED");
+
+        using var wrong = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new
+            {
+                currentPassword = "wrong",
+                verificationCode = "123456"
+            });
+
+        await AssertErrorAsync(
+            wrong,
+            HttpStatusCode.Forbidden,
+            "INVALID_CURRENT_PASSWORD");
+
         await using var context = database.CreateContext();
-        Assert.True(await context.Users.AnyAsync(x => x.Id == login.UserId));
-        Assert.True(await context.RefreshTokens.AnyAsync(x => x.UserId == login.UserId));
+
+        Assert.True(await context.Users
+            .AnyAsync(x => x.Id == login.UserId));
+
+        Assert.True(await context.RefreshTokens
+            .AnyAsync(x => x.UserId == login.UserId));
     }
 
     [PostgresFact]
@@ -116,38 +155,77 @@ public sealed class AccountDeletionHttpIntegrationTests
 
 
     [PostgresFact]
-    public async Task Google_only_deletion_requires_matching_recent_authentication()
+    public async Task Google_only_deletion_requires_email_verification_code()
     {
-        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
+        await using var database =
+            await PostgresTestDatabase.CreateMigratedAsync();
+
         using var root = new TestWebApplicationFactory(database);
+
         using var factory = root.WithWebHostBuilder(builder =>
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IGoogleTokenValidator>();
-                services.AddSingleton<IGoogleTokenValidator>(new DeletionGoogleValidator());
+
+                services.AddSingleton<IGoogleTokenValidator>(
+                    new DeletionGoogleValidator());
             }));
+
         using var client = factory.CreateClient();
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var valid = GoogleProof("owner", now);
-        await using var scope = factory.Services.CreateAsyncScope();
-        var login = await scope.ServiceProvider.GetRequiredService<IAuthService>()
-            .GoogleLoginAsync(new GoogleLoginRequest { IdToken = valid }, CancellationToken.None);
+
+        var valid = GoogleProof("owner", null);
+
+        await using var scope =
+            factory.Services.CreateAsyncScope();
+
+        var login = await scope.ServiceProvider
+            .GetRequiredService<IAuthService>()
+            .GoogleLoginAsync(
+                new GoogleLoginRequest
+                {
+                    IdToken = valid
+                },
+                CancellationToken.None);
+
         Assert.False(login.HasPassword);
 
-        using var missing = await DeleteAsync(client, login.AccessToken, new { currentPassword = Password });
-        await AssertErrorAsync(missing, HttpStatusCode.BadRequest, "GOOGLE_REAUTH_REQUIRED");
-        using var mismatch = await DeleteAsync(client, login.AccessToken, new { googleIdToken = GoogleProof("other", now) });
-        await AssertErrorAsync(mismatch, HttpStatusCode.Forbidden, "GOOGLE_ACCOUNT_MISMATCH");
-        using var stale = await DeleteAsync(client, login.AccessToken, new { googleIdToken = GoogleProof("owner", now - 600) });
-        await AssertErrorAsync(stale, HttpStatusCode.Forbidden, "GOOGLE_REAUTH_REQUIRED");
-        using var noTime = await DeleteAsync(client, login.AccessToken, new { googleIdToken = GoogleProof("owner", null) });
-        await AssertErrorAsync(noTime, HttpStatusCode.Forbidden, "GOOGLE_REAUTH_REQUIRED");
-        await using (var context = database.CreateContext())
-            Assert.True(await context.Users.AnyAsync(x => x.Id == login.UserId));
-        using var deleted = await DeleteAsync(client, login.AccessToken, new { googleIdToken = GoogleProof("owner", DateTimeOffset.UtcNow.ToUnixTimeSeconds()) });
-        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
-        await using (var context = database.CreateContext())
-            Assert.False(await context.Users.AnyAsync(x => x.Id == login.UserId));
+        using var missing = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new { });
+
+        await AssertErrorAsync(
+            missing,
+            HttpStatusCode.BadRequest,
+            "ACCOUNT_DELETION_CODE_REQUIRED");
+
+        using var passwordOnly = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new { currentPassword = Password });
+
+        await AssertErrorAsync(
+            passwordOnly,
+            HttpStatusCode.BadRequest,
+            "ACCOUNT_DELETION_CODE_REQUIRED");
+
+        using var oldGoogleProof = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new { googleIdToken = valid });
+
+        await AssertErrorAsync(
+            oldGoogleProof,
+            HttpStatusCode.BadRequest,
+            "ACCOUNT_DELETION_CODE_REQUIRED");
+
+        await using var context = database.CreateContext();
+
+        Assert.True(await context.Users
+            .AnyAsync(x => x.Id == login.UserId));
+
+        Assert.True(await context.RefreshTokens
+            .AnyAsync(x => x.UserId == login.UserId));
     }
 
     [PostgresRedisFact]

@@ -12,6 +12,7 @@ import '../../../core/localization/country_names.dart';
 import '../../../core/widgets/country_picker.dart';
 import '../../auth/screens/email_verification_page.dart';
 import 'password_management_page.dart';
+import '../widgets/account_deletion_dialog.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -288,89 +289,49 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _confirmDeleteAccount() async {
-    if (_isLoggingOut) return;
+    if (!mounted || _isLoggingOut) return;
+
     final auth = context.read<AuthProvider>();
+
     final generation = auth.sessionGeneration;
-    final hasPassword = auth.hasPassword;
-    String password = '';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context).deleteAccountConfirmation),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(AppLocalizations.of(context).deleteAccountWarning),
-            if (hasPassword)
-              TextField(
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: AppLocalizations.of(context).currentPassword,
-                ),
-                onChanged: (value) => password = value,
-              )
-            else
-              Text(AppLocalizations.of(context).googleReauthenticationRequired),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(AppLocalizations.of(context).cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(AppLocalizations.of(context).deleteAccount),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true ||
-        !mounted ||
-        auth.sessionGeneration != generation ||
-        _isLoggingOut) {
+    final userId = auth.userId;
+
+    if (!auth.isLoggedIn ||
+        userId != widget.userId ||
+        generation != widget.sessionGeneration) {
       return;
     }
-    if (hasPassword && password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).currentPasswordRequired),
-        ),
-      );
-      return;
-    }
+
     setState(() => _isLoggingOut = true);
+
     try {
-      final result = await auth.deleteAccount(
-        currentPassword: hasPassword ? password : null,
-      );
-      if (!mounted) return;
-      if (result.success) {
-        await widget.onAuthChanged?.call();
-        if (mounted) Navigator.of(context).pop();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              ApiErrorLocalizer.responseMessage(
-                AppLocalizations.of(context),
-                result,
-                fallback: AppLocalizations.of(context).accountDeletionFailed,
-              ),
-            ),
-          ),
-        );
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).accountDeletionRetry),
+      final deleted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AccountDeletionDialog(
+          auth: auth,
+          sessionGeneration: generation,
+          userId: userId,
         ),
       );
+
+      if (!mounted || deleted != true) return;
+
+      if (auth.isLoggedIn || auth.sessionGeneration != generation + 1) {
+        return;
+      }
+
+      await widget.onAuthChanged?.call();
+
+      if (mounted &&
+          !auth.isLoggedIn &&
+          auth.sessionGeneration == generation + 1) {
+        Navigator.of(context).pop();
+      }
     } finally {
-      password = '';
-      if (mounted) setState(() => _isLoggingOut = false);
+      if (mounted) {
+        setState(() => _isLoggingOut = false);
+      }
     }
   }
 

@@ -13,4 +13,9 @@ public interface IEmailSender
         string email,
         string code,
         CancellationToken cancellationToken);
+
+    Task SendAccountDeletionCodeAsync(
+        string email,
+        string code,
+        CancellationToken cancellationToken);
 }

@@ -75,4 +75,40 @@ void main() {
       expect(message, isNot(contains(code)), reason: code);
     }
   });
+
+  test('Account deletion errors are correctly localized in all languages', () {
+    for (final l10n in localizations) {
+      final expectedMessages = <String, String>{
+        'ACCOUNT_DELETION_CODE_REQUIRED': l10n.accountDeletionCodeRequired,
+        'ACCOUNT_DELETION_CODE_INVALID': l10n.accountDeletionCodeInvalid,
+        'ACCOUNT_DELETION_CODE_COOLDOWN': l10n.accountDeletionCodeCooldown,
+        'ACCOUNT_DELETION_CODE_ATTEMPT_LIMIT':
+            l10n.accountDeletionCodeAttemptLimit,
+        'EMAIL_VERIFICATION_REQUIRED':
+            l10n.accountDeletionEmailVerificationRequired,
+        'ACCOUNT_DELETION_NOT_ALLOWED': l10n.accountDeletionNotAllowed,
+      };
+
+      for (final entry in expectedMessages.entries) {
+        final message = ApiErrorLocalizer.message(
+          l10n,
+          ApiFailure(
+            kind: ApiFailureKind.api,
+            errorCode: entry.key,
+            message: 'backend-internal detail',
+          ),
+        );
+
+        expect(
+          message,
+          entry.value,
+          reason: '${l10n.localeName}: ${entry.key}',
+        );
+
+        expect(message, isNotEmpty);
+
+        expect(message, isNot(contains('backend-internal detail')));
+      }
+    }
+  });
 }

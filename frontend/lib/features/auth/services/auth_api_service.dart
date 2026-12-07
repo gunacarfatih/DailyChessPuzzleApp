@@ -484,38 +484,60 @@ class AuthApiService {
     // burada tekrar clearSession çağrılmaz.
   }
 
+  // Hesap silme doğrulama kodunu kayıtlı e-posta
+  // adresine gönderir.
+  Future<ApiResponse<Map<String, dynamic>>> requestAccountDeletionCode() {
+    return _postMap(
+      ApiConstants.requestAccountDeletionCodeEndpoint,
+      <String, dynamic>{},
+      authenticated: true,
+    );
+  }
+
+  // Şifreli hesaplarda mevcut şifre,
+  // şifresiz Google hesaplarında e-posta OTP kullanılır.
   Future<ApiResponse<Map<String, dynamic>>> deleteAccount({
     String? currentPassword,
+    String? verificationCode,
   }) async {
     final generation = _authStorage.sessionGeneration;
+
     final options = await _getAuthenticatedOptions(generation);
-    String? googleIdToken;
-    if (currentPassword == null) {
-      await _initializeGoogleSignIn();
-      await _googleSignIn.signOut();
-      final account = await _googleSignIn.authenticate();
-      googleIdToken = account.authentication.idToken;
-      if (googleIdToken == null) {
-        throw Exception('Google doğrulaması başarısız.');
-      }
+
+    _authStorage.ensureCurrentGeneration(generation);
+
+    dynamic responseData;
+
+    try {
+      final response = await _dio.delete(
+        ApiConstants.deleteAccountEndpoint,
+        data: {
+          'currentPassword': ?currentPassword,
+          'verificationCode': ?verificationCode?.trim(),
+        },
+        options: options,
+      );
+
+      responseData = response.data;
+    } on DioException catch (exception) {
+      _authStorage.ensureCurrentGeneration(generation);
+
+      responseData = exception.response?.data;
+
+      if (responseData is! Map) rethrow;
     }
+
     _authStorage.ensureCurrentGeneration(generation);
-    final response = await _dio.delete(
-      '/api/auth/account',
-      data: {
-        'currentPassword': ?currentPassword,
-        'googleIdToken': ?googleIdToken,
-      },
-      options: options,
-    );
-    _authStorage.ensureCurrentGeneration(generation);
+
     final result = ApiResponse<Map<String, dynamic>>.fromJson(
-      Map<String, dynamic>.from(response.data as Map),
+      Map<String, dynamic>.from(responseData as Map),
       fromJsonT: (json) => Map<String, dynamic>.from(json as Map),
     );
+
     if (result.success) {
       await _authStorage.clearSession(expectedGeneration: generation);
     }
+
     return result;
   }
 }

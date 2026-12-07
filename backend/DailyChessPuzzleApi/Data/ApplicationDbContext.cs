@@ -234,6 +234,19 @@
                         entity.Property(x => x.PasswordResetCodeHash)
                             .HasMaxLength(64);
 
+                        entity.Property(x => x.AccountDeletionCodeHash)
+                            .HasMaxLength(64);
+
+                        entity.Property(x => x.AccountDeletionCodeExpiresAtUtc)
+                            .HasColumnType("timestamp with time zone");
+
+                        entity.Property(x => x.AccountDeletionCodeSentAtUtc)
+                            .HasColumnType("timestamp with time zone");
+
+                        entity.Property(x => x.AccountDeletionFailedAttempts)
+                            .HasDefaultValue(0)
+                            .IsRequired();
+
                         entity.Property(x => x.PasswordHash)
                             .IsRequired(false);
 

@@ -2181,4 +2181,55 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get accountManagement => 'Gestion du compte';
+
+  @override
+  String get accountDeletionCodeDescription =>
+      'Saisis le code de vérification à 6 chiffres envoyé à ton adresse e-mail enregistrée pour supprimer ton compte.';
+
+  @override
+  String get accountDeletionSendCode => 'Envoyer le code de vérification';
+
+  @override
+  String get accountDeletionResendCode => 'Renvoyer le code';
+
+  @override
+  String get accountDeletionCodeSent =>
+      'Un code de vérification a été envoyé à ton adresse e-mail.';
+
+  @override
+  String get accountDeletionCodeLabel => 'Code de vérification';
+
+  @override
+  String get accountDeletionCodeValidity =>
+      'Le code de vérification est valable pendant 5 minutes.';
+
+  @override
+  String get accountDeletionCodeRequired =>
+      'Saisis le code de vérification à 6 chiffres.';
+
+  @override
+  String get accountDeletionCodeInvalid =>
+      'Le code de vérification est incorrect ou a expiré.';
+
+  @override
+  String get accountDeletionCodeCooldown =>
+      'Attends 60 secondes avant de demander un nouveau code.';
+
+  @override
+  String get accountDeletionCodeAttemptLimit =>
+      'Trop de tentatives incorrectes. Réessaie après l\'expiration du code.';
+
+  @override
+  String get accountDeletionEmailVerificationRequired =>
+      'Tu dois vérifier ton adresse e-mail avant de supprimer ton compte.';
+
+  @override
+  String get accountDeletionNotAllowed =>
+      'La suppression par code de vérification n\'est pas disponible pour ce compte.';
+
+  @override
+  String get accountDeletionSendingCode => 'Envoi du code...';
+
+  @override
+  String get accountDeletionDeleting => 'Suppression du compte...';
 }

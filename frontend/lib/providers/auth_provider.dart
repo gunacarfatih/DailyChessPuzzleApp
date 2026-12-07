@@ -523,20 +523,60 @@ class AuthProvider extends ChangeNotifier {
     return operation;
   }
 
+  // Hesap silme doğrulama kodunu kullanıcının
+  // kayıtlı e-posta adresine gönderir.
+  Future<ApiResponse<Map<String, dynamic>>> requestAccountDeletionCode() {
+    return _withLoading(() async {
+      final generation = _authStorage.sessionGeneration;
+
+      _ensureCurrentSession(generation);
+
+      if (!_isLoggedIn) {
+        throw StateError('AUTH_REQUIRED');
+      }
+
+      final result = await _authApiService.requestAccountDeletionCode();
+
+      _ensureCurrentSession(generation);
+
+      return result;
+    });
+  }
+
+  // Kullanıcının hesabını mevcut şifre veya
+  // e-posta doğrulama kodu ile siler.
   Future<ApiResponse<Map<String, dynamic>>> deleteAccount({
     String? currentPassword,
+    String? verificationCode,
   }) {
     return _withLoading(() async {
       final generation = _authStorage.sessionGeneration;
+
       _ensureCurrentSession(generation);
+
+      if (!_isLoggedIn) {
+        throw StateError('AUTH_REQUIRED');
+      }
+
       final result = await _authApiService.deleteAccount(
         currentPassword: currentPassword,
+        verificationCode: verificationCode,
       );
+
       if (result.success) {
-        _initializationFuture = null;
-        _clearUserData();
-        _notifySafely();
+        // AuthApiService başarılı hesap silme işleminden
+        // sonra oturumu temizler ve nesli bir artırır.
+        // Bu sırada açılmış yeni bir oturuma dokunulmaz.
+        if (_isCurrentSession(generation + 1)) {
+          _initializationFuture = null;
+
+          _clearUserData();
+          _notifySafely();
+        }
+      } else {
+        _ensureCurrentSession(generation);
       }
+
       return result;
     });
   }

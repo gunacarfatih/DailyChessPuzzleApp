@@ -267,10 +267,24 @@ builder.Services.AddRateLimiter(options =>
         "auth-sensitive",
         permitLimit: 10,
         window: TimeSpan.FromMinutes(1));
+    options.AddPolicy("auth-account-delete-code", context =>
+    RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? context.Connection.RemoteIpAddress?.ToString()
+            ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(5),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+
     options.AddPolicy("auth-account-delete", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                ?? context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 5,

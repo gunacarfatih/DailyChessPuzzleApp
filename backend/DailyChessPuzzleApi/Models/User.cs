@@ -1,4 +1,3 @@
-
 namespace DailyChessPuzzleApi.Models
 {
     public class User
@@ -28,6 +27,15 @@ namespace DailyChessPuzzleApi.Models
         public DateTime? PasswordResetCodeExpiresAtUtc { get; set; }
 
         public int PasswordResetFailedAttempts { get; set; }
+
+        // Hesap silme doğrulama bilgileri.
+        public string? AccountDeletionCodeHash { get; set; }
+
+        public DateTime? AccountDeletionCodeExpiresAtUtc { get; set; }
+
+        public DateTime? AccountDeletionCodeSentAtUtc { get; set; }
+
+        public int AccountDeletionFailedAttempts { get; set; }
 
         // Normal kayıt olan kullanıcılarda parola hash'i bulunur.
         // Google ile kayıt olan kullanıcılarda null olur.

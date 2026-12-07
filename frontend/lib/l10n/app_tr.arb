@@ -900,5 +900,19 @@
     "apiRequestCancelled":  "İşlem iptal edildi.",
     "apiAuthenticationFailed":  "Oturum doğrulanamadı. Tekrar dene.",
     "accountSecurity": "Hesap ve güvenlik",
-    "accountManagement": "Hesap yönetimi"
+    "accountManagement": "Hesap yönetimi",
+    "accountDeletionCodeDescription": "Hesabını silmek için kayıtlı e-posta adresine gönderilen 6 haneli doğrulama kodunu gir.",
+    "accountDeletionSendCode": "Doğrulama Kodu Gönder",
+    "accountDeletionResendCode": "Tekrar Kod Gönder",
+    "accountDeletionCodeSent": "Doğrulama kodu e-posta adresine gönderildi.",
+    "accountDeletionCodeLabel": "Doğrulama Kodu",
+    "accountDeletionCodeValidity": "Doğrulama kodu 5 dakika geçerlidir.",
+    "accountDeletionCodeRequired": "6 haneli doğrulama kodunu gir.",
+    "accountDeletionCodeInvalid": "Doğrulama kodu hatalı veya süresi dolmuş.",
+    "accountDeletionCodeCooldown": "Yeni kod istemek için 60 saniye beklemelisin.",
+    "accountDeletionCodeAttemptLimit": "Çok fazla hatalı deneme yaptın. Kodun süresi dolduktan sonra tekrar dene.",
+    "accountDeletionEmailVerificationRequired": "Hesabını silmeden önce e-posta adresini doğrulamalısın.",
+    "accountDeletionNotAllowed": "Bu hesap için doğrulama koduyla silme işlemi kullanılamıyor.",
+    "accountDeletionSendingCode": "Kod gönderiliyor...",
+    "accountDeletionDeleting": "Hesap siliniyor..."
 }

@@ -9,6 +9,7 @@ class ApiConstants {
 
   static String resetDailySessionEndpoint(int id) =>
       '/api/puzzle/session/$id/reset';
+
   static const String startPuzzleSessionEndpoint = '/api/puzzle/session/start';
 
   static const String submitPuzzleMoveEndpoint = '/api/puzzle/move';
@@ -59,4 +60,10 @@ class ApiConstants {
       '/api/auth/password/reset/request';
 
   static const String resetPasswordEndpoint = '/api/auth/password/reset';
+
+  // Account Deletion
+  static const String requestAccountDeletionCodeEndpoint =
+      '/api/auth/account/delete-code';
+
+  static const String deleteAccountEndpoint = '/api/auth/account';
 }

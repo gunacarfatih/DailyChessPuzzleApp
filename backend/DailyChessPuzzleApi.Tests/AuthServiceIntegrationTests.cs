@@ -1606,6 +1606,10 @@ public sealed class AuthServiceIntegrationTests
     {
         public string? LastCode { get; private set; }
 
+        public string? LastAccountDeletionCode { get; private set; }
+
+        public string? LastAccountDeletionEmail { get; private set; }
+
         public void EnsureConfigured()
         {
         }
@@ -1625,6 +1629,19 @@ public sealed class AuthServiceIntegrationTests
             CancellationToken cancellationToken)
         {
             LastCode = code;
+            return Task.CompletedTask;
+        }
+
+        public Task SendAccountDeletionCodeAsync(
+            string email,
+            string code,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            LastAccountDeletionCode = code;
+            LastAccountDeletionEmail = email;
+
             return Task.CompletedTask;
         }
     }

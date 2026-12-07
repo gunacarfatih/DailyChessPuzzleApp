@@ -622,5 +622,19 @@
     "apiRequestCancelled":  "The request was cancelled.",
     "apiAuthenticationFailed":  "Your session could not be authenticated. Try again.",
     "accountSecurity": "Account and security",
-    "accountManagement": "Account management"
+    "accountManagement": "Account management",
+    "accountDeletionCodeDescription": "Enter the 6-digit verification code sent to your registered email address to delete your account.",
+    "accountDeletionSendCode": "Send Verification Code",
+    "accountDeletionResendCode": "Resend Code",
+    "accountDeletionCodeSent": "A verification code has been sent to your email address.",
+    "accountDeletionCodeLabel": "Verification Code",
+    "accountDeletionCodeValidity": "The verification code is valid for 5 minutes.",
+    "accountDeletionCodeRequired": "Enter the 6-digit verification code.",
+    "accountDeletionCodeInvalid": "The verification code is incorrect or has expired.",
+    "accountDeletionCodeCooldown": "Wait 60 seconds before requesting a new code.",
+    "accountDeletionCodeAttemptLimit": "Too many incorrect attempts. Try again after the code expires.",
+    "accountDeletionEmailVerificationRequired": "You must verify your email address before deleting your account.",
+    "accountDeletionNotAllowed": "Deletion using a verification code is unavailable for this account.",
+    "accountDeletionSendingCode": "Sending code...",
+    "accountDeletionDeleting": "Deleting account..."
 }
