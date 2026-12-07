@@ -3925,6 +3925,12 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Hesap siliniyor...'**
   String get accountDeletionDeleting;
+
+  /// No description provided for @accountDeletionPasswordLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çok fazla hatalı şifre girdiniz. Hesap silme işlemi 30 dakika süreyle kilitlendi. Lütfen daha sonra tekrar deneyin.'**
+  String get accountDeletionPasswordLocked;
 }
 
 class _AppLocalizationsDelegate

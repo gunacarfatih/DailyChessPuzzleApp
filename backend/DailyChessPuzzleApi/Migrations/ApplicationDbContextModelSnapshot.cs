@@ -646,6 +646,14 @@ namespace DailyChessPuzzleApi.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
 
+                    b.Property<int>("AccountDeletionPasswordFailedAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("AccountDeletionPasswordLockedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("CountryChangedAtUtc")
                         .HasColumnType("timestamp with time zone");
 

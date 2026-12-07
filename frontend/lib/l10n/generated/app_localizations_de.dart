@@ -2235,4 +2235,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accountDeletionDeleting => 'Konto wird gelöscht...';
+
+  @override
+  String get accountDeletionPasswordLocked =>
+      'Zu viele falsche Passworteingaben. Die Kontolöschung wurde für 30 Minuten gesperrt. Bitte versuchen Sie es später erneut.';
 }

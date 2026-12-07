@@ -37,6 +37,10 @@ namespace DailyChessPuzzleApi.Models
 
         public int AccountDeletionFailedAttempts { get; set; }
 
+        public int AccountDeletionPasswordFailedAttempts { get; set; }
+
+        public DateTime? AccountDeletionPasswordLockedUntilUtc { get; set; }
+
         // Normal kayıt olan kullanıcılarda parola hash'i bulunur.
         // Google ile kayıt olan kullanıcılarda null olur.
         public string? PasswordHash { get; set; }

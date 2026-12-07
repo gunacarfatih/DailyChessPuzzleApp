@@ -2189,4 +2189,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get accountDeletionDeleting => 'Deleting account...';
+
+  @override
+  String get accountDeletionPasswordLocked =>
+      'Too many incorrect password attempts. Account deletion has been locked for 30 minutes. Please try again later.';
 }

@@ -79,6 +79,7 @@ void main() {
   test('Account deletion errors are correctly localized in all languages', () {
     for (final l10n in localizations) {
       final expectedMessages = <String, String>{
+        'ACCOUNT_DELETION_PASSWORD_LOCKED': l10n.accountDeletionPasswordLocked,
         'ACCOUNT_DELETION_CODE_REQUIRED': l10n.accountDeletionCodeRequired,
         'ACCOUNT_DELETION_CODE_INVALID': l10n.accountDeletionCodeInvalid,
         'ACCOUNT_DELETION_CODE_COOLDOWN': l10n.accountDeletionCodeCooldown,

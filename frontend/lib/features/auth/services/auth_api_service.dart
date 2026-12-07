@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -37,12 +39,149 @@ class AuthApiService {
   // Google Sign-In yalnızca bir kez initialize edilir.
   static Future<void>? _googleInitialization;
 
-  Future<void> _initializeGoogleSignIn() async {
-    _googleInitialization ??= _googleSignIn.initialize(
-      serverClientId: _googleServerClientId,
+  // Google SDK işlemlerinin eş zamanlı çalışmasını engeller.
+  static Future<void> _googleOperationQueue = Future<void>.value();
+
+  static Future<T> _enqueueGoogleOperation<T>(Future<T> Function() operation) {
+    final result = _googleOperationQueue.then<T>((_) => operation());
+
+    _googleOperationQueue = result.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
     );
 
+    return result;
+  }
+
+  // Backend tarafından doğrulanmış Google oturumunun sahibi.
+  static int? _googleSessionUserId;
+  static int? _googleSessionGeneration;
+  static String? _googleSessionAccountId;
+  static String? _activeGoogleAccountId;
+
+  static const Duration _googleCleanupTimeout = Duration(seconds: 5);
+
+  static void _handleGoogleAuthenticationEvent(
+    GoogleSignInAuthenticationEvent event,
+  ) {
+    if (event is GoogleSignInAuthenticationEventSignIn) {
+      final accountId = event.user.id;
+
+      if (_googleSessionAccountId != accountId) {
+        _clearGoogleSessionOwner();
+      }
+
+      _activeGoogleAccountId = accountId;
+    } else if (event is GoogleSignInAuthenticationEventSignOut) {
+      _activeGoogleAccountId = null;
+      _clearGoogleSessionOwner();
+    }
+  }
+
+  static void _clearGoogleSessionOwner() {
+    _googleSessionUserId = null;
+    _googleSessionGeneration = null;
+    _googleSessionAccountId = null;
+  }
+
+  static void _setGoogleSessionOwner({
+    required int userId,
+    required int generation,
+    required String accountId,
+  }) {
+    if (_activeGoogleAccountId != accountId) {
+      _clearGoogleSessionOwner();
+      return;
+    }
+
+    _googleSessionUserId = userId;
+    _googleSessionGeneration = generation;
+    _googleSessionAccountId = accountId;
+  }
+
+  static bool _ownsGoogleSession({
+    required int userId,
+    required int generation,
+  }) {
+    return _googleSessionUserId == userId &&
+        _googleSessionGeneration == generation &&
+        _googleSessionAccountId != null &&
+        _googleSessionAccountId == _activeGoogleAccountId;
+  }
+
+  Future<void> _cleanupDeletedGoogleSession({
+    required int userId,
+    required int generation,
+  }) {
+    // Sahipligi olmayan oturumlar Google kuyruguna girmez.
+    if (!_authStorage.isCurrentGeneration(generation + 1) ||
+        !_ownsGoogleSession(userId: userId, generation: generation)) {
+      return Future<void>.value();
+    }
+
+    return _enqueueGoogleOperation<void>(() async {
+      // Yeni bir Checkrix oturumu baslatildiysa dokunma.
+      if (!_authStorage.isCurrentGeneration(generation + 1)) {
+        return;
+      }
+
+      // Google oturumu silinen hesaba ait olmali.
+      if (!_ownsGoogleSession(userId: userId, generation: generation)) {
+        return;
+      }
+
+      final deletedGoogleAccountId = _googleSessionAccountId;
+
+      _clearGoogleSessionOwner();
+
+      try {
+        await _googleSignIn.disconnect();
+      } catch (_) {
+        debugPrint('Google disconnect failed.');
+
+        // Yeni Checkrix oturumuna veya farkli Google hesabina dokunma.
+        if (!_authStorage.isCurrentGeneration(generation + 1) ||
+            (_activeGoogleAccountId != null &&
+                _activeGoogleAccountId != deletedGoogleAccountId)) {
+          return;
+        }
+
+        try {
+          await _googleSignIn.signOut();
+        } catch (_) {
+          debugPrint('Google signOut failed.');
+        }
+      }
+    });
+  }
+
+  Future<void> _initializeGoogleSignIn() async {
+    _googleInitialization ??= _initializeGoogleSignInInternal();
+
     await _googleInitialization;
+  }
+
+  static Future<void> _initializeGoogleSignInInternal() async {
+    await _googleSignIn.initialize(serverClientId: _googleServerClientId);
+
+    _googleSignIn.authenticationEvents.listen(
+      _handleGoogleAuthenticationEvent,
+      onError: (Object error, StackTrace stackTrace) {
+        _activeGoogleAccountId = null;
+        _clearGoogleSessionOwner();
+      },
+    );
+  }
+
+  Future<void> _prepareGoogleAuthentication(int generation) async {
+    _authStorage.ensureCurrentGeneration(generation);
+
+    _clearGoogleSessionOwner();
+    _activeGoogleAccountId = null;
+
+    await _googleSignIn.signOut();
+
+    _authStorage.ensureCurrentGeneration(generation);
   }
 
   // İsteğin ait olduğu oturum neslini belirler.
@@ -218,6 +357,16 @@ class AuthApiService {
     final generation =
         expectedGeneration ?? await _authStorage.beginSessionChange();
 
+    return _enqueueGoogleOperation(
+      () => _loginWithGoogleInternal(expectedGeneration: generation),
+    );
+  }
+
+  Future<ApiResponse<AuthResponse>> _loginWithGoogleInternal({
+    required int expectedGeneration,
+  }) async {
+    final generation = expectedGeneration;
+
     _authStorage.ensureCurrentGeneration(generation);
 
     await _initializeGoogleSignIn();
@@ -225,6 +374,8 @@ class AuthApiService {
     _authStorage.ensureCurrentGeneration(generation);
 
     // Google hesap seçim ekranını aç.
+    await _prepareGoogleAuthentication(generation);
+
     final GoogleSignInAccount account = await _googleSignIn.authenticate();
 
     _authStorage.ensureCurrentGeneration(generation);
@@ -264,6 +415,14 @@ class AuthApiService {
         result.data!,
         expectedGeneration: generation,
       );
+
+      _authStorage.ensureCurrentGeneration(generation);
+
+      _setGoogleSessionOwner(
+        userId: result.data!.userId,
+        generation: generation,
+        accountId: account.id,
+      );
     }
 
     _authStorage.ensureCurrentGeneration(generation);
@@ -274,12 +433,36 @@ class AuthApiService {
   // Mevcut kullanıcı hesabına Google hesabı bağlar.
   Future<ApiResponse<Map<String, dynamic>>> linkGoogleAccount({
     required String currentPassword,
-  }) async {
+  }) {
     final generation = _authStorage.sessionGeneration;
+
+    return _enqueueGoogleOperation(
+      () => _linkGoogleAccountInternal(
+        currentPassword: currentPassword,
+        generation: generation,
+      ),
+    );
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> _linkGoogleAccountInternal({
+    required String currentPassword,
+    required int generation,
+  }) async {
+    _authStorage.ensureCurrentGeneration(generation);
+
+    final userId = await _authStorage.getUserId();
+
+    _authStorage.ensureCurrentGeneration(generation);
+
+    if (userId == null) {
+      throw StateError('AUTH_SESSION_CHANGED');
+    }
 
     await _initializeGoogleSignIn();
 
     _authStorage.ensureCurrentGeneration(generation);
+
+    await _prepareGoogleAuthentication(generation);
 
     final account = await _googleSignIn.authenticate();
 
@@ -304,10 +487,22 @@ class AuthApiService {
 
     _authStorage.ensureCurrentGeneration(generation);
 
-    return ApiResponse<Map<String, dynamic>>.fromJson(
+    final result = ApiResponse<Map<String, dynamic>>.fromJson(
       Map<String, dynamic>.from(response.data as Map),
       fromJsonT: (json) => Map<String, dynamic>.from(json as Map),
     );
+
+    if (result.success) {
+      _authStorage.ensureCurrentGeneration(generation);
+
+      _setGoogleSessionOwner(
+        userId: userId,
+        generation: generation,
+        accountId: account.id,
+      );
+    }
+
+    return result;
   }
 
   // Google hesabı olan ve henüz şifresi bulunmayan kullanıcı
@@ -502,6 +697,10 @@ class AuthApiService {
   }) async {
     final generation = _authStorage.sessionGeneration;
 
+    final userId = await _authStorage.getUserId();
+
+    _authStorage.ensureCurrentGeneration(generation);
+
     final options = await _getAuthenticatedOptions(generation);
 
     _authStorage.ensureCurrentGeneration(generation);
@@ -536,6 +735,19 @@ class AuthApiService {
 
     if (result.success) {
       await _authStorage.clearSession(expectedGeneration: generation);
+
+      if (userId != null) {
+        try {
+          await _cleanupDeletedGoogleSession(
+            userId: userId,
+            generation: generation,
+          ).timeout(_googleCleanupTimeout);
+        } on TimeoutException {
+          debugPrint('Google session cleanup timed out.');
+        } catch (_) {
+          debugPrint('Google session cleanup failed.');
+        }
+      }
     }
 
     return result;

@@ -2227,4 +2227,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get accountDeletionDeleting => 'Eliminando cuenta...';
+
+  @override
+  String get accountDeletionPasswordLocked =>
+      'Demasiados intentos de contraseña incorrecta. La eliminación de la cuenta se ha bloqueado durante 30 minutos. Inténtalo de nuevo más tarde.';
 }

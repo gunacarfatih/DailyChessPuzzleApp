@@ -1,4 +1,7 @@
-﻿using System.Net;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using DailyChessPuzzleApi.Exceptions;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -623,6 +626,483 @@ public sealed class AccountDeletionOtpIntegrationTests
     // HTTP HELPERS
     // --------------------------------------------------
 
+    [PostgresFact]
+    public async Task Google_only_otp_deletion_is_independent_of_password_lockout()
+    {
+        await using var env =
+            await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        Assert.False(login.HasPassword);
+
+        await using (var context = env.Database.CreateContext())
+        {
+            var user = await context.Users.SingleAsync(
+                x => x.Id == login.UserId);
+
+            user.AccountDeletionPasswordFailedAttempts = 5;
+
+            user.AccountDeletionPasswordLockedUntilUtc =
+                DateTime.UtcNow.AddMinutes(30);
+
+            await context.SaveChangesAsync();
+        }
+
+        var code = await env.SendCodeAsync(login);
+
+        using var rejected = await DeleteAsync(
+            env.Client,
+            login.AccessToken,
+            DifferentCode(code));
+
+        await AssertErrorAsync(
+            rejected,
+            HttpStatusCode.BadRequest,
+            "ACCOUNT_DELETION_CODE_INVALID");
+
+        var remaining = await env.ReadUserAsync(login.UserId);
+
+        Assert.Equal(1, remaining.AccountDeletionFailedAttempts);
+
+        Assert.Equal(
+            5,
+            remaining.AccountDeletionPasswordFailedAttempts);
+
+        using var deleted = await DeleteAsync(
+            env.Client,
+            login.AccessToken,
+            code);
+
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+
+        await using var verificationContext =
+            env.Database.CreateContext();
+
+        Assert.False(await verificationContext.Users
+            .AnyAsync(x => x.Id == login.UserId));
+    }
+
+
+    // --------------------------------------------------
+    // SMTP FAILURE RECOVERY
+    // --------------------------------------------------
+
+    [PostgresFact]
+    public async Task Smtp_failure_clears_code_hash()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        FailSmtp(env);
+
+        using var response = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            response,
+            HttpStatusCode.ServiceUnavailable,
+            "EMAIL_DELIVERY_FAILED");
+
+        var user = await env.ReadUserAsync(login.UserId);
+
+        Assert.Null(user.AccountDeletionCodeHash);
+        Assert.NotNull(user.AccountDeletionCodeExpiresAtUtc);
+    }
+
+    [PostgresFact]
+    public async Task Smtp_failure_clears_resend_cooldown()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        FailSmtp(env);
+
+        using var response = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            response,
+            HttpStatusCode.ServiceUnavailable,
+            "EMAIL_DELIVERY_FAILED");
+
+        var user = await env.ReadUserAsync(login.UserId);
+
+        Assert.Null(user.AccountDeletionCodeSentAtUtc);
+    }
+
+    [PostgresFact]
+    public async Task Code_can_be_requested_immediately_after_smtp_failure()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        FailSmtp(env);
+
+        using var failed = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            failed,
+            HttpStatusCode.ServiceUnavailable,
+            "EMAIL_DELIVERY_FAILED");
+
+        env.EmailSender.OnSend = null;
+
+        var code = await env.SendCodeAsync(login);
+
+        Assert.Matches("^[0-9]{6}$", code);
+
+        using var deleted = await DeleteAsync(
+            env.Client, login.AccessToken, code);
+
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Failed_delivery_code_cannot_delete_account()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        FailSmtp(env);
+
+        using var failed = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            failed,
+            HttpStatusCode.ServiceUnavailable,
+            "EMAIL_DELIVERY_FAILED");
+
+        var code = Assert.Single(env.EmailSender.Messages).Code;
+
+        using var rejected = await DeleteAsync(
+            env.Client, login.AccessToken, code);
+
+        await AssertErrorAsync(
+            rejected,
+            HttpStatusCode.BadRequest,
+            "ACCOUNT_DELETION_CODE_INVALID");
+
+        await env.ReadUserAsync(login.UserId);
+    }
+
+    [PostgresFact]
+    public async Task Smtp_failure_preserves_failed_attempt_counter()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        var code = await env.SendCodeAsync(login);
+
+        for (var i = 0; i < 2; i++)
+        {
+            using var rejected = await DeleteAsync(
+                env.Client,
+                login.AccessToken,
+                DifferentCode(code));
+
+            await AssertErrorAsync(
+                rejected,
+                HttpStatusCode.BadRequest,
+                "ACCOUNT_DELETION_CODE_INVALID");
+        }
+
+        await env.MoveSentTimeBackAsync(login.UserId);
+
+        FailSmtp(env);
+
+        using var failed = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            failed,
+            HttpStatusCode.ServiceUnavailable,
+            "EMAIL_DELIVERY_FAILED");
+
+        var user = await env.ReadUserAsync(login.UserId);
+
+        Assert.Equal(2, user.AccountDeletionFailedAttempts);
+        Assert.Null(user.AccountDeletionCodeHash);
+        Assert.NotNull(user.AccountDeletionCodeExpiresAtUtc);
+
+        env.EmailSender.OnSend = null;
+
+        await env.SendCodeAsync(login);
+
+        user = await env.ReadUserAsync(login.UserId);
+
+        Assert.Equal(2, user.AccountDeletionFailedAttempts);
+    }
+
+    [PostgresFact]
+    public async Task Smtp_failure_cannot_reset_five_attempt_limit()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        var code = await env.SendCodeAsync(login);
+
+        for (var i = 0; i < 4; i++)
+        {
+            using var rejected = await DeleteAsync(
+                env.Client,
+                login.AccessToken,
+                DifferentCode(code));
+
+            await AssertErrorAsync(
+                rejected,
+                HttpStatusCode.BadRequest,
+                "ACCOUNT_DELETION_CODE_INVALID");
+        }
+
+        await env.MoveSentTimeBackAsync(login.UserId);
+
+        FailSmtp(env);
+
+        using var failed = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            failed,
+            HttpStatusCode.ServiceUnavailable,
+            "EMAIL_DELIVERY_FAILED");
+
+        env.EmailSender.OnSend = null;
+
+        var newCode = await env.SendCodeAsync(login);
+
+        using var fifth = await DeleteAsync(
+            env.Client,
+            login.AccessToken,
+            DifferentCode(newCode));
+
+        await AssertErrorAsync(
+            fifth,
+            HttpStatusCode.BadRequest,
+            "ACCOUNT_DELETION_CODE_INVALID");
+
+        var user = await env.ReadUserAsync(login.UserId);
+
+        Assert.Equal(5, user.AccountDeletionFailedAttempts);
+        Assert.Null(user.AccountDeletionCodeHash);
+
+        await env.MoveSentTimeBackAsync(login.UserId);
+
+        using var limited = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            limited,
+            HttpStatusCode.TooManyRequests,
+            "ACCOUNT_DELETION_CODE_ATTEMPT_LIMIT");
+    }
+
+    [PostgresFact]
+    public async Task Old_smtp_failure_does_not_invalidate_newer_code()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        var entered = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var release = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        env.EmailSender.OnSend = async cancellationToken =>
+        {
+            entered.TrySetResult(true);
+
+            await release.Task.WaitAsync(cancellationToken);
+
+            throw new InvalidOperationException(
+                "Simulated delayed SMTP failure.");
+        };
+
+        var firstRequest = RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        User? newer = null;
+        string? newCode = null;
+
+        try
+        {
+            await entered.Task.WaitAsync(
+                TimeSpan.FromSeconds(20));
+
+            await env.MoveSentTimeBackAsync(login.UserId);
+
+            env.EmailSender.OnSend = null;
+
+            newCode = await env.SendCodeAsync(login);
+
+            newer = await env.ReadUserAsync(login.UserId);
+
+            Assert.NotNull(newer.AccountDeletionCodeHash);
+        }
+        finally
+        {
+            release.TrySetResult(true);
+
+            using var failed = await firstRequest.WaitAsync(
+                TimeSpan.FromSeconds(30));
+
+            await AssertErrorAsync(
+                failed,
+                HttpStatusCode.ServiceUnavailable,
+                "EMAIL_DELIVERY_FAILED");
+        }
+
+        Assert.NotNull(newer);
+        Assert.NotNull(newCode);
+
+        var remaining = await env.ReadUserAsync(login.UserId);
+
+        Assert.Equal(
+            newer.AccountDeletionCodeHash,
+            remaining.AccountDeletionCodeHash);
+
+        Assert.Equal(
+            newer.AccountDeletionCodeSentAtUtc,
+            remaining.AccountDeletionCodeSentAtUtc);
+
+        Assert.Equal(
+            newer.AccountDeletionCodeExpiresAtUtc,
+            remaining.AccountDeletionCodeExpiresAtUtc);
+
+        using var deleted = await DeleteAsync(
+            env.Client, login.AccessToken, newCode);
+
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task Cancelled_smtp_delivery_invalidates_code()
+    {
+        await using var env = await TestEnvironment.CreateAsync();
+
+        var login = await env.LoginAsync();
+
+        using var cancellation = new CancellationTokenSource();
+
+        env.EmailSender.OnSend = token =>
+        {
+            cancellation.Cancel();
+
+            return Task.FromCanceled(token);
+        };
+
+        await using var scope =
+            env.Factory.Services.CreateAsyncScope();
+
+        var service = scope.ServiceProvider
+            .GetRequiredService<IAuthService>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.RequestAccountDeletionCodeAsync(
+                login.UserId,
+                cancellation.Token));
+
+        Assert.Single(env.EmailSender.Messages);
+
+        var user = await env.ReadUserAsync(login.UserId);
+
+        Assert.Null(user.AccountDeletionCodeHash);
+        Assert.Null(user.AccountDeletionCodeSentAtUtc);
+        Assert.NotNull(user.AccountDeletionCodeExpiresAtUtc);
+    }
+
+    [PostgresFact]
+    public async Task Cleanup_failure_does_not_mask_smtp_error()
+    {
+        var interceptor = new CleanupFailureInterceptor();
+
+        await using var env =
+            await TestEnvironment.CreateAsync(interceptor);
+
+        var login = await env.LoginAsync();
+
+        env.EmailSender.OnSend = _ =>
+        {
+            interceptor.Armed = true;
+
+            return Task.FromException(
+                new InvalidOperationException(
+                    "Simulated SMTP failure."));
+        };
+
+        using var response = await RequestCodeAsync(
+            env.Client, login.AccessToken);
+
+        await AssertErrorAsync(
+            response,
+            HttpStatusCode.ServiceUnavailable,
+            "EMAIL_DELIVERY_FAILED");
+
+        Assert.True(interceptor.Triggered);
+
+        var user = await env.ReadUserAsync(login.UserId);
+
+        // Temizleme basarisiz oldugunda mevcut OTP
+        // ve guvenlik suresi korunmalidir.
+        Assert.NotNull(user.AccountDeletionCodeHash);
+        Assert.NotNull(user.AccountDeletionCodeSentAtUtc);
+        Assert.NotNull(user.AccountDeletionCodeExpiresAtUtc);
+    }
+
+    private static void FailSmtp(TestEnvironment env)
+    {
+        env.EmailSender.OnSend = _ =>
+            Task.FromException(
+                new InvalidOperationException(
+                    "Simulated SMTP failure."));
+    }
+
+    private sealed class CleanupFailureInterceptor
+        : DbCommandInterceptor
+    {
+        public bool Armed { get; set; }
+
+        public bool Triggered { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>>
+            NonQueryExecutingAsync(
+                DbCommand command,
+                CommandEventData eventData,
+                InterceptionResult<int> result,
+                CancellationToken cancellationToken = default)
+        {
+            if (Armed &&
+                command.CommandText.Contains(
+                    "UPDATE", StringComparison.OrdinalIgnoreCase) &&
+                command.CommandText.Contains(
+                    "AccountDeletionCodeHash",
+                    StringComparison.Ordinal))
+            {
+                Armed = false;
+                Triggered = true;
+
+                throw new InvalidOperationException(
+                    "Simulated OTP cleanup database failure.");
+            }
+
+            return base.NonQueryExecutingAsync(
+                command,
+                eventData,
+                result,
+                cancellationToken);
+        }
+    }
+
     private static async Task<HttpResponseMessage> RequestCodeAsync(
         HttpClient client,
         string? token)
@@ -695,6 +1175,8 @@ public sealed class AccountDeletionOtpIntegrationTests
     {
         public List<EmailMessage> Messages { get; } = new();
 
+        public Func<CancellationToken, Task>? OnSend { get; set; }
+
         public void EnsureConfigured()
         {
         }
@@ -728,7 +1210,8 @@ public sealed class AccountDeletionOtpIntegrationTests
 
             Messages.Add(new EmailMessage(email, code));
 
-            return Task.CompletedTask;
+            return OnSend?.Invoke(cancellationToken)
+                ?? Task.CompletedTask;
         }
     }
 
@@ -772,13 +1255,15 @@ public sealed class AccountDeletionOtpIntegrationTests
 
         public RecordingEmailSender EmailSender { get; }
 
-        private TestEnvironment(PostgresTestDatabase database)
+        private TestEnvironment(
+            PostgresTestDatabase database,
+            params IInterceptor[] interceptors)
         {
             Database = database;
 
             EmailSender = new RecordingEmailSender();
 
-            _rootFactory = new TestWebApplicationFactory(database);
+            _rootFactory = new TestWebApplicationFactory(database, interceptors);
 
             Factory = _rootFactory.WithWebHostBuilder(builder =>
                 builder.ConfigureTestServices(services =>
@@ -797,14 +1282,15 @@ public sealed class AccountDeletionOtpIntegrationTests
             Client = Factory.CreateClient();
         }
 
-        public static async Task<TestEnvironment> CreateAsync()
+        public static async Task<TestEnvironment> CreateAsync(
+            params IInterceptor[] interceptors)
         {
             var database =
                 await PostgresTestDatabase.CreateMigratedAsync();
 
             try
             {
-                return new TestEnvironment(database);
+                return new TestEnvironment(database, interceptors);
             }
             catch
             {

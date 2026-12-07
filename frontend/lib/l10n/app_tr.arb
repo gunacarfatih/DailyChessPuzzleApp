@@ -914,5 +914,6 @@
     "accountDeletionEmailVerificationRequired": "Hesabını silmeden önce e-posta adresini doğrulamalısın.",
     "accountDeletionNotAllowed": "Bu hesap için doğrulama koduyla silme işlemi kullanılamıyor.",
     "accountDeletionSendingCode": "Kod gönderiliyor...",
-    "accountDeletionDeleting": "Hesap siliniyor..."
+    "accountDeletionDeleting": "Hesap siliniyor...",
+  "accountDeletionPasswordLocked": "Çok fazla hatalı şifre girdiniz. Hesap silme işlemi 30 dakika süreyle kilitlendi. Lütfen daha sonra tekrar deneyin."
 }

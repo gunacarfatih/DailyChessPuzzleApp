@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Security;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Models;
@@ -57,7 +58,7 @@ namespace DailyChessPuzzleApi.Services
                 code = GenerateEmailVerificationCode();
 
                 user.PasswordResetCodeHash =
-                    HashEmailVerificationCode(email, code);
+                    _otpHashService.Hash(OtpPurpose.PasswordReset, user.Id, email, code);
 
                 user.PasswordResetCodeExpiresAtUtc =
                     now.AddMinutes(15);
@@ -72,7 +73,7 @@ namespace DailyChessPuzzleApi.Services
                     cancellationToken);
             }
 
-            // SMTP gönderimi transaction dışında yapılır.
+            // SMTP gÃ¶nderimi transaction dÄ±ÅŸÄ±nda yapÄ±lÄ±r.
             try
             {
                 await _emailSender.SendPasswordResetCodeAsync(
@@ -141,14 +142,12 @@ namespace DailyChessPuzzleApi.Services
                     "PASSWORD_RESET_CODE_INVALID");
             }
 
-            var codeMatches =
-                CryptographicOperations.FixedTimeEquals(
-                    Convert.FromHexString(
-                        user.PasswordResetCodeHash),
-                    Convert.FromHexString(
-                        HashEmailVerificationCode(
-                            email,
-                            request.Code)));
+            var codeMatches = _otpHashService.Verify(
+                OtpPurpose.PasswordReset,
+                user.Id,
+                email,
+                request.Code,
+                user.PasswordResetCodeHash);
 
             if (!codeMatches)
             {
@@ -173,29 +172,29 @@ namespace DailyChessPuzzleApi.Services
                     "PASSWORD_RESET_CODE_INVALID");
             }
 
-            // Yeni şifreyi kaydet.
+            // Yeni ÅŸifreyi kaydet.
             user.PasswordHash = _passwordHasher.HashPassword(
                 user,
                 request.NewPassword);
 
-            // Şifre sıfırlama kodunu tüket.
+            // Åifre sÄ±fÄ±rlama kodunu tÃ¼ket.
             user.PasswordResetCodeHash = null;
             user.PasswordResetCodeExpiresAtUtc = null;
             user.PasswordResetFailedAttempts = 0;
 
-            // Kullanıcı e-posta sahipliğini kanıtladı.
+            // KullanÄ±cÄ± e-posta sahipliÄŸini kanÄ±tladÄ±.
             user.EmailVerified = true;
 
-            // Eski e-posta doğrulama kodlarını temizle.
+            // Eski e-posta doÄŸrulama kodlarÄ±nÄ± temizle.
             user.EmailVerificationCodeHash = null;
             user.EmailVerificationCodeExpiresAtUtc = null;
             user.EmailVerificationFailedAttempts = 0;
 
-            // Eski access token'ları geçersiz hale getir.
+            // Eski access token'larÄ± geÃ§ersiz hale getir.
             user.TokenVersion++;
             user.UpdatedAtUtc = now;
 
-            // Tüm mevcut refresh token'ları iptal et.
+            // TÃ¼m mevcut refresh token'larÄ± iptal et.
             await _context.RefreshTokens
                 .Where(token =>
                     token.UserId == user.Id &&

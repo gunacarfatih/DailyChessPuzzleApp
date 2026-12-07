@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.DTOs.Auth
 {
     public class AuthResponse
@@ -18,6 +18,8 @@ namespace DailyChessPuzzleApi.DTOs.Auth
         public bool EmailVerified { get; set; }
 
         public bool HasPassword { get; set; }
+
+        public bool HasGoogleAccount { get; set; }
 
         public string AccessToken { get; set; } = string.Empty;
 

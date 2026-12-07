@@ -135,23 +135,89 @@ public sealed class AccountDeletionHttpIntegrationTests
     [PostgresFact]
     public async Task Sixth_deletion_request_is_rate_limited_without_blocking_other_user()
     {
-        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
+        await using var database =
+            await PostgresTestDatabase.CreateMigratedAsync();
+
         using var factory = new TestWebApplicationFactory(database);
         using var client = factory.CreateClient();
+
         var login = await SeedLoginAsync(database, factory);
-        var other = await SeedLoginAsync(database, factory, suffix: "other");
-        for (var i = 0; i < 5; i++)
+
+        var other = await SeedLoginAsync(
+            database,
+            factory,
+            suffix: "other");
+
+        for (var i = 0; i < 4; i++)
         {
-            using var rejected = await DeleteAsync(client, login.AccessToken, new { currentPassword = "wrong" });
-            await AssertErrorAsync(rejected, HttpStatusCode.Forbidden, "INVALID_CURRENT_PASSWORD");
+            using var rejected = await DeleteAsync(
+                client,
+                login.AccessToken,
+                new { currentPassword = "wrong" });
+
+            await AssertErrorAsync(
+                rejected,
+                HttpStatusCode.Forbidden,
+                "INVALID_CURRENT_PASSWORD");
         }
-        using var limited = await DeleteAsync(client, login.AccessToken, new { currentPassword = Password });
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        using var independent = await DeleteAsync(client, other.AccessToken, new { currentPassword = "wrong" });
-        Assert.Equal(HttpStatusCode.Forbidden, independent.StatusCode);
+
+        using var locked = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new { currentPassword = "wrong" });
+
+        await AssertErrorAsync(
+            locked,
+            HttpStatusCode.TooManyRequests,
+            "ACCOUNT_DELETION_PASSWORD_LOCKED");
+
+        using var limited = await DeleteAsync(
+            client,
+            login.AccessToken,
+            new { currentPassword = Password });
+
+        await AssertErrorAsync(
+            limited,
+            HttpStatusCode.TooManyRequests,
+            "RATE_LIMIT_EXCEEDED");
+
+        using var independent = await DeleteAsync(
+            client,
+            other.AccessToken,
+            new { currentPassword = "wrong" });
+
+        await AssertErrorAsync(
+            independent,
+            HttpStatusCode.Forbidden,
+            "INVALID_CURRENT_PASSWORD");
+
         await using var context = database.CreateContext();
-        Assert.True(await context.Users.AnyAsync(x => x.Id == login.UserId));
+
+        var lockedUser = await context.Users
+            .SingleAsync(x => x.Id == login.UserId);
+
+        var otherUser = await context.Users
+            .SingleAsync(x => x.Id == other.UserId);
+
+        Assert.Equal(
+            5,
+            lockedUser.AccountDeletionPasswordFailedAttempts);
+
+        Assert.NotNull(
+            lockedUser.AccountDeletionPasswordLockedUntilUtc);
+
+        Assert.True(
+            lockedUser.AccountDeletionPasswordLockedUntilUtc!.Value >
+            DateTime.UtcNow);
+
+        Assert.Equal(
+            1,
+            otherUser.AccountDeletionPasswordFailedAttempts);
+
+        Assert.Null(
+            otherUser.AccountDeletionPasswordLockedUntilUtc);
     }
+
 
 
     [PostgresFact]

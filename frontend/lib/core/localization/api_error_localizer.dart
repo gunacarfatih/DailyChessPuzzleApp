@@ -87,6 +87,7 @@ class ApiErrorLocalizer {
       'CURRENT_PASSWORD_REQUIRED' => l10n.currentPasswordRequired,
 
       // Account deletion
+      'ACCOUNT_DELETION_PASSWORD_LOCKED' => l10n.accountDeletionPasswordLocked,
       'ACCOUNT_DELETION_CODE_REQUIRED' => l10n.accountDeletionCodeRequired,
 
       'ACCOUNT_DELETION_CODE_INVALID' => l10n.accountDeletionCodeInvalid,

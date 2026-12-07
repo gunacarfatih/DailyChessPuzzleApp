@@ -2094,4 +2094,8 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get accountDeletionDeleting => 'Hesap siliniyor...';
+
+  @override
+  String get accountDeletionPasswordLocked =>
+      'Çok fazla hatalı şifre girdiniz. Hesap silme işlemi 30 dakika süreyle kilitlendi. Lütfen daha sonra tekrar deneyin.';
 }

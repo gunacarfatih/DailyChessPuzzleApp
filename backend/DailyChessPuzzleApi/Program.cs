@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Security;
 using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -70,13 +71,13 @@ var publicIdSettings = builder.Configuration
     .GetSection("PublicIdSettings")
     .Get<PublicIdSettings>()
     ?? throw new InvalidOperationException(
-        "PublicIdSettings yapılandırması bulunamadı.");
+        "PublicIdSettings yapÄ±landÄ±rmasÄ± bulunamadÄ±.");
 
 if (string.IsNullOrWhiteSpace(publicIdSettings.Secret) ||
     Encoding.UTF8.GetByteCount(publicIdSettings.Secret) < 32)
 {
     throw new InvalidOperationException(
-        "PublicId Secret en az 32 byte uzunluğunda olmalıdır.");
+        "PublicId Secret en az 32 byte uzunluÄŸunda olmalÄ±dÄ±r.");
 }
 
 builder.Services.Configure<PublicIdSettings>(
@@ -90,13 +91,13 @@ var jwtSettings = builder.Configuration
     .GetSection("JwtSettings")
     .Get<JwtSettings>()
     ?? throw new InvalidOperationException(
-        "JwtSettings yapılandırması bulunamadı.");
+        "JwtSettings yapÄ±landÄ±rmasÄ± bulunamadÄ±.");
 
 if (string.IsNullOrWhiteSpace(jwtSettings.Secret) ||
     Encoding.UTF8.GetByteCount(jwtSettings.Secret) < 32)
 {
     throw new InvalidOperationException(
-        "JWT Secret en az 32 byte uzunluğunda olmalıdır.");
+        "JWT Secret en az 32 byte uzunluÄŸunda olmalÄ±dÄ±r.");
 }
 
 if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
@@ -104,7 +105,7 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
     jwtSettings.ExpirationMinutes <= 0)
 {
     throw new InvalidOperationException(
-        "JWT yapılandırmasındaki Issuer, Audience ve ExpirationMinutes değerlerini kontrol edin.");
+        "JWT yapÄ±landÄ±rmasÄ±ndaki Issuer, Audience ve ExpirationMinutes deÄŸerlerini kontrol edin.");
 }
 
 builder.Services.Configure<JwtSettings>(
@@ -131,7 +132,7 @@ builder.Services
             ClockSkew = TimeSpan.FromSeconds(30)
         };
 
-        // SignalR WebSocket bağlantılarında token query string üzerinden gelebilir.
+        // SignalR WebSocket baÄŸlantÄ±larÄ±nda token query string Ã¼zerinden gelebilir.
         options.IncludeErrorDetails = false;
         options.Events = new JwtBearerEvents
         {
@@ -318,12 +319,26 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // --------------------------------------------------
-// AUTH SERVİSLERİ
+// AUTH SERVÄ°SLERÄ°
 // --------------------------------------------------
 
 builder.Services.AddScoped<
     IPasswordHasher<User>,
     PasswordHasher<User>>();
+
+var otpSettings = builder.Configuration
+    .GetSection("OtpSettings")
+    .Get<OtpSettings>();
+
+OtpSettingsValidator.Validate(
+    otpSettings,
+    jwtSettings.Secret);
+
+
+builder.Services.Configure<OtpSettings>(
+    builder.Configuration.GetSection("OtpSettings"));
+
+builder.Services.AddSingleton<OtpHashService>();
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
@@ -342,14 +357,14 @@ var redisConnectionString = builder.Configuration
 if (string.IsNullOrWhiteSpace(redisConnectionString))
 {
     throw new InvalidOperationException(
-        "Redis connection string bulunamadı.");
+        "Redis connection string bulunamadÄ±.");
 }
 
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 {
     var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
 
-    // Redis kapalı olsa bile uygulamanın açılmasına izin ver.
+    // Redis kapalÄ± olsa bile uygulamanÄ±n aÃ§Ä±lmasÄ±na izin ver.
     redisOptions.AbortOnConnectFail = false;
 
     return ConnectionMultiplexer.Connect(redisOptions);
@@ -434,7 +449,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.Services.AddControllers();
 
-// PostgreSQL ve Redis sağlık kontrolleri.
+// PostgreSQL ve Redis saÄŸlÄ±k kontrolleri.
 builder.Services.AddHealthChecks()
     .AddCheck<PostgreSqlHealthCheck>(
         name: "PostgreSQL",
@@ -482,7 +497,7 @@ builder.Services.AddSingleton<
     ILeaderboardPublisher,
     LeaderboardPublisher>();
 
-// PublicId üretim servisi.
+// PublicId Ã¼retim servisi.
 builder.Services.AddSingleton<IPublicIdService, PublicIdService>();
 
 builder.Services.AddScoped<
@@ -525,7 +540,7 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
 {
-    // JWT Bearer Authentication tanımı.
+    // JWT Bearer Authentication tanÄ±mÄ±.
     options.AddSecurityDefinition(
         JwtBearerDefaults.AuthenticationScheme,
         new OpenApiSecurityScheme
@@ -535,10 +550,10 @@ builder.Services.AddSwaggerGen(options =>
             Scheme = "bearer",
             BearerFormat = "JWT",
             In = ParameterLocation.Header,
-            Description = "JWT token değerini girin."
+            Description = "JWT token deÄŸerini girin."
         });
 
-    // Swagger güvenlik gereksinimi.
+    // Swagger gÃ¼venlik gereksinimi.
     options.AddSecurityRequirement(document =>
         new OpenApiSecurityRequirement
         {
@@ -633,7 +648,7 @@ static void AddIpPolicy(
     });
 }
 
-// HTTP integration testleri için giriş noktası.
+// HTTP integration testleri iÃ§in giriÅŸ noktasÄ±.
 public partial class Program
 {
 }

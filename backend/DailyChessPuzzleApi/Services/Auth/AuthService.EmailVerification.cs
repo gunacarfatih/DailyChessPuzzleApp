@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Security;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Models;
@@ -29,7 +30,7 @@ namespace DailyChessPuzzleApi.Services
             await using var transaction = await _context.Database
                 .BeginTransactionAsync(cancellationToken);
 
-            // Kullanıcıyı JWT'den gelen kimlik ile bul ve kilitle.
+            // KullanÄ±cÄ±yÄ± JWT'den gelen kimlik ile bul ve kilitle.
             var user = await GetLockedUserAsync(
                 userId,
                 cancellationToken);
@@ -37,8 +38,8 @@ namespace DailyChessPuzzleApi.Services
             if (user == null)
                 throw new AppException(404, "USER_NOT_FOUND");
 
-            // Başka bir hesabın e-posta adresiyle
-            // doğrulama yapılmasını engelle.
+            // BaÅŸka bir hesabÄ±n e-posta adresiyle
+            // doÄŸrulama yapÄ±lmasÄ±nÄ± engelle.
             if (!string.Equals(
                     user.Email,
                     email,
@@ -49,8 +50,8 @@ namespace DailyChessPuzzleApi.Services
                     "EMAIL_MISMATCH");
             }
 
-            // Daha önce doğrulanmış hesap için
-            // işlemi başarılı kabul et.
+            // Daha Ã¶nce doÄŸrulanmÄ±ÅŸ hesap iÃ§in
+            // iÅŸlemi baÅŸarÄ±lÄ± kabul et.
             if (user.EmailVerified)
             {
                 await transaction.CommitAsync(cancellationToken);
@@ -69,11 +70,12 @@ namespace DailyChessPuzzleApi.Services
                     "EMAIL_VERIFICATION_CODE_INVALID");
             }
 
-            var codeMatches = CryptographicOperations.FixedTimeEquals(
-                Convert.FromHexString(
-                    user.EmailVerificationCodeHash),
-                Convert.FromHexString(
-                    HashEmailVerificationCode(email, request.Code)));
+            var codeMatches = _otpHashService.Verify(
+                OtpPurpose.EmailVerification,
+                user.Id,
+                email,
+                request.Code,
+                user.EmailVerificationCodeHash);
 
             if (!codeMatches)
             {
@@ -125,7 +127,7 @@ namespace DailyChessPuzzleApi.Services
             await using (var transaction = await _context.Database
                 .BeginTransactionAsync(cancellationToken))
             {
-                // VerifyEmailAsync ile aynı kullanıcı kilidini kullan.
+                // VerifyEmailAsync ile aynÄ± kullanÄ±cÄ± kilidini kullan.
                 var user = await GetLockedUserAsync(
                     userId,
                     cancellationToken);
@@ -143,7 +145,7 @@ namespace DailyChessPuzzleApi.Services
                         "EMAIL_MISMATCH");
                 }
 
-                // Doğrulanmış hesap için yeni kod üretme.
+                // DoÄŸrulanmÄ±ÅŸ hesap iÃ§in yeni kod Ã¼retme.
                 if (user.EmailVerified)
                 {
                     await transaction.CommitAsync(
@@ -159,7 +161,7 @@ namespace DailyChessPuzzleApi.Services
                 code = GenerateEmailVerificationCode();
 
                 user.EmailVerificationCodeHash =
-                    HashEmailVerificationCode(email, code);
+                    _otpHashService.Hash(OtpPurpose.EmailVerification, user.Id, email, code);
 
                 user.EmailVerificationCodeExpiresAtUtc =
                     now.AddMinutes(15);
@@ -174,7 +176,7 @@ namespace DailyChessPuzzleApi.Services
                     cancellationToken);
             }
 
-            // SMTP işlemi sırasında veritabanı kilidini tutma.
+            // SMTP iÅŸlemi sÄ±rasÄ±nda veritabanÄ± kilidini tutma.
             try
             {
                 await _emailSender.SendVerificationCodeAsync(

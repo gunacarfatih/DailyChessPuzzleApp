@@ -82,6 +82,9 @@ internal sealed class TestWebApplicationFactory
                         ["ConnectionStrings:Redis"] =
                             _redisConnectionString,
 
+                        ["OtpSettings:Secret"] = Convert.ToBase64String(
+                            System.Text.Encoding.UTF8.GetBytes(
+                                new string('o', 32))),
                         ["JwtSettings:Secret"] =
                             JwtSecret,
 

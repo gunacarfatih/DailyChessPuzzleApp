@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Security;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Exceptions;
@@ -9,6 +10,12 @@ namespace DailyChessPuzzleApi.Services
 {
     public partial class AuthService
     {
+        private const int AccountDeletionPasswordMaxAttempts = 5;
+
+        private static readonly TimeSpan AccountDeletionPasswordLockDuration =
+            TimeSpan.FromMinutes(30);
+
+
         private const int AccountDeletionCodeExpirationMinutes = 5;
         private const int AccountDeletionCodeResendSeconds = 60;
         private const int AccountDeletionMaxFailedAttempts = 5;
@@ -23,6 +30,8 @@ namespace DailyChessPuzzleApi.Services
         {
             string email;
             string code;
+            string issuedCodeHash;
+            DateTime issuedAtUtc;
 
             await using (var transaction = await _context.Database
                 .BeginTransactionAsync(cancellationToken))
@@ -34,8 +43,8 @@ namespace DailyChessPuzzleApi.Services
                 if (user == null)
                     throw new AppException(404, "USER_NOT_FOUND");
 
-                // Şifresi bulunan kullanıcılar mevcut
-                // şifreleriyle hesaplarını silmelidir.
+                // Åifresi bulunan kullanÄ±cÄ±lar mevcut
+                // ÅŸifreleriyle hesaplarÄ±nÄ± silmelidir.
                 if (!string.IsNullOrWhiteSpace(user.PasswordHash))
                     throw new AppException(
                         400,
@@ -54,9 +63,11 @@ namespace DailyChessPuzzleApi.Services
                         "EMAIL_VERIFICATION_REQUIRED");
                 }
 
-                var now = DateTime.UtcNow;
+                var utcNow = DateTime.UtcNow;
 
-                // Yeniden kod istemek için 60 saniye beklenmelidir.
+                var now = utcNow.AddTicks(-(utcNow.Ticks % 10));
+
+                // Yeniden kod istemek iÃ§in 60 saniye beklenmelidir.
                 if (user.AccountDeletionCodeSentAtUtc.HasValue &&
                     user.AccountDeletionCodeSentAtUtc.Value
                         .AddSeconds(AccountDeletionCodeResendSeconds) > now)
@@ -66,8 +77,8 @@ namespace DailyChessPuzzleApi.Services
                         "ACCOUNT_DELETION_CODE_COOLDOWN");
                 }
 
-                // Beş hatalı denemeden sonra mevcut kodun
-                // geçerlilik süresi dolmadan yeni kod verilmez.
+                // BeÅŸ hatalÄ± denemeden sonra mevcut kodun
+                // geÃ§erlilik sÃ¼resi dolmadan yeni kod verilmez.
                 if (user.AccountDeletionFailedAttempts >=
                         AccountDeletionMaxFailedAttempts &&
                     user.AccountDeletionCodeExpiresAtUtc.HasValue &&
@@ -89,11 +100,14 @@ namespace DailyChessPuzzleApi.Services
                 email = user.Email;
                 code = GenerateEmailVerificationCode();
 
-                user.AccountDeletionCodeHash =
-                    HashAccountDeletionCode(
-                        user.Id,
-                        email,
-                        code);
+                issuedCodeHash = _otpHashService.Hash(OtpPurpose.AccountDeletion,
+                    user.Id,
+                    email,
+                    code);
+
+                issuedAtUtc = now;
+
+                user.AccountDeletionCodeHash = issuedCodeHash;
 
                 user.AccountDeletionCodeExpiresAtUtc =
                     now.AddMinutes(
@@ -108,7 +122,7 @@ namespace DailyChessPuzzleApi.Services
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            // SMTP işlemi veritabanı transaction'ı dışında yapılır.
+            // SMTP iÅŸlemi veritabanÄ± transaction'Ä± dÄ±ÅŸÄ±nda yapÄ±lÄ±r.
             try
             {
                 await _emailSender.SendAccountDeletionCodeAsync(
@@ -118,10 +132,26 @@ namespace DailyChessPuzzleApi.Services
             }
             catch (OperationCanceledException)
             {
+                _logger.LogWarning(
+                    "Account deletion email delivery was cancelled.");
+
+                await InvalidateFailedAccountDeletionCodeAsync(
+                    userId,
+                    issuedCodeHash,
+                    issuedAtUtc);
+
                 throw;
             }
             catch (Exception)
             {
+                _logger.LogWarning(
+                    "Account deletion email delivery failed.");
+
+                await InvalidateFailedAccountDeletionCodeAsync(
+                    userId,
+                    issuedCodeHash,
+                    issuedAtUtc);
+
                 throw new AppException(
                     503,
                     "EMAIL_DELIVERY_FAILED");
@@ -132,6 +162,44 @@ namespace DailyChessPuzzleApi.Services
         // DELETE ACCOUNT
         // --------------------------------------------------
 
+
+        private async Task InvalidateFailedAccountDeletionCodeAsync(
+            int userId,
+            string issuedCodeHash,
+            DateTime issuedAtUtc)
+        {
+            try
+            {
+                using var cleanupTimeout =
+                    new CancellationTokenSource(
+                        TimeSpan.FromSeconds(5));
+
+                var now = DateTime.UtcNow;
+
+                await _context.Users
+                    .Where(user =>
+                        user.Id == userId &&
+                        user.AccountDeletionCodeHash == issuedCodeHash &&
+                        user.AccountDeletionCodeSentAtUtc == issuedAtUtc)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(
+                                user => user.AccountDeletionCodeHash,
+                                (string?)null)
+                            .SetProperty(
+                                user => user.AccountDeletionCodeSentAtUtc,
+                                (DateTime?)null)
+                            .SetProperty(
+                                user => user.UpdatedAtUtc,
+                                now),
+                        cleanupTimeout.Token);
+            }
+            catch (Exception)
+            {
+                _logger.LogError(
+                    "Failed to invalidate account deletion verification code.");
+            }
+        }
         public async Task DeleteAccountAsync(
             int userId,
             DeleteAccountRequest request,
@@ -153,19 +221,62 @@ namespace DailyChessPuzzleApi.Services
 
             if (!string.IsNullOrWhiteSpace(user.PasswordHash))
             {
-                if (string.IsNullOrEmpty(request.CurrentPassword))
+                var now = DateTime.UtcNow;
+
+                if (user.AccountDeletionPasswordLockedUntilUtc.HasValue &&
+                    user.AccountDeletionPasswordLockedUntilUtc.Value > now)
+                {
+                    throw new AppException(
+                        429,
+                        "ACCOUNT_DELETION_PASSWORD_LOCKED");
+                }
+
+                if (user.AccountDeletionPasswordLockedUntilUtc.HasValue &&
+                    user.AccountDeletionPasswordLockedUntilUtc.Value <= now)
+                {
+                    user.AccountDeletionPasswordFailedAttempts = 0;
+                    user.AccountDeletionPasswordLockedUntilUtc = null;
+                }
+
+                if (string.IsNullOrWhiteSpace(request.CurrentPassword))
                 {
                     throw new AppException(
                         400,
                         "CURRENT_PASSWORD_REQUIRED");
                 }
 
-                if (_passwordHasher.VerifyHashedPassword(
+                var verificationResult =
+                    _passwordHasher.VerifyHashedPassword(
                         user,
                         user.PasswordHash,
-                        request.CurrentPassword)
-                    == PasswordVerificationResult.Failed)
+                        request.CurrentPassword);
+
+                if (verificationResult == PasswordVerificationResult.Failed)
                 {
+                    user.AccountDeletionPasswordFailedAttempts++;
+
+                    var isLocked =
+                        user.AccountDeletionPasswordFailedAttempts >=
+                        AccountDeletionPasswordMaxAttempts;
+
+                    if (isLocked)
+                    {
+                        user.AccountDeletionPasswordLockedUntilUtc =
+                            now.Add(AccountDeletionPasswordLockDuration);
+                    }
+
+                    user.UpdatedAtUtc = now;
+
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+
+                    if (isLocked)
+                    {
+                        throw new AppException(
+                            429,
+                            "ACCOUNT_DELETION_PASSWORD_LOCKED");
+                    }
+
                     throw new AppException(
                         403,
                         "INVALID_CURRENT_PASSWORD");
@@ -221,19 +332,12 @@ namespace DailyChessPuzzleApi.Services
                         "ACCOUNT_DELETION_CODE_INVALID");
                 }
 
-                var expectedHash = Convert.FromHexString(
+                var isValid = _otpHashService.Verify(
+                    OtpPurpose.AccountDeletion,
+                    user.Id,
+                    user.Email,
+                    request.VerificationCode,
                     user.AccountDeletionCodeHash);
-
-                var suppliedHash = Convert.FromHexString(
-                    HashAccountDeletionCode(
-                        user.Id,
-                        user.Email,
-                        request.VerificationCode));
-
-                var isValid = CryptographicOperations
-                    .FixedTimeEquals(
-                        expectedHash,
-                        suppliedHash);
 
                 if (!isValid)
                 {
@@ -250,8 +354,8 @@ namespace DailyChessPuzzleApi.Services
                     await _context.SaveChangesAsync(
                         cancellationToken);
 
-                    // Hatalı deneme sayısının rollback
-                    // ile kaybolmasını engeller.
+                    // HatalÄ± deneme sayÄ±sÄ±nÄ±n rollback
+                    // ile kaybolmasÄ±nÄ± engeller.
                     await transaction.CommitAsync(
                         cancellationToken);
 
@@ -404,7 +508,7 @@ namespace DailyChessPuzzleApi.Services
                         CountryCode = target.CountryCode,
 
                         CacheKey =
-                            $"DailyChessPuzzle_leaderboard:v3:{target.Period}:{target.PeriodKey}:{target.CountryCode ?? "global"}"
+                            LeaderboardCacheKeys.Build(target.Period, target.PeriodKey, target.CountryCode)
                     });
             }
 

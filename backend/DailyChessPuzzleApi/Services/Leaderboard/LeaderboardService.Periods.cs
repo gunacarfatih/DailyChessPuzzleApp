@@ -203,7 +203,7 @@ namespace DailyChessPuzzleApi.Services
             CancellationToken cancellationToken)
         {
             string cacheKey =
-                $"{CachePrefix}:{period}:{periodKey}:{country ?? "global"}";
+                LeaderboardCacheKeys.Build(period, periodKey, country);
 
             List<(string ClientId, decimal TotalScore, int SolvedCount)> topEntries;
 

@@ -181,6 +181,7 @@ namespace DailyChessPuzzleApi.Services
                 Email = user.Email,
                 CountryCode = user.CountryCode,
                 EmailVerified = user.EmailVerified,
+                HasGoogleAccount = !string.IsNullOrWhiteSpace(user.GoogleId),
                 HasPassword = !string.IsNullOrWhiteSpace(
                     user.PasswordHash),
                 AccessToken = new JwtSecurityTokenHandler()

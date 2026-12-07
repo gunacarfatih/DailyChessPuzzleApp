@@ -21,8 +21,7 @@ namespace DailyChessPuzzleApi.Services
         private readonly ILogger<LeaderboardService> _logger;
         private readonly LeaderboardSettings _settings;
 
-        private const string CachePrefix =
-            "DailyChessPuzzle_leaderboard:v3";
+
 
         private const int CachePageSize = 50;
 

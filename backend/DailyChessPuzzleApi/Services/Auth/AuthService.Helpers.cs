@@ -52,25 +52,8 @@ namespace DailyChessPuzzleApi.Services
         private static string GenerateEmailVerificationCode() =>
             RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
 
-        private string HashEmailVerificationCode(string email, string code)
-        {
-            var key = Encoding.UTF8.GetBytes(_jwtSettings.Secret);
-            var value = Encoding.UTF8.GetBytes($"{email}:{code}");
-            return Convert.ToHexString(HMACSHA256.HashData(key, value));
-        }
 
-        private string HashAccountDeletionCode(
-            int userId,
-            string email,
-            string code)
-        {
-            var key = Encoding.UTF8.GetBytes(_jwtSettings.Secret);
 
-            var value = Encoding.UTF8.GetBytes(
-                $"account-deletion:{userId}:{email.Trim().ToLowerInvariant()}:{code}");
 
-            return Convert.ToHexString(
-                HMACSHA256.HashData(key, value));
-        }
     }
 }

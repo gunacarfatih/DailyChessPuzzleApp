@@ -35,7 +35,7 @@ namespace DailyChessPuzzleApi.Services
                      date = date.AddDays(1))
                 {
                     string dailyKey =
-                        $"{CachePrefix}:daily:{date:yyyy-MM-dd}:{country ?? "global"}";
+                        LeaderboardCacheKeys.Build("daily", date.ToString("yyyy-MM-dd"), country);
 
                     string versionKey = $"{dailyKey}:version";
 
@@ -66,7 +66,7 @@ namespace DailyChessPuzzleApi.Services
                     [..16];
 
                 string rangeKey =
-                    $"{CachePrefix}:custom:{startDate:yyyy-MM-dd}:{endDate:yyyy-MM-dd}:{country ?? "global"}:{versionFingerprint}";
+                    LeaderboardCacheKeys.BuildCustomRange(startDate, endDate, country, versionFingerprint);
 
                 bool cacheExists =
                     await _cacheService.ExistsAsync(rangeKey);

@@ -247,6 +247,13 @@
                             .HasDefaultValue(0)
                             .IsRequired();
 
+                        entity.Property(x => x.AccountDeletionPasswordFailedAttempts)
+                            .HasDefaultValue(0)
+                            .IsRequired();
+
+                        entity.Property(x => x.AccountDeletionPasswordLockedUntilUtc)
+                            .HasColumnType("timestamp with time zone");
+
                         entity.Property(x => x.PasswordHash)
                             .IsRequired(false);
 

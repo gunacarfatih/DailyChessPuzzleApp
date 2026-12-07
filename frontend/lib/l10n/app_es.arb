@@ -636,5 +636,6 @@
     "accountDeletionEmailVerificationRequired": "Debes verificar tu correo electrónico antes de eliminar tu cuenta.",
     "accountDeletionNotAllowed": "La eliminación mediante código de verificación no está disponible para esta cuenta.",
     "accountDeletionSendingCode": "Enviando código...",
-    "accountDeletionDeleting": "Eliminando cuenta..."
+    "accountDeletionDeleting": "Eliminando cuenta...",
+  "accountDeletionPasswordLocked": "Demasiados intentos de contraseña incorrecta. La eliminación de la cuenta se ha bloqueado durante 30 minutos. Inténtalo de nuevo más tarde."
 }

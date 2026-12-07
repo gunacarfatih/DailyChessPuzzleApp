@@ -43,6 +43,7 @@ class AuthProvider extends ChangeNotifier {
   String? _lastName;
   String? _countryCode;
   bool _hasPassword = false;
+  bool _hasGoogleAccount = false;
   bool _emailVerified = false;
 
   // Dışarıya açılan değişkenler.
@@ -58,6 +59,7 @@ class AuthProvider extends ChangeNotifier {
   String? get lastName => _lastName;
   String? get countryCode => _countryCode;
   bool get hasPassword => _hasPassword;
+  bool get hasGoogleAccount => _hasGoogleAccount;
   bool get emailVerified => _emailVerified;
 
   // Provider'ın ve ilgili oturumun hâlâ geçerli
@@ -145,6 +147,10 @@ class AuthProvider extends ChangeNotifier {
 
     if (!_isCurrentSession(generation)) return;
 
+    final hasGoogleAccount = await _authStorage.getHasGoogleAccount();
+
+    if (!_isCurrentSession(generation)) return;
+
     final emailVerified = await _authStorage.getEmailVerified();
 
     if (!_isCurrentSession(generation)) return;
@@ -157,6 +163,7 @@ class AuthProvider extends ChangeNotifier {
     _lastName = lastName;
     _countryCode = CountryCatalog.normalize(countryCode);
     _hasPassword = hasPassword;
+    _hasGoogleAccount = hasGoogleAccount;
     _emailVerified = emailVerified;
 
     _notifySafely();
@@ -285,7 +292,15 @@ class AuthProvider extends ChangeNotifier {
 
       _ensureCurrentSession(generation);
 
+      await _authStorage.updateHasGoogleAccount(
+        true,
+        expectedGeneration: generation,
+      );
+
+      _ensureCurrentSession(generation);
+
       _emailVerified = true;
+      _hasGoogleAccount = true;
 
       _notifySafely();
     }
@@ -647,6 +662,7 @@ class AuthProvider extends ChangeNotifier {
     _lastName = null;
     _countryCode = null;
     _hasPassword = false;
+    _hasGoogleAccount = false;
     _emailVerified = false;
   }
 

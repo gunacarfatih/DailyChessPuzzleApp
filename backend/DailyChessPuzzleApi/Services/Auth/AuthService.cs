@@ -1,3 +1,6 @@
+using DailyChessPuzzleApi.Services.Security;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Models;
@@ -25,6 +28,8 @@ namespace DailyChessPuzzleApi.Services
         private readonly IConfiguration _configuration;
         private readonly IEmailSender _emailSender;
         private readonly IGoogleTokenValidator _googleTokenValidator;
+        private readonly ILogger<AuthService> _logger;
+        private readonly OtpHashService _otpHashService;
 
         public AuthService(
             ApplicationDbContext context,
@@ -32,13 +37,17 @@ namespace DailyChessPuzzleApi.Services
             IOptions<JwtSettings> jwtOptions,
             IConfiguration configuration,
             IEmailSender emailSender,
-            IGoogleTokenValidator? googleTokenValidator = null)
+            OtpHashService otpHashService,
+            IGoogleTokenValidator? googleTokenValidator = null,
+            ILogger<AuthService>? logger = null)
         {
             _context = context;
             _passwordHasher = passwordHasher;
             _jwtSettings = jwtOptions.Value;
             _configuration = configuration;
             _emailSender = emailSender;
+            _otpHashService = otpHashService;
+            _logger = logger ?? NullLogger<AuthService>.Instance;
 
             _googleTokenValidator = googleTokenValidator
                 ?? new GoogleTokenValidator(configuration);

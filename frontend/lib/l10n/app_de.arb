@@ -636,5 +636,6 @@
     "accountDeletionEmailVerificationRequired": "Du musst deine E-Mail-Adresse bestätigen, bevor du dein Konto löschst.",
     "accountDeletionNotAllowed": "Das Löschen per Bestätigungscode ist für dieses Konto nicht verfügbar.",
     "accountDeletionSendingCode": "Code wird gesendet...",
-    "accountDeletionDeleting": "Konto wird gelöscht..."
+    "accountDeletionDeleting": "Konto wird gelöscht...",
+  "accountDeletionPasswordLocked": "Zu viele falsche Passworteingaben. Die Kontolöschung wurde für 30 Minuten gesperrt. Bitte versuchen Sie es später erneut."
 }

@@ -2232,4 +2232,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get accountDeletionDeleting => 'Suppression du compte...';
+
+  @override
+  String get accountDeletionPasswordLocked =>
+      'Trop de tentatives de mot de passe incorrectes. La suppression du compte est bloquée pendant 30 minutes. Veuillez réessayer plus tard.';
 }

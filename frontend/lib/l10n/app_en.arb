@@ -636,5 +636,6 @@
     "accountDeletionEmailVerificationRequired": "You must verify your email address before deleting your account.",
     "accountDeletionNotAllowed": "Deletion using a verification code is unavailable for this account.",
     "accountDeletionSendingCode": "Sending code...",
-    "accountDeletionDeleting": "Deleting account..."
+    "accountDeletionDeleting": "Deleting account...",
+  "accountDeletionPasswordLocked": "Too many incorrect password attempts. Account deletion has been locked for 30 minutes. Please try again later."
 }

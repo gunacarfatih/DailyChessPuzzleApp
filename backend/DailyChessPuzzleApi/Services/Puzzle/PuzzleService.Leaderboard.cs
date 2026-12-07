@@ -145,7 +145,7 @@ namespace DailyChessPuzzleApi.Services
                 return;
 
             string cacheKey =
-                $"DailyChessPuzzle_leaderboard:v3:{period}:{periodKey}:{countryCode ?? "global"}";
+                LeaderboardCacheKeys.Build(period, periodKey, countryCode);
 
             var delivery = new LeaderboardCacheOutboxDelivery
             {
