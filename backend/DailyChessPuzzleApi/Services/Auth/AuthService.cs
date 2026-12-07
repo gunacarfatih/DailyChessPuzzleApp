@@ -1,0 +1,48 @@
+using DailyChessPuzzleApi.Data;
+using DailyChessPuzzleApi.DTOs.Auth;
+using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Services.Interfaces;
+using DailyChessPuzzleApi.Settings;
+using DailyChessPuzzleApi.Exceptions;
+using Google.Apis.Auth;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Npgsql;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace DailyChessPuzzleApi.Services
+{
+    public partial class AuthService : IAuthService
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly IPasswordHasher<User> _passwordHasher;
+        private readonly JwtSettings _jwtSettings;
+        private readonly IConfiguration _configuration;
+        private readonly IEmailSender _emailSender;
+        private readonly IGoogleTokenValidator _googleTokenValidator;
+
+        public AuthService(
+            ApplicationDbContext context,
+            IPasswordHasher<User> passwordHasher,
+            IOptions<JwtSettings> jwtOptions,
+            IConfiguration configuration,
+            IEmailSender emailSender,
+            IGoogleTokenValidator? googleTokenValidator = null)
+        {
+            _context = context;
+            _passwordHasher = passwordHasher;
+            _jwtSettings = jwtOptions.Value;
+            _configuration = configuration;
+            _emailSender = emailSender;
+
+            _googleTokenValidator = googleTokenValidator
+                ?? new GoogleTokenValidator(configuration);
+        }
+
+    }
+}
