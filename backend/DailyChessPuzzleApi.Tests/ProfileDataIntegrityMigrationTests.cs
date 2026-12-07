@@ -1,4 +1,4 @@
-﻿using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit;
@@ -553,28 +553,17 @@ public sealed class ProfileDataIntegrityMigrationTests
         };
     }
 
-    private static async Task<int> AddUserAsync(
+    private static Task<int> AddUserAsync(
         PostgresTestDatabase database)
     {
-        await using var context = database.CreateContext();
-
         var name = $"test-{Guid.NewGuid():N}"[..24];
 
-        var user = new User
-        {
-            Username = name,
-            Email = $"{name}@example.test",
-            FirstName = "Migration",
-            LastName = "Test",
-            EmailVerified = true,
-            CreatedAtUtc = Epoch
-        };
-
-        context.Users.Add(user);
-
-        await context.SaveChangesAsync();
-
-        return user.Id;
+        return HistoricalUserSeeder.AddAsync(
+            database,
+            name,
+            "Migration",
+            "Test",
+            Epoch);
     }
 
     private static async Task<int> AddAttemptAsync(
