@@ -197,13 +197,16 @@ public sealed class ProfileAchievementMigrationTests
         Assert.Equal(streak.ThirtyDayRewardedAtUtc, repeated.ThirtyDayRewardedAtUtc);
     }
 
-    private static async Task<int> AddUser(PostgresTestDatabase db, string name)
+    private static Task<int> AddUser(
+        PostgresTestDatabase db,
+        string name)
     {
-        await using var context = db.CreateContext();
-        var user = new User { Username = name, Email = name + "@example.test", FirstName = "Test", LastName = "User", EmailVerified = true, CreatedAtUtc = Epoch };
-        context.Users.Add(user);
-        await context.SaveChangesAsync();
-        return user.Id;
+        return HistoricalUserSeeder.AddAsync(
+            db,
+            name,
+            "Test",
+            "User",
+            Epoch);
     }
 
     private static async Task<int> AddAttempt(PostgresTestDatabase db, int? user, int rating, int playedDay, int eventDay, int wrong = 0, bool hint = false, bool bonus = false)

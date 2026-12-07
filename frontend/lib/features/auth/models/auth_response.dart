@@ -6,6 +6,7 @@ class AuthResponse {
   final String? lastName;
   final String? countryCode;
   final bool hasPassword;
+  final bool hasGoogleAccount;
   final bool emailVerified;
   final String accessToken;
   final String? refreshToken;
@@ -20,6 +21,7 @@ class AuthResponse {
     this.lastName,
     this.countryCode,
     this.hasPassword = false,
+    this.hasGoogleAccount = false,
     this.emailVerified = false,
     required this.accessToken,
     this.refreshToken,
@@ -36,6 +38,7 @@ class AuthResponse {
       lastName: json['lastName']?.toString(),
       countryCode: json['countryCode']?.toString(),
       hasPassword: json['hasPassword'] == true,
+      hasGoogleAccount: json['hasGoogleAccount'] == true,
       emailVerified: json['emailVerified'] == true,
       accessToken: json['accessToken']?.toString() ?? '',
       refreshToken: json['refreshToken']?.toString(),

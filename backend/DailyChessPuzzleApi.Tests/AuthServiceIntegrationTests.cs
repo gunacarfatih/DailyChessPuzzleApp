@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Security;
 using Google.Apis.Auth;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
@@ -46,7 +47,8 @@ public sealed class AuthServiceIntegrationTests
             new PasswordHasher<User>(),
             Options.Create(jwtSettings),
             configuration,
-            emailSender);
+            emailSender,
+            CreateOtpHashService());
 
         var registration = await service.RegisterAsync(
             new RegisterRequest
@@ -1521,9 +1523,134 @@ public sealed class AuthServiceIntegrationTests
         Assert.Equal(user.Id, (await LoginAsync(db)).UserId);
     }
 
+
+
+    [PostgresFact]
+    public async Task Password_login_reports_no_google_account()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var login = await SeedLoginAsync(database);
+
+        Assert.False(login.HasGoogleAccount);
+        Assert.True(login.HasPassword);
+    }
+
+    [PostgresFact]
+    public async Task Password_login_reports_existing_google_link()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        await SeedLoginAsync(database);
+        await PrepareGoogleUserAsync(database, true, true);
+
+        var login = await LoginAsync(database);
+
+        Assert.True(login.HasGoogleAccount);
+        Assert.True(login.HasPassword);
+    }
+
+    [PostgresFact]
+    public async Task Google_login_reports_existing_google_link()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var initial = await SeedLoginAsync(database);
+        await PrepareGoogleUserAsync(database, true, true);
+
+        var login = await GoogleLoginAsync(database);
+
+        Assert.Equal(initial.UserId, login.UserId);
+        Assert.True(login.HasGoogleAccount);
+        Assert.True(login.HasPassword);
+    }
+
+    [PostgresFact]
+    public async Task Refresh_reports_no_google_account()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var login = await SeedLoginAsync(database);
+
+        var result = await TryRefreshAsync(
+            database,
+            login.RefreshToken);
+
+        Assert.NotNull(result.Response);
+        Assert.False(result.Response!.HasGoogleAccount);
+    }
+
+    [PostgresFact]
+    public async Task Refresh_reports_google_link_added_after_login()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var initial = await SeedLoginAsync(database);
+
+        Assert.False(initial.HasGoogleAccount);
+
+        await using (var context = database.CreateContext())
+        {
+            await CreateService(
+                context,
+                new FakeGoogleValidator())
+                .LinkGoogleAccountAsync(
+                    initial.UserId,
+                    new LinkGoogleAccountRequest
+                    {
+                        IdToken = "test-token",
+                        CurrentPassword = Password
+                    },
+                    CancellationToken.None);
+        }
+
+        var result = await TryRefreshAsync(
+            database,
+            initial.RefreshToken);
+
+        Assert.NotNull(result.Response);
+        Assert.True(result.Response!.HasGoogleAccount);
+        Assert.True(result.Response.HasPassword);
+        Assert.True(result.Response.EmailVerified);
+    }
+
+    [PostgresFact]
+    public async Task New_google_registration_reports_google_account()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var login = await GoogleLoginAsync(database);
+
+        Assert.True(login.HasGoogleAccount);
+        Assert.False(login.HasPassword);
+        Assert.True(login.EmailVerified);
+
+        var refreshed = await TryRefreshAsync(
+            database,
+            login.RefreshToken);
+
+        Assert.NotNull(refreshed.Response);
+        Assert.True(refreshed.Response!.HasGoogleAccount);
+        Assert.False(refreshed.Response.HasPassword);
+    }
+
     private static string ReadVersion(string token) =>
         new JwtSecurityTokenHandler().ReadJwtToken(token).Claims
             .Single(x => x.Type == "token_version").Value;
+
+    private static OtpHashService CreateOtpHashService() =>
+        new(Options.Create(new OtpSettings
+        {
+            Secret = Convert.ToBase64String(
+                System.Text.Encoding.UTF8.GetBytes(
+                    new string('o', 32)))
+        }));
 
     private static AuthService CreateService(ApplicationDbContext context, IGoogleTokenValidator? googleTokenValidator = null, IEmailSender? emailSender = null) => new(
         context, new PasswordHasher<User>(), Options.Create(new JwtSettings
@@ -1532,7 +1659,7 @@ public sealed class AuthServiceIntegrationTests
             Issuer = "DailyChessPuzzleApi.Tests",
             Audience = "DailyChessPuzzleClient.Tests",
             ExpirationMinutes = 60
-        }), new ConfigurationBuilder().Build(), emailSender ?? new RecordingEmailSender(), googleTokenValidator);
+        }), new ConfigurationBuilder().Build(), emailSender ?? new RecordingEmailSender(), CreateOtpHashService(), googleTokenValidator);
 
     private static async Task<AuthResponse> SeedLoginAsync(PostgresTestDatabase database)
     {
@@ -1606,6 +1733,10 @@ public sealed class AuthServiceIntegrationTests
     {
         public string? LastCode { get; private set; }
 
+        public string? LastAccountDeletionCode { get; private set; }
+
+        public string? LastAccountDeletionEmail { get; private set; }
+
         public void EnsureConfigured()
         {
         }
@@ -1625,6 +1756,19 @@ public sealed class AuthServiceIntegrationTests
             CancellationToken cancellationToken)
         {
             LastCode = code;
+            return Task.CompletedTask;
+        }
+
+        public Task SendAccountDeletionCodeAsync(
+            string email,
+            string code,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            LastAccountDeletionCode = code;
+            LastAccountDeletionEmail = email;
+
             return Task.CompletedTask;
         }
     }

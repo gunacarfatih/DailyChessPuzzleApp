@@ -86,6 +86,22 @@ class ApiErrorLocalizer {
 
       'CURRENT_PASSWORD_REQUIRED' => l10n.currentPasswordRequired,
 
+      // Account deletion
+      'ACCOUNT_DELETION_PASSWORD_LOCKED' => l10n.accountDeletionPasswordLocked,
+      'ACCOUNT_DELETION_CODE_REQUIRED' => l10n.accountDeletionCodeRequired,
+
+      'ACCOUNT_DELETION_CODE_INVALID' => l10n.accountDeletionCodeInvalid,
+
+      'ACCOUNT_DELETION_CODE_COOLDOWN' => l10n.accountDeletionCodeCooldown,
+
+      'ACCOUNT_DELETION_CODE_ATTEMPT_LIMIT' =>
+        l10n.accountDeletionCodeAttemptLimit,
+
+      'EMAIL_VERIFICATION_REQUIRED' =>
+        l10n.accountDeletionEmailVerificationRequired,
+
+      'ACCOUNT_DELETION_NOT_ALLOWED' => l10n.accountDeletionNotAllowed,
+
       // Google authentication
       'GOOGLE_EMAIL_NOT_VERIFIED' => l10n.apiGoogleEmailNotVerified,
 

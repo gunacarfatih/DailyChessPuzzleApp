@@ -18,45 +18,109 @@ public sealed class SmtpEmailSender(
         }
     }
 
-    public async Task SendVerificationCodeAsync(
+    public Task SendVerificationCodeAsync(
         string email,
         string code,
+        CancellationToken cancellationToken)
+    {
+        return SendEmailAsync(
+            email,
+            "Daily Chess Puzzle e-posta doğrulama kodu",
+            $"E-posta doğrulama kodunuz: {code}\n\n" +
+            "Kod 15 dakika içinde geçerliliğini yitirir.",
+            "verification",
+            cancellationToken);
+    }
+
+    public Task SendPasswordResetCodeAsync(
+        string email,
+        string code,
+        CancellationToken cancellationToken)
+    {
+        return SendEmailAsync(
+            email,
+            "Daily Chess Puzzle şifre sıfırlama kodu",
+            $"Şifre sıfırlama kodunuz: {code}\n\n" +
+            "Kod 15 dakika içinde geçerliliğini yitirir. " +
+            "Bu isteği siz yapmadıysanız e-postayı yok sayabilirsiniz.",
+            "password reset",
+            cancellationToken);
+    }
+
+    public Task SendAccountDeletionCodeAsync(
+        string email,
+        string code,
+        CancellationToken cancellationToken)
+    {
+        return SendEmailAsync(
+            email,
+            "Checkrix - Hesap silme doğrulama kodu",
+            $"Hesap silme doğrulama kodunuz: {code}\n\n" +
+            "Kodunuz 5 dakika boyunca geçerlidir.\n\n" +
+            "Hesabınızın silinmesi geri alınamaz.\n\n" +
+            "Bu isteği siz yapmadıysanız e-postayı yok sayabilirsiniz. " +
+            "Doğrulama kodunuzu kimseyle paylaşmayın.",
+            "account deletion",
+            cancellationToken);
+    }
+
+    private async Task SendEmailAsync(
+        string email,
+        string subject,
+        string body,
+        string emailType,
         CancellationToken cancellationToken)
     {
         EnsureConfigured();
 
         var host = configuration["Email:Smtp:Host"]!;
-        var port = int.TryParse(configuration["Email:Smtp:Port"], out var configuredPort)
-            ? configuredPort
-            : 587;
+
+        var port = int.TryParse(
+            configuration["Email:Smtp:Port"],
+            out var configuredPort)
+                ? configuredPort
+                : 587;
+
         var fromEmail = configuration["Email:Smtp:FromEmail"]!;
-        var fromName = configuration["Email:Smtp:FromName"] ?? "Daily Chess Puzzle";
+
+        var fromName = configuration["Email:Smtp:FromName"]
+            ?? "Daily Chess Puzzle";
+
         var username = configuration["Email:Smtp:Username"];
         var password = configuration["Email:Smtp:Password"];
 
         using var message = new MailMessage
         {
             From = new MailAddress(fromEmail, fromName),
-            Subject = "Daily Chess Puzzle e-posta doğrulama kodu",
-            Body = $"E-posta doğrulama kodunuz: {code}\n\nKod 15 dakika içinde geçerliliğini yitirir.",
+            Subject = subject,
+            Body = body,
             IsBodyHtml = false
         };
+
         message.To.Add(email);
 
         using var client = new SmtpClient(host, port)
         {
-            EnableSsl = bool.TryParse(configuration["Email:Smtp:EnableSsl"], out var enableSsl)
-                ? enableSsl
-                : true,
+            EnableSsl = bool.TryParse(
+                configuration["Email:Smtp:EnableSsl"],
+                out var enableSsl)
+                    ? enableSsl
+                    : true,
+
             DeliveryMethod = SmtpDeliveryMethod.Network
         };
 
         if (!string.IsNullOrWhiteSpace(username))
-            client.Credentials = new NetworkCredential(username, password);
+        {
+            client.Credentials =
+                new NetworkCredential(username, password);
+        }
 
         try
         {
-            await client.SendMailAsync(message, cancellationToken);
+            await client.SendMailAsync(
+                message,
+                cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -64,48 +128,11 @@ public sealed class SmtpEmailSender(
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "SMTP verification email delivery failed.");
-            throw;
-        }
-    }
+            logger.LogError(
+                exception,
+                "SMTP {EmailType} email delivery failed.",
+                emailType);
 
-    public async Task SendPasswordResetCodeAsync(
-        string email,
-        string code,
-        CancellationToken cancellationToken)
-    {
-        EnsureConfigured();
-        var host = configuration["Email:Smtp:Host"]!;
-        var port = int.TryParse(configuration["Email:Smtp:Port"], out var configuredPort)
-            ? configuredPort : 587;
-        var fromEmail = configuration["Email:Smtp:FromEmail"]!;
-        var fromName = configuration["Email:Smtp:FromName"] ?? "Daily Chess Puzzle";
-        var username = configuration["Email:Smtp:Username"];
-        var password = configuration["Email:Smtp:Password"];
-        using var message = new MailMessage
-        {
-            From = new MailAddress(fromEmail, fromName),
-            Subject = "Daily Chess Puzzle şifre sıfırlama kodu",
-            Body = $"Şifre sıfırlama kodunuz: {code}\n\nKod 15 dakika içinde geçerliliğini yitirir. Bu isteği siz yapmadıysanız e-postayı yok sayabilirsiniz.",
-            IsBodyHtml = false
-        };
-        message.To.Add(email);
-        using var client = new SmtpClient(host, port)
-        {
-            EnableSsl = bool.TryParse(configuration["Email:Smtp:EnableSsl"], out var enableSsl)
-                ? enableSsl : true,
-            DeliveryMethod = SmtpDeliveryMethod.Network
-        };
-        if (!string.IsNullOrWhiteSpace(username))
-            client.Credentials = new NetworkCredential(username, password);
-        try
-        {
-            await client.SendMailAsync(message, cancellationToken);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "SMTP password reset email delivery failed.");
             throw;
         }
     }

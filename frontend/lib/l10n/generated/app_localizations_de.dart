@@ -2184,4 +2184,59 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accountManagement => 'Kontoverwaltung';
+
+  @override
+  String get accountDeletionCodeDescription =>
+      'Gib den 6-stelligen Bestätigungscode ein, der an deine registrierte E-Mail-Adresse gesendet wurde, um dein Konto zu löschen.';
+
+  @override
+  String get accountDeletionSendCode => 'Bestätigungscode senden';
+
+  @override
+  String get accountDeletionResendCode => 'Code erneut senden';
+
+  @override
+  String get accountDeletionCodeSent =>
+      'Ein Bestätigungscode wurde an deine E-Mail-Adresse gesendet.';
+
+  @override
+  String get accountDeletionCodeLabel => 'Bestätigungscode';
+
+  @override
+  String get accountDeletionCodeValidity =>
+      'Der Bestätigungscode ist 5 Minuten gültig.';
+
+  @override
+  String get accountDeletionCodeRequired =>
+      'Gib den 6-stelligen Bestätigungscode ein.';
+
+  @override
+  String get accountDeletionCodeInvalid =>
+      'Der Bestätigungscode ist falsch oder abgelaufen.';
+
+  @override
+  String get accountDeletionCodeCooldown =>
+      'Warte 60 Sekunden, bevor du einen neuen Code anforderst.';
+
+  @override
+  String get accountDeletionCodeAttemptLimit =>
+      'Zu viele Fehlversuche. Versuche es erneut, nachdem der Code abgelaufen ist.';
+
+  @override
+  String get accountDeletionEmailVerificationRequired =>
+      'Du musst deine E-Mail-Adresse bestätigen, bevor du dein Konto löschst.';
+
+  @override
+  String get accountDeletionNotAllowed =>
+      'Das Löschen per Bestätigungscode ist für dieses Konto nicht verfügbar.';
+
+  @override
+  String get accountDeletionSendingCode => 'Code wird gesendet...';
+
+  @override
+  String get accountDeletionDeleting => 'Konto wird gelöscht...';
+
+  @override
+  String get accountDeletionPasswordLocked =>
+      'Zu viele falsche Passworteingaben. Die Kontolöschung wurde für 30 Minuten gesperrt. Bitte versuchen Sie es später erneut.';
 }

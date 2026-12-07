@@ -1,4 +1,3 @@
-
 using DailyChessPuzzleApi.DTOs.Auth;
 
 namespace DailyChessPuzzleApi.Services.Interfaces
@@ -50,10 +49,21 @@ namespace DailyChessPuzzleApi.Services.Interfaces
             ChangePasswordRequest request,
             CancellationToken cancellationToken);
 
-        Task DeleteAccountAsync(int userId, DeleteAccountRequest request, CancellationToken cancellationToken);
+        Task RequestAccountDeletionCodeAsync(
+            int userId,
+            CancellationToken cancellationToken);
 
-        Task RequestPasswordResetAsync(PasswordResetCodeRequest request, CancellationToken cancellationToken);
+        Task DeleteAccountAsync(
+            int userId,
+            DeleteAccountRequest request,
+            CancellationToken cancellationToken);
 
-        Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken);
+        Task RequestPasswordResetAsync(
+            PasswordResetCodeRequest request,
+            CancellationToken cancellationToken);
+
+        Task ResetPasswordAsync(
+            ResetPasswordRequest request,
+            CancellationToken cancellationToken);
     }
 }

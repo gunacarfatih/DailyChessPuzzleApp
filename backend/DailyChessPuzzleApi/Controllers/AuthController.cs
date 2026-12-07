@@ -1,4 +1,3 @@
-
 using System.Security.Claims;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Responses;
@@ -260,6 +259,33 @@ public class AuthController : ControllerBase
             HttpContext,
             "Password has been changed successfully.",
             new { HasPassword = true }));
+    }
+
+    // --------------------------------------------------
+    // ACCOUNT DELETION
+    // --------------------------------------------------
+
+    [Authorize]
+    [HttpPost("account/delete-code")]
+    [EnableRateLimiting("auth-account-delete-code")]
+    public async Task<IActionResult> RequestAccountDeletionCode(
+        CancellationToken cancellationToken)
+    {
+        var userId = GetAuthenticatedUserId();
+
+        await _authService.RequestAccountDeletionCodeAsync(
+            userId,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Account deletion verification code sent successfully.",
+            new
+            {
+                accepted = true,
+                expiresInSeconds = 300,
+                resendAfterSeconds = 60
+            }));
     }
 
     [Authorize]

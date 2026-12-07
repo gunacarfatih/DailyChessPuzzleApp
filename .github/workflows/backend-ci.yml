@@ -73,6 +73,7 @@ jobs:
       PublicIdSettings__Secret: "ci-public-id-secret-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789"
       ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=dailychess_test;Username=dailychess_test;Password=ci_test_password"
       ConnectionStrings__Redis: "localhost:6379"
+      OtpSettings__Secret: "b29vb29vb29vb29vb29vb29vb29vb29vb29vb29vb28="
       JwtSettings__Secret: "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
       JwtSettings__Issuer: "DailyChessPuzzleApi.Tests"
       JwtSettings__Audience: "DailyChessPuzzleClient.Tests"

@@ -2044,4 +2044,58 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get accountManagement => 'Hesap yönetimi';
+
+  @override
+  String get accountDeletionCodeDescription =>
+      'Hesabını silmek için kayıtlı e-posta adresine gönderilen 6 haneli doğrulama kodunu gir.';
+
+  @override
+  String get accountDeletionSendCode => 'Doğrulama Kodu Gönder';
+
+  @override
+  String get accountDeletionResendCode => 'Tekrar Kod Gönder';
+
+  @override
+  String get accountDeletionCodeSent =>
+      'Doğrulama kodu e-posta adresine gönderildi.';
+
+  @override
+  String get accountDeletionCodeLabel => 'Doğrulama Kodu';
+
+  @override
+  String get accountDeletionCodeValidity =>
+      'Doğrulama kodu 5 dakika geçerlidir.';
+
+  @override
+  String get accountDeletionCodeRequired => '6 haneli doğrulama kodunu gir.';
+
+  @override
+  String get accountDeletionCodeInvalid =>
+      'Doğrulama kodu hatalı veya süresi dolmuş.';
+
+  @override
+  String get accountDeletionCodeCooldown =>
+      'Yeni kod istemek için 60 saniye beklemelisin.';
+
+  @override
+  String get accountDeletionCodeAttemptLimit =>
+      'Çok fazla hatalı deneme yaptın. Kodun süresi dolduktan sonra tekrar dene.';
+
+  @override
+  String get accountDeletionEmailVerificationRequired =>
+      'Hesabını silmeden önce e-posta adresini doğrulamalısın.';
+
+  @override
+  String get accountDeletionNotAllowed =>
+      'Bu hesap için doğrulama koduyla silme işlemi kullanılamıyor.';
+
+  @override
+  String get accountDeletionSendingCode => 'Kod gönderiliyor...';
+
+  @override
+  String get accountDeletionDeleting => 'Hesap siliniyor...';
+
+  @override
+  String get accountDeletionPasswordLocked =>
+      'Çok fazla hatalı şifre girdiniz. Hesap silme işlemi 30 dakika süreyle kilitlendi. Lütfen daha sonra tekrar deneyin.';
 }

@@ -622,5 +622,20 @@
     "apiRequestCancelled":  "La requête a été annulée.",
     "apiAuthenticationFailed":  "Ta session n\u0027a pas pu être authentifiée. Réessaie.",
     "accountSecurity": "Compte et sécurité",
-    "accountManagement": "Gestion du compte"
+    "accountManagement": "Gestion du compte",
+    "accountDeletionCodeDescription": "Saisis le code de vérification à 6 chiffres envoyé à ton adresse e-mail enregistrée pour supprimer ton compte.",
+    "accountDeletionSendCode": "Envoyer le code de vérification",
+    "accountDeletionResendCode": "Renvoyer le code",
+    "accountDeletionCodeSent": "Un code de vérification a été envoyé à ton adresse e-mail.",
+    "accountDeletionCodeLabel": "Code de vérification",
+    "accountDeletionCodeValidity": "Le code de vérification est valable pendant 5 minutes.",
+    "accountDeletionCodeRequired": "Saisis le code de vérification à 6 chiffres.",
+    "accountDeletionCodeInvalid": "Le code de vérification est incorrect ou a expiré.",
+    "accountDeletionCodeCooldown": "Attends 60 secondes avant de demander un nouveau code.",
+    "accountDeletionCodeAttemptLimit": "Trop de tentatives incorrectes. Réessaie après l\u0027expiration du code.",
+    "accountDeletionEmailVerificationRequired": "Tu dois vérifier ton adresse e-mail avant de supprimer ton compte.",
+    "accountDeletionNotAllowed": "La suppression par code de vérification n\u0027est pas disponible pour ce compte.",
+    "accountDeletionSendingCode": "Envoi du code...",
+    "accountDeletionDeleting": "Suppression du compte...",
+  "accountDeletionPasswordLocked": "Trop de tentatives de mot de passe incorrectes. La suppression du compte est bloquée pendant 30 minutes. Veuillez réessayer plus tard."
 }

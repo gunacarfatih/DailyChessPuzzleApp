@@ -3841,6 +3841,96 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Hesap yönetimi'**
   String get accountManagement;
+
+  /// No description provided for @accountDeletionCodeDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesabını silmek için kayıtlı e-posta adresine gönderilen 6 haneli doğrulama kodunu gir.'**
+  String get accountDeletionCodeDescription;
+
+  /// No description provided for @accountDeletionSendCode.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama Kodu Gönder'**
+  String get accountDeletionSendCode;
+
+  /// No description provided for @accountDeletionResendCode.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tekrar Kod Gönder'**
+  String get accountDeletionResendCode;
+
+  /// No description provided for @accountDeletionCodeSent.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama kodu e-posta adresine gönderildi.'**
+  String get accountDeletionCodeSent;
+
+  /// No description provided for @accountDeletionCodeLabel.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama Kodu'**
+  String get accountDeletionCodeLabel;
+
+  /// No description provided for @accountDeletionCodeValidity.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama kodu 5 dakika geçerlidir.'**
+  String get accountDeletionCodeValidity;
+
+  /// No description provided for @accountDeletionCodeRequired.
+  ///
+  /// In tr, this message translates to:
+  /// **'6 haneli doğrulama kodunu gir.'**
+  String get accountDeletionCodeRequired;
+
+  /// No description provided for @accountDeletionCodeInvalid.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama kodu hatalı veya süresi dolmuş.'**
+  String get accountDeletionCodeInvalid;
+
+  /// No description provided for @accountDeletionCodeCooldown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni kod istemek için 60 saniye beklemelisin.'**
+  String get accountDeletionCodeCooldown;
+
+  /// No description provided for @accountDeletionCodeAttemptLimit.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çok fazla hatalı deneme yaptın. Kodun süresi dolduktan sonra tekrar dene.'**
+  String get accountDeletionCodeAttemptLimit;
+
+  /// No description provided for @accountDeletionEmailVerificationRequired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesabını silmeden önce e-posta adresini doğrulamalısın.'**
+  String get accountDeletionEmailVerificationRequired;
+
+  /// No description provided for @accountDeletionNotAllowed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu hesap için doğrulama koduyla silme işlemi kullanılamıyor.'**
+  String get accountDeletionNotAllowed;
+
+  /// No description provided for @accountDeletionSendingCode.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kod gönderiliyor...'**
+  String get accountDeletionSendingCode;
+
+  /// No description provided for @accountDeletionDeleting.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hesap siliniyor...'**
+  String get accountDeletionDeleting;
+
+  /// No description provided for @accountDeletionPasswordLocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çok fazla hatalı şifre girdiniz. Hesap silme işlemi 30 dakika süreyle kilitlendi. Lütfen daha sonra tekrar deneyin.'**
+  String get accountDeletionPasswordLocked;
 }
 
 class _AppLocalizationsDelegate

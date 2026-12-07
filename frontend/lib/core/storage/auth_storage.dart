@@ -57,6 +57,7 @@ class AuthStorage {
   static const String _lastNameKey = 'auth_last_name';
   static const String _countryCodeKey = 'auth_country_code';
   static const String _hasPasswordKey = 'auth_has_password';
+  static const String _hasGoogleAccountKey = 'auth_has_google_account';
   static const String _emailVerifiedKey = 'auth_email_verified';
   static const String _expiresAtKey = 'auth_expires_at';
 
@@ -94,6 +95,12 @@ class AuthStorage {
 
       ensureCurrentGeneration(expectedGeneration);
 
+      final storedHasGoogleAccount = await _storage.read(
+        key: _hasGoogleAccountKey,
+      );
+
+      ensureCurrentGeneration(expectedGeneration);
+
       // Mevcut doğrulama bilgisinin aynı kullanıcıya ve
       // aynı e-posta adresine ait olduğunu kontrol et.
       final isSameAccount =
@@ -107,6 +114,12 @@ class AuthStorage {
           response.emailVerified ||
           (isSameAccount && storedEmailVerified == 'true');
 
+      // Eski refresh yaniti Google hesap baglantisini geri alamaz.
+      final hasGoogleAccount =
+          response.hasGoogleAccount ||
+          (storedUserId == response.userId.toString() &&
+              storedHasGoogleAccount == 'true');
+
       final values = <String, String>{
         _tokenKey: response.accessToken,
         _userIdKey: response.userId.toString(),
@@ -116,6 +129,7 @@ class AuthStorage {
         _lastNameKey: response.lastName ?? '',
         _countryCodeKey: response.countryCode ?? '',
         _hasPasswordKey: response.hasPassword.toString(),
+        _hasGoogleAccountKey: hasGoogleAccount.toString(),
         _emailVerifiedKey: emailVerified.toString(),
         _expiresAtKey: response.expiresAtUtc.toIso8601String(),
       };
@@ -232,6 +246,27 @@ class AuthStorage {
     });
   }
 
+  Future<bool> getHasGoogleAccount() async {
+    final value = await _read(_hasGoogleAccountKey);
+    return value == 'true';
+  }
+
+  Future<void> updateHasGoogleAccount(
+    bool hasGoogleAccount, {
+    required int expectedGeneration,
+  }) {
+    return _enqueue(() async {
+      ensureCurrentGeneration(expectedGeneration);
+
+      await _storage.write(
+        key: _hasGoogleAccountKey,
+        value: hasGoogleAccount.toString(),
+      );
+
+      ensureCurrentGeneration(expectedGeneration);
+    });
+  }
+
   Future<bool> getHasPassword() async {
     final value = await _read(_hasPasswordKey);
 
@@ -317,6 +352,7 @@ class AuthStorage {
     await _storage.delete(key: _lastNameKey);
     await _storage.delete(key: _countryCodeKey);
     await _storage.delete(key: _hasPasswordKey);
+    await _storage.delete(key: _hasGoogleAccountKey);
     await _storage.delete(key: _emailVerifiedKey);
     await _storage.delete(key: _expiresAtKey);
   }

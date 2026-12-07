@@ -538,28 +538,17 @@ public sealed class ProfileHistoryIndexMigrationTests
         await context.SaveChangesAsync();
     }
 
-    private static async Task<int> AddUserAsync(
+    private static Task<int> AddUserAsync(
         PostgresTestDatabase database)
     {
-        await using var context = database.CreateContext();
-
         var name = $"test-{Guid.NewGuid():N}"[..24];
 
-        var user = new User
-        {
-            Username = name,
-            Email = $"{name}@example.test",
-            FirstName = "Index",
-            LastName = "Test",
-            EmailVerified = true,
-            CreatedAtUtc = Epoch
-        };
-
-        context.Users.Add(user);
-
-        await context.SaveChangesAsync();
-
-        return user.Id;
+        return HistoricalUserSeeder.AddAsync(
+            database,
+            name,
+            "Index",
+            "Test",
+            Epoch);
     }
 
     private static async Task<int> AddAttemptAsync(
