@@ -12,6 +12,7 @@ on:
       - 'backend/**'
       - 'frontend/**'
       - 'dotnet-tools.json'
+      - '.editorconfig'
       - '.github/workflows/backend-ci.yml'
       - '.github/workflows/backend-cd.yml'
 
@@ -23,6 +24,7 @@ on:
       - 'backend/**'
       - 'frontend/**'
       - 'dotnet-tools.json'
+      - '.editorconfig'
       - '.github/workflows/backend-ci.yml'
       - '.github/workflows/backend-cd.yml'
 
@@ -82,6 +84,54 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check source encoding
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import subprocess
+          import sys
+
+          extensions = {".cs", ".dart", ".arb", ".json", ".yml", ".yaml"}
+          chars = "\u00e7\u011f\u0131\u00f6\u015f\u00fc\u00c7\u011e\u0130\u00d6\u015e\u00dc"
+          patterns = set()
+
+          for char in chars:
+              for encoding in ("cp1252", "latin-1"):
+                  try:
+                      patterns.add(char.encode("utf-8").decode(encoding))
+                  except UnicodeDecodeError:
+                      pass
+
+          errors = []
+          files = subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+
+          for raw in files:
+              if not raw:
+                  continue
+
+              path = pathlib.Path(raw.decode("utf-8"))
+
+              if path.suffix.lower() not in extensions:
+                  continue
+
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  errors.append(f"{path}: Invalid UTF-8")
+                  continue
+
+              for number, line in enumerate(content.splitlines(), 1):
+                  if any(pattern in line for pattern in patterns):
+                      errors.append(f"{path}:{number}: Possible mojibake")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+
+          print("Source encoding check passed.")
+          PY
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4

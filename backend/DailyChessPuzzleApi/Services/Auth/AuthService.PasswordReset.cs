@@ -73,7 +73,7 @@ namespace DailyChessPuzzleApi.Services
                     cancellationToken);
             }
 
-            // SMTP gÃ¶nderimi transaction dÄ±ÅŸÄ±nda yapÄ±lÄ±r.
+            // SMTP gönderimi transaction dışında yapılır.
             try
             {
                 await _emailSender.SendPasswordResetCodeAsync(
@@ -172,29 +172,29 @@ namespace DailyChessPuzzleApi.Services
                     "PASSWORD_RESET_CODE_INVALID");
             }
 
-            // Yeni ÅŸifreyi kaydet.
+            // Yeni şifreyi kaydet.
             user.PasswordHash = _passwordHasher.HashPassword(
                 user,
                 request.NewPassword);
 
-            // Åifre sÄ±fÄ±rlama kodunu tÃ¼ket.
+            // Şifre sıfırlama kodunu tüket.
             user.PasswordResetCodeHash = null;
             user.PasswordResetCodeExpiresAtUtc = null;
             user.PasswordResetFailedAttempts = 0;
 
-            // KullanÄ±cÄ± e-posta sahipliÄŸini kanÄ±tladÄ±.
+            // Kullanıcı e-posta sahipliğini kanıtladı.
             user.EmailVerified = true;
 
-            // Eski e-posta doÄŸrulama kodlarÄ±nÄ± temizle.
+            // Eski e-posta doğrulama kodlarını temizle.
             user.EmailVerificationCodeHash = null;
             user.EmailVerificationCodeExpiresAtUtc = null;
             user.EmailVerificationFailedAttempts = 0;
 
-            // Eski access token'larÄ± geÃ§ersiz hale getir.
+            // Eski access token'ları geçersiz hale getir.
             user.TokenVersion++;
             user.UpdatedAtUtc = now;
 
-            // TÃ¼m mevcut refresh token'larÄ± iptal et.
+            // Tüm mevcut refresh token'ları iptal et.
             await _context.RefreshTokens
                 .Where(token =>
                     token.UserId == user.Id &&
