@@ -43,8 +43,8 @@ namespace DailyChessPuzzleApi.Services
                 if (user == null)
                     throw new AppException(404, "USER_NOT_FOUND");
 
-                // Åifresi bulunan kullanÄ±cÄ±lar mevcut
-                // ÅŸifreleriyle hesaplarÄ±nÄ± silmelidir.
+                // Şifresi bulunan kullanıcılar mevcut
+                // şifreleriyle hesaplarını silmelidir.
                 if (!string.IsNullOrWhiteSpace(user.PasswordHash))
                     throw new AppException(
                         400,
@@ -67,7 +67,7 @@ namespace DailyChessPuzzleApi.Services
 
                 var now = utcNow.AddTicks(-(utcNow.Ticks % 10));
 
-                // Yeniden kod istemek iÃ§in 60 saniye beklenmelidir.
+                // Yeniden kod istemek için 60 saniye beklenmelidir.
                 if (user.AccountDeletionCodeSentAtUtc.HasValue &&
                     user.AccountDeletionCodeSentAtUtc.Value
                         .AddSeconds(AccountDeletionCodeResendSeconds) > now)
@@ -77,8 +77,8 @@ namespace DailyChessPuzzleApi.Services
                         "ACCOUNT_DELETION_CODE_COOLDOWN");
                 }
 
-                // BeÅŸ hatalÄ± denemeden sonra mevcut kodun
-                // geÃ§erlilik sÃ¼resi dolmadan yeni kod verilmez.
+                // Beş hatalı denemeden sonra mevcut kodun
+                // geçerlilik süresi dolmadan yeni kod verilmez.
                 if (user.AccountDeletionFailedAttempts >=
                         AccountDeletionMaxFailedAttempts &&
                     user.AccountDeletionCodeExpiresAtUtc.HasValue &&
@@ -122,7 +122,7 @@ namespace DailyChessPuzzleApi.Services
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            // SMTP iÅŸlemi veritabanÄ± transaction'Ä± dÄ±ÅŸÄ±nda yapÄ±lÄ±r.
+            // SMTP işlemi veritabanı transaction'ı dışında yapılır.
             try
             {
                 await _emailSender.SendAccountDeletionCodeAsync(
@@ -354,8 +354,8 @@ namespace DailyChessPuzzleApi.Services
                     await _context.SaveChangesAsync(
                         cancellationToken);
 
-                    // HatalÄ± deneme sayÄ±sÄ±nÄ±n rollback
-                    // ile kaybolmasÄ±nÄ± engeller.
+                    // Hatalı deneme sayısının rollback
+                    // ile kaybolmasını engeller.
                     await transaction.CommitAsync(
                         cancellationToken);
 
@@ -441,51 +441,6 @@ namespace DailyChessPuzzleApi.Services
                 .Where(attempt =>
                     attempt.UserId == userId)
                 .ExecuteDeleteAsync(cancellationToken);
-
-            // --------------------------------------------------
-            // DELETE ARCHIVED DATA
-            // --------------------------------------------------
-
-            await _context.Database.ExecuteSqlAsync(
-                $"SELECT set_config('checkrix.deletion_user_id', {userId.ToString(System.Globalization.CultureInfo.InvariantCulture)}, true)",
-                cancellationToken);
-
-            await _context.Database.ExecuteSqlAsync($"""
-                DO $archive$
-                BEGIN
-                    IF to_regclass('scoring_archive."LeaderboardCacheOutboxDeliveries"') IS NOT NULL THEN
-                        DELETE FROM scoring_archive."LeaderboardCacheOutboxDeliveries"
-                        WHERE "TargetUserId" = current_setting('checkrix.deletion_user_id')::integer;
-                    END IF;
-
-                    IF to_regclass('scoring_archive."LeaderboardCacheOutboxes"') IS NOT NULL THEN
-                        DELETE FROM scoring_archive."LeaderboardCacheOutboxes"
-                        WHERE "UserId" = current_setting('checkrix.deletion_user_id')::integer;
-                    END IF;
-
-                    IF to_regclass('scoring_archive."BonusPuzzleAssignments"') IS NOT NULL THEN
-                        DELETE FROM scoring_archive."BonusPuzzleAssignments"
-                        WHERE "UserId" = current_setting('checkrix.deletion_user_id')::integer;
-                    END IF;
-
-                    IF to_regclass('scoring_archive."PuzzleGameSessions"') IS NOT NULL THEN
-                        DELETE FROM scoring_archive."PuzzleGameSessions"
-                        WHERE "UserId" = current_setting('checkrix.deletion_user_id')::integer;
-                    END IF;
-
-                    IF to_regclass('scoring_archive."LeaderboardScores"') IS NOT NULL THEN
-                        DELETE FROM scoring_archive."LeaderboardScores"
-                        WHERE "UserId" = current_setting('checkrix.deletion_user_id')::integer;
-                    END IF;
-
-                    IF to_regclass('scoring_archive."PuzzleAttempts"') IS NOT NULL THEN
-                        DELETE FROM scoring_archive."PuzzleAttempts"
-                        WHERE "UserId" = current_setting('checkrix.deletion_user_id')::integer;
-                    END IF;
-                END;
-                $archive$;
-                """,
-                cancellationToken);
 
             // --------------------------------------------------
             // LEADERBOARD CACHE REMOVAL

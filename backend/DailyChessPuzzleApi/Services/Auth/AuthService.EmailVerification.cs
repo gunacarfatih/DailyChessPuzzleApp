@@ -30,7 +30,7 @@ namespace DailyChessPuzzleApi.Services
             await using var transaction = await _context.Database
                 .BeginTransactionAsync(cancellationToken);
 
-            // KullanÄ±cÄ±yÄ± JWT'den gelen kimlik ile bul ve kilitle.
+            // Kullanıcıyı JWT'den gelen kimlik ile bul ve kilitle.
             var user = await GetLockedUserAsync(
                 userId,
                 cancellationToken);
@@ -38,8 +38,8 @@ namespace DailyChessPuzzleApi.Services
             if (user == null)
                 throw new AppException(404, "USER_NOT_FOUND");
 
-            // BaÅŸka bir hesabÄ±n e-posta adresiyle
-            // doÄŸrulama yapÄ±lmasÄ±nÄ± engelle.
+            // Başka bir hesabın e-posta adresiyle
+            // doğrulama yapılmasını engelle.
             if (!string.Equals(
                     user.Email,
                     email,
@@ -50,8 +50,8 @@ namespace DailyChessPuzzleApi.Services
                     "EMAIL_MISMATCH");
             }
 
-            // Daha Ã¶nce doÄŸrulanmÄ±ÅŸ hesap iÃ§in
-            // iÅŸlemi baÅŸarÄ±lÄ± kabul et.
+            // Daha önce doğrulanmış hesap için
+            // işlemi başarılı kabul et.
             if (user.EmailVerified)
             {
                 await transaction.CommitAsync(cancellationToken);
@@ -127,7 +127,7 @@ namespace DailyChessPuzzleApi.Services
             await using (var transaction = await _context.Database
                 .BeginTransactionAsync(cancellationToken))
             {
-                // VerifyEmailAsync ile aynÄ± kullanÄ±cÄ± kilidini kullan.
+                // VerifyEmailAsync ile aynı kullanıcı kilidini kullan.
                 var user = await GetLockedUserAsync(
                     userId,
                     cancellationToken);
@@ -145,7 +145,7 @@ namespace DailyChessPuzzleApi.Services
                         "EMAIL_MISMATCH");
                 }
 
-                // DoÄŸrulanmÄ±ÅŸ hesap iÃ§in yeni kod Ã¼retme.
+                // Doğrulanmış hesap için yeni kod üretme.
                 if (user.EmailVerified)
                 {
                     await transaction.CommitAsync(
@@ -176,7 +176,7 @@ namespace DailyChessPuzzleApi.Services
                     cancellationToken);
             }
 
-            // SMTP iÅŸlemi sÄ±rasÄ±nda veritabanÄ± kilidini tutma.
+            // SMTP işlemi sırasında veritabanı kilidini tutma.
             try
             {
                 await _emailSender.SendVerificationCodeAsync(

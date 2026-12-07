@@ -71,13 +71,13 @@ var publicIdSettings = builder.Configuration
     .GetSection("PublicIdSettings")
     .Get<PublicIdSettings>()
     ?? throw new InvalidOperationException(
-        "PublicIdSettings yapÄ±landÄ±rmasÄ± bulunamadÄ±.");
+        "PublicIdSettings yapılandırması bulunamadı.");
 
 if (string.IsNullOrWhiteSpace(publicIdSettings.Secret) ||
     Encoding.UTF8.GetByteCount(publicIdSettings.Secret) < 32)
 {
     throw new InvalidOperationException(
-        "PublicId Secret en az 32 byte uzunluÄŸunda olmalÄ±dÄ±r.");
+        "PublicId Secret en az 32 byte uzunluğunda olmalıdır.");
 }
 
 builder.Services.Configure<PublicIdSettings>(
@@ -91,13 +91,13 @@ var jwtSettings = builder.Configuration
     .GetSection("JwtSettings")
     .Get<JwtSettings>()
     ?? throw new InvalidOperationException(
-        "JwtSettings yapÄ±landÄ±rmasÄ± bulunamadÄ±.");
+        "JwtSettings yapılandırması bulunamadı.");
 
 if (string.IsNullOrWhiteSpace(jwtSettings.Secret) ||
     Encoding.UTF8.GetByteCount(jwtSettings.Secret) < 32)
 {
     throw new InvalidOperationException(
-        "JWT Secret en az 32 byte uzunluÄŸunda olmalÄ±dÄ±r.");
+        "JWT Secret en az 32 byte uzunluğunda olmalıdır.");
 }
 
 if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
@@ -105,7 +105,7 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Issuer) ||
     jwtSettings.ExpirationMinutes <= 0)
 {
     throw new InvalidOperationException(
-        "JWT yapÄ±landÄ±rmasÄ±ndaki Issuer, Audience ve ExpirationMinutes deÄŸerlerini kontrol edin.");
+        "JWT yapılandırmasındaki Issuer, Audience ve ExpirationMinutes değerlerini kontrol edin.");
 }
 
 builder.Services.Configure<JwtSettings>(
@@ -132,7 +132,7 @@ builder.Services
             ClockSkew = TimeSpan.FromSeconds(30)
         };
 
-        // SignalR WebSocket baÄŸlantÄ±larÄ±nda token query string Ã¼zerinden gelebilir.
+        // SignalR WebSocket bağlantılarında token query string üzerinden gelebilir.
         options.IncludeErrorDetails = false;
         options.Events = new JwtBearerEvents
         {
@@ -319,7 +319,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 // --------------------------------------------------
-// AUTH SERVÄ°SLERÄ°
+// AUTH SERVİSLERİ
 // --------------------------------------------------
 
 builder.Services.AddScoped<
@@ -357,14 +357,14 @@ var redisConnectionString = builder.Configuration
 if (string.IsNullOrWhiteSpace(redisConnectionString))
 {
     throw new InvalidOperationException(
-        "Redis connection string bulunamadÄ±.");
+        "Redis connection string bulunamadı.");
 }
 
 builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 {
     var redisOptions = ConfigurationOptions.Parse(redisConnectionString);
 
-    // Redis kapalÄ± olsa bile uygulamanÄ±n aÃ§Ä±lmasÄ±na izin ver.
+    // Redis kapalı olsa bile uygulamanın açılmasına izin ver.
     redisOptions.AbortOnConnectFail = false;
 
     return ConnectionMultiplexer.Connect(redisOptions);
@@ -449,7 +449,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.Services.AddControllers();
 
-// PostgreSQL ve Redis saÄŸlÄ±k kontrolleri.
+// PostgreSQL ve Redis sağlık kontrolleri.
 builder.Services.AddHealthChecks()
     .AddCheck<PostgreSqlHealthCheck>(
         name: "PostgreSQL",
@@ -497,7 +497,7 @@ builder.Services.AddSingleton<
     ILeaderboardPublisher,
     LeaderboardPublisher>();
 
-// PublicId Ã¼retim servisi.
+// PublicId üretim servisi.
 builder.Services.AddSingleton<IPublicIdService, PublicIdService>();
 
 builder.Services.AddScoped<
@@ -540,7 +540,7 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
 {
-    // JWT Bearer Authentication tanÄ±mÄ±.
+    // JWT Bearer Authentication tanımı.
     options.AddSecurityDefinition(
         JwtBearerDefaults.AuthenticationScheme,
         new OpenApiSecurityScheme
@@ -550,10 +550,10 @@ builder.Services.AddSwaggerGen(options =>
             Scheme = "bearer",
             BearerFormat = "JWT",
             In = ParameterLocation.Header,
-            Description = "JWT token deÄŸerini girin."
+            Description = "JWT token değerini girin."
         });
 
-    // Swagger gÃ¼venlik gereksinimi.
+    // Swagger güvenlik gereksinimi.
     options.AddSecurityRequirement(document =>
         new OpenApiSecurityRequirement
         {
@@ -648,7 +648,7 @@ static void AddIpPolicy(
     });
 }
 
-// HTTP integration testleri iÃ§in giriÅŸ noktasÄ±.
+// HTTP integration testleri için giriş noktası.
 public partial class Program
 {
 }

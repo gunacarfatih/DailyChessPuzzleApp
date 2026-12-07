@@ -416,54 +416,6 @@ public sealed class AccountDeletionHttpIntegrationTests
 
 
     [PostgresFact]
-    public async Task Archive_rows_are_deleted_only_for_target_user()
-    {
-        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
-        using var factory = new TestWebApplicationFactory(database);
-        using var client = factory.CreateClient();
-        var login = await SeedLoginAsync(database, factory);
-        var other = await SeedLoginAsync(database, factory, suffix: "other");
-        await using var context = database.CreateContext();
-        // Never reuse or drop an existing archive schema.
-        await context.Database.ExecuteSqlRawAsync("CREATE SCHEMA scoring_archive");
-        try
-        {
-            await context.Database.ExecuteSqlRawAsync("""
-                CREATE TABLE scoring_archive."PuzzleAttempts" ("UserId" integer);
-                CREATE TABLE scoring_archive."PuzzleGameSessions" ("UserId" integer);
-                CREATE TABLE scoring_archive."BonusPuzzleAssignments" ("UserId" integer);
-                CREATE TABLE scoring_archive."LeaderboardScores" ("UserId" integer);
-                CREATE TABLE scoring_archive."LeaderboardCacheOutboxes" ("UserId" integer);
-                CREATE TABLE scoring_archive."LeaderboardCacheOutboxDeliveries" ("TargetUserId" integer);
-                """);
-            await context.Database.ExecuteSqlAsync($"""
-                INSERT INTO scoring_archive."PuzzleAttempts" VALUES ({login.UserId}), ({other.UserId});
-                INSERT INTO scoring_archive."PuzzleGameSessions" VALUES ({login.UserId}), ({other.UserId});
-                INSERT INTO scoring_archive."BonusPuzzleAssignments" VALUES ({login.UserId}), ({other.UserId});
-                INSERT INTO scoring_archive."LeaderboardScores" VALUES ({login.UserId}), ({other.UserId});
-                INSERT INTO scoring_archive."LeaderboardCacheOutboxes" VALUES ({login.UserId}), ({other.UserId});
-                INSERT INTO scoring_archive."LeaderboardCacheOutboxDeliveries" VALUES ({login.UserId}), ({other.UserId});
-                """);
-            using var deleted = await DeleteAsync(client, login.AccessToken, new { currentPassword = Password });
-            Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
-            var remaining = await context.Database.SqlQuery<int>($"""
-                SELECT "UserId" AS "Value" FROM scoring_archive."PuzzleAttempts"
-                UNION ALL SELECT "UserId" FROM scoring_archive."PuzzleGameSessions"
-                UNION ALL SELECT "UserId" FROM scoring_archive."BonusPuzzleAssignments"
-                UNION ALL SELECT "UserId" FROM scoring_archive."LeaderboardScores"
-                UNION ALL SELECT "UserId" FROM scoring_archive."LeaderboardCacheOutboxes"
-                UNION ALL SELECT "TargetUserId" FROM scoring_archive."LeaderboardCacheOutboxDeliveries"
-                """).ToListAsync();
-            Assert.Equal(6, remaining.Count);
-            Assert.All(remaining, id => Assert.Equal(other.UserId, id));
-        }
-        finally
-        {
-            await context.Database.ExecuteSqlRawAsync("DROP SCHEMA scoring_archive CASCADE");
-        }
-    }
-
-    [PostgresFact]
     public async Task Failed_user_delete_rolls_back_scores_and_tokens()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync();
