@@ -60,7 +60,10 @@ public static class MiddlewareExtensions
 
         if (!app.Environment.IsDevelopment())
         {
-            app.UseHttpsRedirection();
+            if (!configuration.GetValue<bool>("ReverseProxy:HandlesHttps"))
+            {
+                app.UseHttpsRedirection();
+            }
             app.UseHsts();
         }
 
