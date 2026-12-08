@@ -103,6 +103,11 @@ public sealed class ProfileController(
                 x.Seconds,
                 x.WrongMoves,
                 x.UsedHint,
+                HintCount = x.HintCount > 0
+                    ? x.HintCount
+                    : (x.UsedHint ? 1 : 0),
+                x.IsScoreDepleted,
+                IsSolved = !x.IsScoreDepleted,
                 x.Score,
 
                 x.Puzzle!.Rating,

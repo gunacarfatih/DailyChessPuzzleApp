@@ -2239,4 +2239,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get accountDeletionPasswordLocked =>
       'Zu viele falsche Passworteingaben. Die Kontolöschung wurde für 30 Minuten gesperrt. Bitte versuchen Sie es später erneut.';
+
+  @override
+  String get scoreDepleted => 'Keine Punkte mehr!';
+
+  @override
+  String get scoreDepletedDescription =>
+      'Deine Sitzung wurde beendet, weil dein Punktestand null erreicht hat.';
 }

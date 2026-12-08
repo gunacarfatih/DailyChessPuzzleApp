@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:daily_chess_puzzle/core/models/api_response.dart';
@@ -9,99 +8,58 @@ import 'package:daily_chess_puzzle/features/leaderboard/services/leaderboard_api
 import 'package:daily_chess_puzzle/providers/leaderboard_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _periods = [
-  'daily',
-  'weekly',
-  'monthly',
-  'alltime',
-];
+const _periods = ['daily', 'weekly', 'monthly', 'alltime'];
 
 void main() {
-  test(
-    'caches all periods with a single request and clears data on account change',
-        () async {
-      final service = _FakeLeaderboardApiService();
-      final provider = LeaderboardProvider(apiService: service);
+  test('caches all periods with a single request and clears data on account change', () async {
+    final service = _FakeLeaderboardApiService();
+    final provider = LeaderboardProvider(apiService: service);
 
-      addTearDown(provider.dispose);
+    addTearDown(provider.dispose);
 
-      await provider.loadLeaderboard(
-        country: 'tr',
-        period: 'daily',
-      );
+    await provider.loadLeaderboard(country: 'tr', period: 'daily');
 
-      await provider.loadLeaderboard(
-        country: 'TR',
-        period: 'daily',
-      );
+    await provider.loadLeaderboard(country: 'TR', period: 'daily');
 
-      await provider.loadLeaderboard(
-        country: 'TR',
-        period: 'weekly',
-      );
+    await provider.loadLeaderboard(country: 'TR', period: 'weekly');
 
-      expect(service.requestedPeriods, ['all']);
-      expect(service.requestedCountries, ['TR']);
+    expect(service.requestedPeriods, ['all']);
+    expect(service.requestedCountries, ['TR']);
 
-      for (final period in _periods) {
-        expect(
-          provider.leaderboardFor('TR', period: period),
-          isNotNull,
-        );
-      }
+    for (final period in _periods) {
+      expect(provider.leaderboardFor('TR', period: period), isNotNull);
+    }
 
-      expect(
-        provider.leaderboardFor('tr', period: 'daily'),
-        isNotNull,
-      );
+    expect(provider.leaderboardFor('tr', period: 'daily'), isNotNull);
 
-      provider.clearForAccountChange();
+    provider.clearForAccountChange();
 
-      for (final period in _periods) {
-        expect(
-          provider.leaderboardFor('TR', period: period),
-          isNull,
-        );
-      }
+    for (final period in _periods) {
+      expect(provider.leaderboardFor('TR', period: period), isNull);
+    }
 
-      await provider.loadLeaderboard(
-        country: 'TR',
-        period: 'daily',
-      );
+    await provider.loadLeaderboard(country: 'TR', period: 'daily');
 
-      expect(service.requestedPeriods, ['all', 'all']);
-      expect(service.requestedCountries, ['TR', 'TR']);
-    },
-  );
+    expect(service.requestedPeriods, ['all', 'all']);
+    expect(service.requestedCountries, ['TR', 'TR']);
+  });
 
   test(
     'deduplicates concurrent requests across periods for the same country',
-        () async {
-      final completer =
-      Completer<ApiResponse<LeaderboardResponse>>();
+    () async {
+      final completer = Completer<ApiResponse<LeaderboardResponse>>();
 
-      final service = _FakeLeaderboardApiService(
-        completer: completer,
-      );
+      final service = _FakeLeaderboardApiService(completer: completer);
 
       final provider = LeaderboardProvider(apiService: service);
 
       addTearDown(provider.dispose);
 
-      final first = provider.loadLeaderboard(
-        country: 'US',
-        period: 'monthly',
-      );
+      final first = provider.loadLeaderboard(country: 'US', period: 'monthly');
 
-      final second = provider.loadLeaderboard(
-        country: 'US',
-        period: 'monthly',
-      );
+      final second = provider.loadLeaderboard(country: 'US', period: 'monthly');
 
-      final third = provider.loadLeaderboard(
-        country: 'us',
-        period: 'weekly',
-      );
+      final third = provider.loadLeaderboard(country: 'us', period: 'weekly');
 
       expect(service.requestedPeriods, ['all']);
       expect(service.requestedCountries, ['US']);
@@ -114,22 +72,16 @@ void main() {
       await Future.wait([first, second, third]);
 
       for (final period in _periods) {
-        expect(
-          provider.isLoadingFor('US', period: period),
-          isFalse,
-        );
+        expect(provider.isLoadingFor('US', period: period), isFalse);
 
-        expect(
-          provider.leaderboardFor('US', period: period),
-          isNotNull,
-        );
+        expect(provider.leaderboardFor('US', period: period), isNotNull);
       }
     },
   );
 
   test(
     'stores API failure across all periods for the requested country',
-        () async {
+    () async {
       final service = _FakeLeaderboardApiService(
         response: const ApiResponse<LeaderboardResponse>(
           success: false,
@@ -154,105 +106,60 @@ void main() {
         );
         expect(provider.errorFor(null, period: period), isA<ApiFailure>());
 
-        expect(
-          provider.isLoadingFor(null, period: period),
-          isFalse,
-        );
+        expect(provider.isLoadingFor(null, period: period), isFalse);
       }
     },
   );
 
-  test(
-    'keeps global and country caches independent',
-        () async {
-      final service = _FakeLeaderboardApiService();
-      final provider = LeaderboardProvider(apiService: service);
+  test('keeps global and country caches independent', () async {
+    final service = _FakeLeaderboardApiService();
+    final provider = LeaderboardProvider(apiService: service);
 
-      addTearDown(provider.dispose);
+    addTearDown(provider.dispose);
 
-      await provider.loadLeaderboard(period: 'daily');
+    await provider.loadLeaderboard(period: 'daily');
 
-      expect(
-        provider.leaderboardFor(null, period: 'daily'),
-        isNotNull,
-      );
+    expect(provider.leaderboardFor(null, period: 'daily'), isNotNull);
 
-      expect(
-        provider.leaderboardFor('TR', period: 'daily'),
-        isNull,
-      );
+    expect(provider.leaderboardFor('TR', period: 'daily'), isNull);
 
-      await provider.loadLeaderboard(
-        country: 'TR',
-        period: 'weekly',
-      );
+    await provider.loadLeaderboard(country: 'TR', period: 'weekly');
 
-      await provider.loadLeaderboard(
-        country: 'US',
-        period: 'monthly',
-      );
+    await provider.loadLeaderboard(country: 'US', period: 'monthly');
 
-      expect(
-        service.requestedCountries,
-        [null, 'TR', 'US'],
-      );
+    expect(service.requestedCountries, [null, 'TR', 'US']);
 
-      expect(
-        service.requestedPeriods,
-        ['all', 'all', 'all'],
-      );
+    expect(service.requestedPeriods, ['all', 'all', 'all']);
 
-      for (final period in _periods) {
-        expect(
-          provider.leaderboardFor(null, period: period),
-          isNotNull,
-        );
+    for (final period in _periods) {
+      expect(provider.leaderboardFor(null, period: period), isNotNull);
 
-        expect(
-          provider.leaderboardFor('TR', period: period),
-          isNotNull,
-        );
+      expect(provider.leaderboardFor('TR', period: period), isNotNull);
 
-        expect(
-          provider.leaderboardFor('US', period: period),
-          isNotNull,
-        );
-      }
+      expect(provider.leaderboardFor('US', period: period), isNotNull);
+    }
 
-      provider.clearForAccountChange();
+    provider.clearForAccountChange();
 
-      for (final period in _periods) {
-        expect(
-          provider.leaderboardFor(null, period: period),
-          isNull,
-        );
+    for (final period in _periods) {
+      expect(provider.leaderboardFor(null, period: period), isNull);
 
-        expect(
-          provider.leaderboardFor('TR', period: period),
-          isNull,
-        );
+      expect(provider.leaderboardFor('TR', period: period), isNull);
 
-        expect(
-          provider.leaderboardFor('US', period: period),
-          isNull,
-        );
-      }
-    },
-  );
+      expect(provider.leaderboardFor('US', period: period), isNull);
+    }
+  });
 
   test(
     'does not send additional requests when switching cached periods',
-        () async {
+    () async {
       final service = _FakeLeaderboardApiService();
       final provider = LeaderboardProvider(apiService: service);
 
       addTearDown(provider.dispose);
 
       for (final period in _periods) {
-        await provider.loadLeaderboard(
-          country: 'TR',
-          period: period,
-        );
+        await provider.loadLeaderboard(country: 'TR', period: period);
       }
 
       expect(service.requestedPeriods, ['all']);
@@ -260,74 +167,47 @@ void main() {
     },
   );
 
-  test(
-    'force refresh requests all periods again',
-        () async {
-      final service = _FakeLeaderboardApiService();
-      final provider = LeaderboardProvider(apiService: service);
+  test('force refresh requests all periods again', () async {
+    final service = _FakeLeaderboardApiService();
+    final provider = LeaderboardProvider(apiService: service);
 
-      addTearDown(provider.dispose);
+    addTearDown(provider.dispose);
 
-      await provider.loadLeaderboard(
-        country: 'TR',
-        period: 'daily',
-      );
+    await provider.loadLeaderboard(country: 'TR', period: 'daily');
 
-      await provider.refreshLeaderboard(
-        country: 'TR',
-        period: 'weekly',
-      );
+    await provider.refreshLeaderboard(country: 'TR', period: 'weekly');
 
-      expect(service.requestedPeriods, ['all', 'all']);
-      expect(service.requestedCountries, ['TR', 'TR']);
+    expect(service.requestedPeriods, ['all', 'all']);
+    expect(service.requestedCountries, ['TR', 'TR']);
 
-      for (final period in _periods) {
-        expect(
-          provider.leaderboardFor('TR', period: period),
-          isNotNull,
-        );
-      }
-    },
-  );
+    for (final period in _periods) {
+      expect(provider.leaderboardFor('TR', period: period), isNotNull);
+    }
+  });
 
-  test(
-    'ignores stale responses after account change',
-        () async {
-      final completer =
-      Completer<ApiResponse<LeaderboardResponse>>();
+  test('ignores stale responses after account change', () async {
+    final completer = Completer<ApiResponse<LeaderboardResponse>>();
 
-      final service = _FakeLeaderboardApiService(
-        completer: completer,
-      );
+    final service = _FakeLeaderboardApiService(completer: completer);
 
-      final provider = LeaderboardProvider(apiService: service);
+    final provider = LeaderboardProvider(apiService: service);
 
-      addTearDown(provider.dispose);
+    addTearDown(provider.dispose);
 
-      final pending = provider.loadLeaderboard(
-        country: 'TR',
-        period: 'daily',
-      );
+    final pending = provider.loadLeaderboard(country: 'TR', period: 'daily');
 
-      provider.clearForAccountChange();
+    provider.clearForAccountChange();
 
-      completer.complete(_successResponse());
+    completer.complete(_successResponse());
 
-      await pending;
+    await pending;
 
-      for (final period in _periods) {
-        expect(
-          provider.leaderboardFor('TR', period: period),
-          isNull,
-        );
+    for (final period in _periods) {
+      expect(provider.leaderboardFor('TR', period: period), isNull);
 
-        expect(
-          provider.isLoadingFor('TR', period: period),
-          isFalse,
-        );
-      }
-    },
-  );
+      expect(provider.isLoadingFor('TR', period: period), isFalse);
+    }
+  });
 }
 
 ApiResponse<LeaderboardResponse> _successResponse() =>
@@ -341,12 +221,8 @@ ApiResponse<LeaderboardResponse> _successResponse() =>
       ),
     );
 
-class _FakeLeaderboardApiService
-    implements LeaderboardApiService {
-  _FakeLeaderboardApiService({
-    this.completer,
-    this.response,
-  });
+class _FakeLeaderboardApiService implements LeaderboardApiService {
+  _FakeLeaderboardApiService({this.completer, this.response});
 
   final Completer<ApiResponse<LeaderboardResponse>>? completer;
   final ApiResponse<LeaderboardResponse>? response;
@@ -369,8 +245,6 @@ class _FakeLeaderboardApiService
       return completer!.future;
     }
 
-    return Future.value(
-      response ?? _successResponse(),
-    );
+    return Future.value(response ?? _successResponse());
   }
 }

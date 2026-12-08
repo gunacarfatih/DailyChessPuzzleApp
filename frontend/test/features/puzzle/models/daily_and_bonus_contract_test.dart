@@ -59,4 +59,75 @@ void main() {
       expect(bonus.score, isNull);
     },
   );
+
+  test('daily zero score is recorded but not solved', () {
+    final puzzle = Puzzle.fromJson({
+      'id': 9,
+      'isSolved': false,
+      'hasRecordedAttempt': true,
+      'isScoreDepleted': true,
+      'previousScore': 0,
+      'resettableSessionId': 12,
+    });
+
+    expect(puzzle.hasRecordedAttempt, isTrue);
+    expect(puzzle.isScoreDepleted, isTrue);
+    expect(puzzle.isSolved, isFalse);
+    expect(puzzle.previousScore, 0);
+    expect(puzzle.resettableSessionId, 12);
+  });
+
+  test('legacy solved daily payload has a recorded attempt', () {
+    final puzzle = Puzzle.fromJson({
+      'id': 9,
+      'isSolved': true,
+      'previousScore': 850,
+    });
+
+    expect(puzzle.hasRecordedAttempt, isTrue);
+    expect(puzzle.isScoreDepleted, isFalse);
+  });
+
+  test('bonus resume preserves hint and score state', () {
+    final bonus = BonusPuzzle.fromJson({
+      'isEligible': true,
+      'isCompleted': false,
+      'usedHint': true,
+      'hintCount': 2,
+      'canUseHint': false,
+      'hintFromSquare': 'b8',
+      'hintToSquare': 'c6',
+      'remainingScore': 123.4567,
+      'remainingSeconds': 60,
+    });
+
+    expect(bonus.hintCount, 2);
+    expect(bonus.usedHint, isTrue);
+    expect(bonus.canUseHint, isFalse);
+    expect(bonus.hintFromSquare, 'b8');
+    expect(bonus.hintToSquare, 'c6');
+    expect(bonus.remainingScore, 123.4567);
+    expect(bonus.remainingSeconds, 60);
+    expect(bonus.isScoreDepleted, isFalse);
+  });
+
+  test('bonus score depletion is distinct from time expiration', () {
+    final bonus = BonusPuzzle.fromJson({
+      'isEligible': true,
+      'isCompleted': true,
+      'isExpired': false,
+      'isScoreDepleted': true,
+      'canUseHint': false,
+      'remainingSeconds': 45,
+      'remainingScore': 0,
+      'score': 0,
+    });
+
+    expect(bonus.isCompleted, isTrue);
+    expect(bonus.isExpired, isFalse);
+    expect(bonus.isScoreDepleted, isTrue);
+    expect(bonus.canUseHint, isFalse);
+    expect(bonus.remainingScore, 0);
+    expect(bonus.score, 0);
+  });
 }

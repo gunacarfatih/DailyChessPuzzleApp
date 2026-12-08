@@ -166,4 +166,443 @@ public sealed class RedisGameSessionStoreTests
         var operationsKey = GameSessionRedisKeys.Operations(settings.KeyPrefix, session.Type, session.Id);
         Assert.Equal(1, await redis.Database.HashLengthAsync(operationsKey));
     }
+
+    [RedisFact]
+    public async Task Replayed_hint_does_not_increment_hint_count()
+    {
+        await using var redis =
+            await RedisTestDatabase.CreateAsync();
+
+        var settings = new GameSessionSettings
+        {
+            KeyPrefix = redis.CreateKey("hint-count")
+        };
+
+        var store = new RedisGameSessionStore(
+            redis.Connection,
+            Options.Create(settings));
+
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Daily,
+            PuzzleId = 1,
+            UserId = 1,
+            CurrentMoveIndex = 1
+        };
+
+        Assert.True(await store.CreateAsync(session));
+
+        var operation = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Hint,
+            ExpectedMoveIndex = 1
+        };
+
+        session.UsedHint = true;
+        session.HintCount = 1;
+        session.LastHintMoveIndex = 1;
+
+        var first = await store.TryApplyOperationAsync(
+            session, 0, operation, "{}");
+
+        Assert.Equal(
+            GameSessionUpdateResult.Success,
+            first.Result);
+
+        var persisted = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.Equal(1, persisted.HintCount);
+        Assert.Equal(1, persisted.LastHintMoveIndex);
+        Assert.True(persisted.UsedHint);
+        Assert.False(persisted.CanUseHint);
+
+        var replay = await store.TryApplyOperationAsync(
+            persisted, 1, operation, "{}");
+
+        Assert.Equal(
+            GameSessionUpdateResult.AlreadyProcessed,
+            replay.Result);
+
+        var final = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.Equal(1, final.HintCount);
+        Assert.Equal(1, final.Version);
+        Assert.Equal(1, final.LastHintMoveIndex);
+    }
+
+
+    [RedisFact]
+    public async Task Concurrent_hints_increment_count_only_once()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+
+        var settings = new GameSessionSettings
+        {
+            KeyPrefix = redis.CreateKey("concurrent-hints")
+        };
+
+        var store = new RedisGameSessionStore(
+            redis.Connection, Options.Create(settings));
+
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Daily,
+            PuzzleId = 1,
+            UserId = 1,
+            CurrentMoveIndex = 1
+        };
+
+        Assert.True(await store.CreateAsync(session));
+
+        var competing = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        session.UsedHint = true;
+        session.HintCount = 1;
+        session.LastHintMoveIndex = 1;
+
+        competing.UsedHint = true;
+        competing.HintCount = 1;
+        competing.LastHintMoveIndex = 1;
+
+        var first = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Hint,
+            ExpectedMoveIndex = 1
+        };
+
+        var second = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Hint,
+            ExpectedMoveIndex = 1
+        };
+
+        var results = await Task.WhenAll(
+            store.TryApplyOperationAsync(session, 0, first, "{}"),
+            store.TryApplyOperationAsync(competing, 0, second, "{}"));
+
+        Assert.Single(results,
+            x => x.Result == GameSessionUpdateResult.Success);
+
+        Assert.Single(results,
+            x => x.Result == GameSessionUpdateResult.VersionConflict);
+
+        var persisted = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.Equal(1, persisted.HintCount);
+        Assert.Equal(1, persisted.Version);
+        Assert.Equal(1, persisted.LastHintMoveIndex);
+        Assert.False(persisted.CanUseHint);
+
+        var operationsKey = GameSessionRedisKeys.Operations(
+            settings.KeyPrefix, session.Type, session.Id);
+
+        Assert.Equal(1,
+            await redis.Database.HashLengthAsync(operationsKey));
+    }
+
+    [RedisFact]
+    public async Task Invalid_hint_count_changes_are_rejected()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+
+        var settings = new GameSessionSettings
+        {
+            KeyPrefix = redis.CreateKey("invalid-hint-count")
+        };
+
+        var store = new RedisGameSessionStore(
+            redis.Connection, Options.Create(settings));
+
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Daily,
+            PuzzleId = 1,
+            UserId = 1,
+            CurrentMoveIndex = 1
+        };
+
+        Assert.True(await store.CreateAsync(session));
+
+        session.UsedHint = true;
+        session.HintCount = 1;
+        session.LastHintMoveIndex = 1;
+
+        var hint = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Hint,
+            ExpectedMoveIndex = 1
+        };
+
+        Assert.Equal(
+            GameSessionUpdateResult.Success,
+            (await store.TryApplyOperationAsync(
+                session, 0, hint, "{}")).Result);
+
+        foreach (var invalidCount in new[] { 0, 2, 3 })
+        {
+            var invalid = Assert.IsType<GameSession>(
+                await store.GetAsync(session.Type, session.Id));
+
+            invalid.HintCount = invalidCount;
+
+            var operation = new GameSessionOperation
+            {
+                OperationId = Guid.NewGuid(),
+                Type = GameSessionOperationType.Hint,
+                ExpectedMoveIndex = 1
+            };
+
+            var result = await store.TryApplyOperationAsync(
+                invalid, 1, operation, "{}");
+
+            Assert.Equal(
+                GameSessionUpdateResult.InvalidStatus,
+                result.Result);
+        }
+
+        var persisted = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.Equal(1, persisted.HintCount);
+        Assert.Equal(1, persisted.Version);
+    }
+
+    [RedisFact]
+    public async Task Move_operation_cannot_increment_hint_count()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+
+        var settings = new GameSessionSettings
+        {
+            KeyPrefix = redis.CreateKey("move-hint")
+        };
+
+        var store = new RedisGameSessionStore(
+            redis.Connection, Options.Create(settings));
+
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Daily,
+            PuzzleId = 1,
+            UserId = 1,
+            CurrentMoveIndex = 1
+        };
+
+        Assert.True(await store.CreateAsync(session));
+
+        session.UsedHint = true;
+        session.HintCount = 1;
+        session.LastHintMoveIndex = 1;
+
+        var move = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Move,
+            Move = "e7e5",
+            ExpectedMoveIndex = 1
+        };
+
+        var result = await store.TryApplyOperationAsync(
+            session, 0, move, "{}");
+
+        Assert.Equal(
+            GameSessionUpdateResult.InvalidStatus,
+            result.Result);
+
+        var persisted = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.Equal(0, persisted.HintCount);
+        Assert.Equal(0, persisted.Version);
+        Assert.True(persisted.CanUseHint);
+    }
+
+    [RedisFact]
+    public async Task Depleted_session_cannot_be_reactivated()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+
+        var settings = new GameSessionSettings
+        {
+            KeyPrefix = redis.CreateKey("depleted")
+        };
+
+        var store = new RedisGameSessionStore(
+            redis.Connection, Options.Create(settings));
+
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Daily,
+            PuzzleId = 1,
+            UserId = 1,
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(-5)
+        };
+
+        Assert.True(await store.CreateAsync(session));
+
+        session.Status = GameSessionStatus.Expired;
+        session.IsScoreDepleted = true;
+        session.CompletedScore = 0m;
+        session.CompletedAtUtc = DateTime.UtcNow;
+
+        Assert.Equal(
+            GameSessionUpdateResult.Success,
+            await store.TryUpdateAsync(session, 0));
+
+        var invalid = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        invalid.Status = GameSessionStatus.Active;
+        invalid.IsScoreDepleted = false;
+
+        Assert.Equal(
+            GameSessionUpdateResult.InvalidStatus,
+            await store.TryUpdateAsync(invalid, 1));
+
+        var persisted = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.True(persisted.IsScoreDepleted);
+        Assert.False(persisted.IsSolved);
+        Assert.False(persisted.CanUseHint);
+        Assert.Equal(0m, persisted.CompletedScore);
+        Assert.Equal(GameSessionStatus.Expired, persisted.Status);
+
+        var pending = new List<GameSession>();
+
+        await foreach (var item in store.GetUnfinalizedAsync())
+            pending.Add(item);
+
+        var recovered = Assert.Single(pending);
+
+        Assert.True(recovered.IsScoreDepleted);
+        Assert.Equal(0m, recovered.CompletedScore);
+    }
+
+    [RedisFact]
+    public async Task Active_session_is_included_in_recovery_scan()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+
+        var settings = new GameSessionSettings
+        {
+            KeyPrefix = redis.CreateKey("active-recovery")
+        };
+
+        var store = new RedisGameSessionStore(
+            redis.Connection, Options.Create(settings));
+
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Daily,
+            PuzzleId = 1,
+            UserId = 1,
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(-10)
+        };
+
+        Assert.True(await store.CreateAsync(session));
+
+        var sessions = new List<GameSession>();
+
+        await foreach (var item in store.GetUnfinalizedAsync())
+            sessions.Add(item);
+
+        var recovered = Assert.Single(sessions);
+
+        Assert.Equal(session.Id, recovered.Id);
+        Assert.Equal(GameSessionStatus.Active, recovered.Status);
+    }
+
+
+    [RedisFact]
+    public async Task Legacy_session_with_used_hint_is_normalized()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+
+        var settings = new GameSessionSettings
+        {
+            KeyPrefix = redis.CreateKey("legacy-hint")
+        };
+
+        var store = new RedisGameSessionStore(
+            redis.Connection, Options.Create(settings));
+
+        var session = new GameSession
+        {
+            Id = 1,
+            Type = GameSessionType.Daily,
+            PuzzleId = 1,
+            UserId = 1,
+            CurrentMoveIndex = 3
+        };
+
+        Assert.True(await store.CreateAsync(session));
+
+        var key = GameSessionRedisKeys.Session(
+            settings.KeyPrefix, session.Type, session.Id);
+
+        var raw = await redis.Database.StringGetAsync(key);
+
+        var json = System.Text.Json.Nodes.JsonNode
+            .Parse(raw.ToString())!.AsObject();
+
+        json["usedHint"] = true;
+        json.Remove("hintCount");
+        json.Remove("lastHintMoveIndex");
+        json.Remove("isScoreDepleted");
+
+
+        await redis.Database.StringSetAsync(
+            key, json.ToJsonString(), StackExchange.Redis.Expiration.KeepTtl);
+
+        var restored = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.True(restored.UsedHint);
+        Assert.Equal(1, restored.HintCount);
+        Assert.Equal(3, restored.LastHintMoveIndex);
+        Assert.False(restored.CanUseHint);
+        Assert.False(restored.IsScoreDepleted);
+
+        var version = restored.Version;
+
+        restored.CurrentMoveIndex = 5;
+
+        var move = new GameSessionOperation
+        {
+            OperationId = Guid.NewGuid(),
+            Type = GameSessionOperationType.Move,
+            Move = "e7e5",
+            ExpectedMoveIndex = 3
+        };
+
+        var result = await store.TryApplyOperationAsync(
+            restored, version, move, "{}");
+
+        Assert.Equal(
+            GameSessionUpdateResult.Success,
+            result.Result);
+
+        var updated = Assert.IsType<GameSession>(
+            await store.GetAsync(session.Type, session.Id));
+
+        Assert.Equal(1, updated.HintCount);
+        Assert.Equal(5, updated.CurrentMoveIndex);
+        Assert.True(updated.CanUseHint);
+    }
+
 }

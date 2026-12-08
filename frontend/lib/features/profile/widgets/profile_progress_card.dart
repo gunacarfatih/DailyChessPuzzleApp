@@ -12,7 +12,12 @@ class ProfileProgressCard extends StatelessWidget {
   final bool compact;
   final bool embedded;
 
-  const ProfileProgressCard({super.key, required this.summary, this.compact = false, this.embedded = false});
+  const ProfileProgressCard({
+    super.key,
+    required this.summary,
+    this.compact = false,
+    this.embedded = false,
+  });
 
   static const Color _gold = AppTheme.profileGoldColor;
   static const Color _background = AppTheme.profileSurfaceColor;
@@ -76,9 +81,14 @@ class ProfileProgressCard extends StatelessWidget {
       children: [
         Icon(style.icon, color: style.color, size: 18),
         const SizedBox(width: 5),
-        Text(_localizedRank(context), style: TextStyle(
-          color: style.color, fontWeight: FontWeight.w700, fontSize: 13,
-        )),
+        Text(
+          _localizedRank(context),
+          style: TextStyle(
+            color: style.color,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
       ],
     );
   }
@@ -103,18 +113,34 @@ class ProfileProgressCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: rankStyle.color.withValues(alpha: 0.45)),
         ),
-        child: Column(children: [
-          Row(children: [
-            Icon(rankStyle.icon, color: rankStyle.color, size: 20),
-            const SizedBox(width: 6),
-            Expanded(child: Text(_localizedRank(context),
-                style: TextStyle(color: rankStyle.color, fontWeight: FontWeight.bold))),
-            Text('${_formatXp(context, summary.xp)} XP',
-                style: const TextStyle(color: _gold, fontWeight: FontWeight.bold)),
-          ]),
-          const SizedBox(height: 6),
-          _buildLevelProgress(context),
-        ]),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Icon(rankStyle.icon, color: rankStyle.color, size: 20),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _localizedRank(context),
+                    style: TextStyle(
+                      color: rankStyle.color,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${_formatXp(context, summary.xp)} XP',
+                  style: const TextStyle(
+                    color: _gold,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            _buildLevelProgress(context),
+          ],
+        ),
       );
     }
 
@@ -335,8 +361,13 @@ class ProfileProgressCard extends StatelessWidget {
               ),
 
               if (embedded)
-                Text('${_formatXp(context, summary.xp)} XP',
-                    style: TextStyle(color: progressColor, fontWeight: FontWeight.bold)),
+                Text(
+                  '${_formatXp(context, summary.xp)} XP',
+                  style: TextStyle(
+                    color: progressColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               Text(
                 AppFormatters.formatNumbersInText(
                   AppLocalizations.of(context).levelNumber(summary.level + 1),
@@ -394,7 +425,10 @@ class ProfileProgressCard extends StatelessWidget {
             children: [
               Text(
                 AppLocalizations.of(context).levelProgress,
-                style: TextStyle(color: embedded ? const Color(0xFFB7D7A8) : _mutedText, fontSize: 12),
+                style: TextStyle(
+                  color: embedded ? const Color(0xFFB7D7A8) : _mutedText,
+                  fontSize: 12,
+                ),
               ),
 
               Text(

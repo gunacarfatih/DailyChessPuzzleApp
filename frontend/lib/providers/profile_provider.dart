@@ -319,7 +319,10 @@ class ProfileProvider extends ChangeNotifier {
   Future<void> refreshAfterPuzzleCompletion() async {
     if (!_hasCurrentSession) return;
 
-    await Future.wait<void>([refresh(forceRefresh: true), if (_historyLoaded || _historyRequest != null) refreshHistory()]);
+    await Future.wait<void>([
+      refresh(forceRefresh: true),
+      if (_historyLoaded || _historyRequest != null) refreshHistory(),
+    ]);
   }
 
   Future<void> loadMoreHistory() {

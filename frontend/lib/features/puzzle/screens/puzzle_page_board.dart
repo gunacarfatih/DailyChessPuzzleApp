@@ -66,9 +66,15 @@ mixin _PuzzleBoard on _PuzzlePageBase {
     if (!_isCurrentGeneration(generation)) return;
     setState(() => _wrongMoveTarget = null);
     if (normal.promotion != null) {
-      _stagePromotion(position.play(move), normal.to, position.board.pieceAt(normal.from)!);
+      _stagePromotion(
+        position.play(move),
+        normal.to,
+        position.board.pieceAt(normal.from)!,
+      );
     }
-    final game = _isBonusMode ? _buildBonusGame(position) : _buildGame(position);
+    final game = _isBonusMode
+        ? _buildBonusGame(position)
+        : _buildGame(position);
     _controller!.updatePosition(game, resetPremove: true);
     await Future<void>.delayed(_playerMoveDuration);
   }

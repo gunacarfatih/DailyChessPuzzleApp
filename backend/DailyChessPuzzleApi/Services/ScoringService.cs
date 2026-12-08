@@ -1,4 +1,4 @@
-﻿
+
 using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Services.Interfaces;
 using DailyChessPuzzleApi.Settings;
@@ -73,26 +73,41 @@ namespace DailyChessPuzzleApi.Services
                 adjustedElapsedMilliseconds / 1000m;
 
             // 7. Doğrusal süre cezası.
-            decimal timePenalty = Math.Min(
-                _settings.MaximumTimePenalty,
-                _settings.TimePenaltyCoefficient
+            decimal timePenalty = _settings.TimePenaltyCoefficient
                 * adjustedElapsedSeconds
-                / referenceTimeSeconds);
+                / referenceTimeSeconds;
 
             // 8. Karesel yanlış hamle cezası.
             decimal wrongMoves = input.WrongMoves;
 
-            decimal wrongMovePenalty = Math.Min(
-                _settings.MaximumWrongMovePenalty,
-                _settings.WrongMovePenaltyCoefficient
+            decimal wrongMovePenalty = _settings.WrongMovePenaltyCoefficient
                 * wrongMoves
                 * wrongMoves
-                / moveFactor);
+                / moveFactor;
 
             // 9. İpucu cezası.
-            decimal hintPenalty = input.UsedHint
-                ? _settings.HintPenalty
-                : 0m;
+            int effectiveHintCount = Math.Max(
+                input.HintCount,
+                input.UsedHint ? 1 : 0);
+
+            decimal hintCount = effectiveHintCount;
+
+            decimal hintCountPenalty =
+                _settings.HintPenaltyCoefficient
+                * hintCount
+                * hintCount
+                / moveFactor;
+
+            decimal hintRatio =
+                hintCount / input.RequiredPlayerMoves;
+
+            decimal hintRatioPenalty =
+                _settings.HintRatioPenaltyCoefficient
+                * hintRatio
+                * hintRatio;
+
+            decimal hintPenalty =
+                hintCountPenalty + hintRatioPenalty;
 
             // 10. Bonus süre sınırı.
             bool isExpired =
@@ -101,33 +116,34 @@ namespace DailyChessPuzzleApi.Services
                 (long)_settings.BonusTimeLimitSeconds * 1000L;
 
             // 11. Başarı kontrolü.
+            decimal calculatedScore =
+                _settings.MaximumScore
+                - timePenalty
+                - wrongMovePenalty
+                - hintPenalty;
+
+            calculatedScore = Math.Clamp(
+                calculatedScore,
+                _settings.MinimumSuccessfulScore,
+                _settings.MaximumScore);
+
+            decimal remainingScore = Math.Round(
+                calculatedScore,
+                _settings.ScoreDecimalPlaces,
+                MidpointRounding.AwayFromZero);
+
+            bool isScoreDepleted = remainingScore <= 0m;
+
             bool isSuccessful =
-                input.IsCompleted && !isExpired;
+                input.IsCompleted &&
+                !isExpired &&
+                !isScoreDepleted;
 
-            // 12. Nihai puan.
-            decimal score = 0m;
+            decimal score = isSuccessful
+                ? remainingScore
+                : 0m;
 
-            if (isSuccessful)
-            {
-                decimal calculatedScore =
-                    _settings.MaximumScore
-                    - timePenalty
-                    - wrongMovePenalty
-                    - hintPenalty;
-
-                calculatedScore = Math.Clamp(
-                    calculatedScore,
-                    _settings.MinimumSuccessfulScore,
-                    _settings.MaximumScore);
-
-                // Yalnızca nihai puan yuvarlanır.
-                score = Math.Round(
-                    calculatedScore,
-                    _settings.ScoreDecimalPlaces,
-                    MidpointRounding.AwayFromZero);
-            }
-
-            // 13. Hesaplama sonucunun oluşturulması.
+// 13. Hesaplama sonucunun oluşturulması.
             return new ScoringResult
             {
                 Score = score,
@@ -158,6 +174,16 @@ namespace DailyChessPuzzleApi.Services
 
                 HintPenalty = hintPenalty,
 
+                HintCountPenalty = hintCountPenalty,
+
+                HintRatioPenalty = hintRatioPenalty,
+
+                HintCount = effectiveHintCount,
+
+                RemainingScore = remainingScore,
+
+                IsScoreDepleted = isScoreDepleted,
+
                 IsSuccessful = isSuccessful,
 
                 IsExpired = isExpired
@@ -177,6 +203,13 @@ namespace DailyChessPuzzleApi.Services
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(input.WrongMoves));
+            }
+
+            if (input.HintCount < 0 ||
+                input.HintCount > input.RequiredPlayerMoves)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(input.HintCount));
             }
 
             if (input.TotalElapsedMilliseconds < 0)

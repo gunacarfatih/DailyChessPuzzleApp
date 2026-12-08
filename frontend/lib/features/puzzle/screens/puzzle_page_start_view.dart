@@ -58,13 +58,13 @@ mixin _PuzzleStartView on _PuzzlePageBase {
                 onPressed: _isBonusLoading ? null : _beginBonusPuzzle,
                 icon: _isBonusLoading
                     ? const SizedBox(
-                  width: 19,
-                  height: 19,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: _background,
-                  ),
-                )
+                        width: 19,
+                        height: 19,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _background,
+                        ),
+                      )
                     : const Icon(Icons.play_arrow_rounded, size: 27),
                 label: Text(
                   _isBonusLoading
@@ -108,8 +108,6 @@ mixin _PuzzleStartView on _PuzzlePageBase {
       ),
     );
   }
-
-
 
   @override
   Widget _buildStartOverlay() {
@@ -173,7 +171,7 @@ mixin _PuzzleStartView on _PuzzlePageBase {
             Text(
               _hasSubmitted
                   ? AppLocalizations.of(context)
-                  .dailyPuzzleAlreadySolvedDescription
+                        .dailyPuzzleAlreadySolvedDescription
                   : AppLocalizations.of(context).puzzleStartDescription,
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -347,14 +345,36 @@ mixin _PuzzleStartView on _PuzzlePageBase {
   }
 
   @override
-  Widget _buildMiniStatistic({required IconData icon, required String label, required String value, required Color color}) {
-    return Container(height: 64, padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: _surface, borderRadius: BorderRadius.circular(12)),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+  Widget _buildMiniStatistic({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
           Icon(icon, color: color, size: 17),
-          Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white70)),
-        ]));
+          Text(
+            value,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10, color: Colors.white70),
+          ),
+        ],
+      ),
+    );
   }
 
   // ------------------------------------------------------------

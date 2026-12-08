@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.Models
 {
     public sealed class ScoringResult
@@ -26,6 +26,16 @@ namespace DailyChessPuzzleApi.Models
         public decimal WrongMovePenalty { get; init; }
 
         public decimal HintPenalty { get; init; }
+
+        public decimal HintCountPenalty { get; init; }
+
+        public decimal HintRatioPenalty { get; init; }
+
+        public int HintCount { get; init; }
+
+        public decimal RemainingScore { get; init; }
+
+        public bool IsScoreDepleted { get; init; }
 
         public bool IsSuccessful { get; init; }
 

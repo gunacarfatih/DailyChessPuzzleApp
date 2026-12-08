@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.DTOs
 {
     public class PuzzleTodayResponse
@@ -8,6 +8,10 @@ namespace DailyChessPuzzleApi.DTOs
         public string Difficulty { get; set; } = string.Empty;
 
         public bool IsSolved { get; set; }
+
+        public bool IsScoreDepleted { get; set; }
+
+        public bool HasRecordedAttempt { get; set; }
 
         public int? ResettableSessionId { get; set; }
 

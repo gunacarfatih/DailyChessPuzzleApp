@@ -64,7 +64,9 @@ namespace DailyChessPuzzleApi.Services
                     x.PlayedOn == today &&
                     x.PuzzleId == registeredDailyPuzzleId.Value &&
                     x.WrongMoves == 0 &&
-                    !x.UsedHint)
+                    !x.UsedHint &&
+                    !x.IsScoreDepleted &&
+                    x.Score > 0m)
                 .OrderByDescending(x => x.SubmittedAtUtc)
                 .FirstOrDefaultAsync(cancellationToken);
 

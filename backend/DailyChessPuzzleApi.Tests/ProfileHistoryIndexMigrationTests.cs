@@ -577,30 +577,15 @@ public sealed class ProfileHistoryIndexMigrationTests
 
         await context.SaveChangesAsync();
 
-        var attempt = new PuzzleAttempt
-        {
-            PuzzleId = puzzle.Id,
-            UserId = userId,
-
-            ClientId = userId is null
+        return await HistoricalAttemptSeeder.AddAsync(
+            database,
+            puzzle.Id,
+            userId,
+            userId is null
                 ? $"guest-{Guid.NewGuid():N}"
                 : null,
-
-            PlayedOn =
-                DateOnly.FromDateTime(submittedAtUtc),
-
-            SubmittedAtUtc = submittedAtUtc,
-            Seconds = 10,
-            WrongMoves = 0,
-            UsedHint = false,
-            Score = 500m
-        };
-
-        context.PuzzleAttempts.Add(attempt);
-
-        await context.SaveChangesAsync();
-
-        return attempt.Id;
+            DateOnly.FromDateTime(submittedAtUtc),
+            submittedAtUtc);
     }
 
     // ---------------------------------------------------------

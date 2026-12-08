@@ -193,7 +193,7 @@ class ProfileStatisticsCard extends StatelessWidget {
             return Semantics(
               label: AppLocalizations.of(context).puzzleDistribution,
               value:
-              "${AppLocalizations.of(context).dailyPercentage(AppFormatters.percentValue(dailyPercentage, Localizations.localeOf(context)))}, ${AppLocalizations.of(context).bonusPercentage(AppFormatters.percentValue(bonusPercentage, Localizations.localeOf(context)))}",
+                  "${AppLocalizations.of(context).dailyPercentage(AppFormatters.percentValue(dailyPercentage, Localizations.localeOf(context)))}, ${AppLocalizations.of(context).bonusPercentage(AppFormatters.percentValue(bonusPercentage, Localizations.localeOf(context)))}",
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LayoutBuilder(
@@ -379,7 +379,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
             Text(
               '${_formatNumber(context, value)} / '
-                  '${_formatNumber(context, total)}',
+              '${_formatNumber(context, total)}',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
@@ -448,10 +448,10 @@ class ProfileStatisticsCard extends StatelessWidget {
 
     final wrongMoves = hasSolutions
         ? AppFormatters.decimal(
-      summary.averageWrongMoves,
-      Localizations.localeOf(context),
-      decimalDigits: 1,
-    )
+            summary.averageWrongMoves,
+            Localizations.localeOf(context),
+            decimalDigits: 1,
+          )
         : '—';
 
     return _buildSection(

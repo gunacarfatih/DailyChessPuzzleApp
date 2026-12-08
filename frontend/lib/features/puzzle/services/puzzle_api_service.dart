@@ -31,6 +31,22 @@ class PuzzleApiService {
     );
   }
 
+  Future<ApiResponse<PuzzleSession>> getSessionStatus({
+    required int sessionId,
+    required String clientId,
+  }) async {
+    final response = await _dio.get(
+      ApiConstants.puzzleSessionStatusEndpoint(sessionId),
+      queryParameters: {'clientId': clientId},
+    );
+
+    return ApiResponse<PuzzleSession>.fromJson(
+      Map<String, dynamic>.from(response.data as Map),
+      fromJsonT: (json) =>
+          PuzzleSession.fromJson(Map<String, dynamic>.from(json as Map)),
+    );
+  }
+
   Future<void> resetDailySession({
     required int sessionId,
     required String clientId,
@@ -87,6 +103,7 @@ class PuzzleApiService {
   Future<ApiResponse<PuzzleActionResult>> usePuzzleHint({
     required int sessionId,
     required String clientId,
+    required int expectedMoveIndex,
     String? operationId,
   }) async {
     final response = await _dio.post(
@@ -94,6 +111,7 @@ class PuzzleApiService {
       queryParameters: {
         'sessionId': sessionId,
         'clientId': clientId,
+        'expectedMoveIndex': expectedMoveIndex,
         'operationId': ?operationId,
       },
     );
@@ -147,11 +165,15 @@ class PuzzleApiService {
 
   // Bonus bulmacada ipucu kullan.
   Future<ApiResponse<PuzzleActionResult>> useBonusHint({
+    required int expectedMoveIndex,
     String? operationId,
   }) async {
     final response = await _dio.post(
       ApiConstants.useBonusHintEndpoint,
-      queryParameters: {'operationId': ?operationId},
+      queryParameters: {
+        'expectedMoveIndex': expectedMoveIndex,
+        'operationId': ?operationId,
+      },
     );
 
     return _parseActionResponse(response);

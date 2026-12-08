@@ -120,6 +120,70 @@ public sealed class RedisGameSessionStore : IGameSessionStore
             return {4, ''}
         end
 
+        local oldHintCount = session.hintCount or 0
+        local newHintCount = updated.hintCount or 0
+
+        local oldHintIndex = session.lastHintMoveIndex
+        local newHintIndex = updated.lastHintMoveIndex
+
+        if oldHintIndex == cjson.null then
+            oldHintIndex = nil
+        end
+
+        if newHintIndex == cjson.null then
+            newHintIndex = nil
+        end
+
+        if session.usedHint == true and oldHintCount == 0 then
+            oldHintCount = 1
+
+            if session.status == 1 and oldHintIndex == nil then
+                oldHintIndex = session.currentMoveIndex
+            end
+        end
+
+        if type(newHintCount) ~= 'number'
+            or newHintCount < 0
+            or newHintCount ~= math.floor(newHintCount) then
+            return {4, ''}
+        end
+
+        if newHintCount < oldHintCount
+            or newHintCount > oldHintCount + 1 then
+            return {4, ''}
+        end
+
+        if newHintCount > oldHintCount then
+            if not hasOperation
+                or tonumber(ARGV[9]) ~= 2
+                or session.status ~= 1
+                or oldHintIndex == session.currentMoveIndex
+                or newHintIndex ~= session.currentMoveIndex
+                or updated.currentMoveIndex ~= session.currentMoveIndex
+                or updated.wrongMoves ~= session.wrongMoves
+                or not updated.usedHint then
+                return {4, ''}
+            end
+        elseif newHintIndex ~= oldHintIndex then
+            return {4, ''}
+        end
+
+        if newHintCount > 0 and not updated.usedHint then
+            return {4, ''}
+        end
+
+        if session.isScoreDepleted == true
+            and updated.isScoreDepleted ~= true then
+            return {4, ''}
+        end
+
+        if updated.isScoreDepleted == true then
+            if updated.status == 1
+                or updated.completedScore ~= 0 then
+                return {4, ''}
+            end
+        end
+
         if updated.status == 1
             and updated.expiresAtUtc ~= session.expiresAtUtc then
             return {4, ''}
@@ -238,17 +302,18 @@ public sealed class RedisGameSessionStore : IGameSessionStore
                 return null;
         }
 
-        return JsonSerializer.Deserialize<GameSession>(
-            value.ToString(),
-            JsonOptions)
+        return NormalizeLegacySession(
+            JsonSerializer.Deserialize<GameSession>(
+                value.ToString(), JsonOptions)
             ?? throw new InvalidOperationException(
-                "Invalid game session data.");
+                "Invalid game session data."));
     }
 
     public async IAsyncEnumerable<GameSession> GetUnfinalizedAsync(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var pattern = GameSessionRedisKeys.UnfinalizedPattern(_settings.KeyPrefix);
+        var activePattern = pattern.ToString().Replace(":unfinalized", "");
         foreach (var endpoint in _redis.GetEndPoints())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -256,17 +321,33 @@ public sealed class RedisGameSessionStore : IGameSessionStore
             if (!server.IsConnected || server.IsReplica)
                 continue;
 
-            await foreach (var key in server.KeysAsync(_database.Database, pattern)
+            foreach (var scanPattern in new RedisValue[] { pattern, activePattern })
+            {
+            await foreach (var key in server.KeysAsync(_database.Database, scanPattern)
                 .WithCancellation(cancellationToken))
             {
                 var value = await _database.StringGetAsync(key).WaitAsync(cancellationToken);
                 if (!value.IsNull)
                 {
-                    yield return JsonSerializer.Deserialize<GameSession>(value.ToString(), JsonOptions)
+                    var session = JsonSerializer.Deserialize<GameSession>(value.ToString(), JsonOptions)
                         ?? throw new InvalidOperationException("Invalid Redis finalization data.");
+
+                    session = NormalizeLegacySession(session);
+
+                    if (scanPattern == activePattern)
+                    {
+                        if (session.Status == GameSessionStatus.Active)
+                            yield return session;
+                    }
+                    else if (session.Status != GameSessionStatus.Finalized)
+                    {
+                        yield return session;
+                    }
                 }
             }
         }
+    }
+
     }
 
     public async Task<int?> GetBonusSessionIdAsync(int userId, DateOnly puzzleDate)
@@ -496,7 +577,8 @@ public sealed class RedisGameSessionStore : IGameSessionStore
                     operationJson,
                     _settings.MaxOperationsPerSession,
                     _settings.MaxOperationResponseBytes,
-                    (long)TimeSpan.FromHours(_settings.FinalizedSessionTtlHours).TotalMilliseconds
+                    (long)TimeSpan.FromHours(_settings.FinalizedSessionTtlHours).TotalMilliseconds,
+                    operation is null ? 0 : (int)operation.Type
                 });
 
         RedisResult[] results =
@@ -541,6 +623,23 @@ public sealed class RedisGameSessionStore : IGameSessionStore
         return new GameSessionOperationResult(
             result,
             record);
+    }
+
+    private static GameSession NormalizeLegacySession(
+        GameSession session)
+    {
+        if (session.UsedHint && session.HintCount == 0)
+        {
+            session.HintCount = 1;
+
+            if (session.Status == GameSessionStatus.Active)
+            {
+                session.LastHintMoveIndex ??=
+                    session.CurrentMoveIndex;
+            }
+        }
+
+        return session;
     }
 
     private static GameSession Clone(

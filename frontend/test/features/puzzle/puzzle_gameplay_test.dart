@@ -1,3 +1,5 @@
+import 'package:daily_chess_puzzle/providers/leaderboard_provider.dart';
+import 'package:daily_chess_puzzle/providers/profile_provider.dart';
 import 'package:daily_chess_puzzle/features/puzzle/models/bonus_puzzle.dart';
 
 import 'dart:async';
@@ -18,12 +20,61 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _TestLeaderboardProvider extends LeaderboardProvider {
+  @override
+  Future<void> refreshAllKnownLeaderboards({String? country}) async {}
+
+  @override
+  Future<void> refreshLeaderboard({
+    String? country,
+    String period = 'all',
+  }) async {}
+
+  @override
+  Future<void> loadLeaderboard({
+    String? country,
+    String period = 'all',
+    bool forceRefresh = false,
+  }) async {}
+}
+
+class _TestProfileProvider extends ProfileProvider {
+  @override
+  Future<void> refreshAfterPuzzleCompletion() async {}
+
+  @override
+  Future<void> refresh({bool forceRefresh = false}) async {}
+
+  @override
+  Future<void> refreshHistory() async {}
+}
+
 class _Guest extends AuthProvider {
   @override
   Future<void> initialize() async {}
 }
 
 class _Game extends PuzzleApiService {
+  int statusRequests = 0;
+
+  PuzzleSession? statusResponse;
+
+  @override
+  Future<ApiResponse<PuzzleSession>> getSessionStatus({
+    required int sessionId,
+    required String clientId,
+  }) async {
+    statusRequests++;
+
+    final response = statusResponse;
+
+    if (response == null) {
+      return const ApiResponse<PuzzleSession>(success: false);
+    }
+
+    return ApiResponse<PuzzleSession>(success: true, data: response);
+  }
+
   final resets = <int>[];
   final operationIds = <String?>[];
   Completer<void>? pendingReset;
@@ -56,6 +107,10 @@ class _Game extends PuzzleApiService {
       'fen': 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
       'playedMoves': ['e2e4'],
       'currentMoveIndex': 1,
+      'hintCount': 0,
+      'canUseHint': true,
+      'isScoreDepleted': false,
+      'remainingScore': 1000,
     }),
   );
   @override
@@ -74,15 +129,37 @@ class _Game extends PuzzleApiService {
 }
 
 class _HintGame extends _Game {
+  final hintMoveIndices = <int>[];
+  int hintCount = 0;
+
   @override
   Future<ApiResponse<PuzzleActionResult>> usePuzzleHint({
     required int sessionId,
     required String clientId,
+    required int expectedMoveIndex,
     String? operationId,
-  }) async => ApiResponse(
-    success: true,
-    data: PuzzleActionResult.fromJson({'hintSquare': 'e7', 'usedHint': true}),
-  );
+  }) async {
+    hintMoveIndices.add(expectedMoveIndex);
+    hintCount++;
+
+    final from = expectedMoveIndex == 1 ? 'e7' : 'b8';
+    final to = expectedMoveIndex == 1 ? 'e5' : 'c6';
+
+    return ApiResponse(
+      success: true,
+      data: PuzzleActionResult.fromJson({
+        'currentMoveIndex': expectedMoveIndex,
+        'hintSquare': from,
+        'hintFromSquare': from,
+        'hintToSquare': to,
+        'usedHint': true,
+        'hintCount': hintCount,
+        'canUseHint': false,
+        'isScoreDepleted': false,
+        'remainingScore': 400,
+      }),
+    );
+  }
 }
 
 class _Member extends _Guest {
@@ -93,6 +170,33 @@ class _Member extends _Guest {
 }
 
 class _BonusGame extends _Game {
+  final bonusHintMoveIndices = <int>[];
+
+  BonusPuzzle? bonusStatusResponse;
+  int bonusStatusRequests = 0;
+
+  @override
+  Future<ApiResponse<PuzzleActionResult>> useBonusHint({
+    required int expectedMoveIndex,
+    String? operationId,
+  }) async {
+    bonusHintMoveIndices.add(expectedMoveIndex);
+
+    return ApiResponse(
+      success: true,
+      data: PuzzleActionResult.fromJson({
+        'currentMoveIndex': expectedMoveIndex,
+        'usedHint': true,
+        'hintCount': bonusHintMoveIndices.length,
+        'canUseHint': false,
+        'hintFromSquare': 'e2',
+        'hintToSquare': 'e4',
+        'remainingScore': 400,
+        'isScoreDepleted': false,
+      }),
+    );
+  }
+
   _BonusGame({
     this.fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
   });
@@ -102,21 +206,37 @@ class _BonusGame extends _Game {
     required String clientId,
   }) async => const ApiResponse(
     success: true,
-    data: Puzzle(id: 1, difficulty: 'easy', isSolved: true),
-  );
-  @override
-  Future<ApiResponse<BonusPuzzle>> getBonusPuzzle() async => ApiResponse(
-    success: true,
-    data: BonusPuzzle(
-      isEligible: true,
-      isCompleted: false,
-      isExpired: false,
-      startedAtUtc: DateTime.utc(2026),
-      remainingSeconds: 120,
-      fen: fen,
-      playedMoves: const [],
+    data: Puzzle(
+      id: 1,
+      difficulty: 'easy',
+      isSolved: true,
+      hasRecordedAttempt: true,
     ),
   );
+  @override
+  Future<ApiResponse<BonusPuzzle>> getBonusPuzzle() async => _bonusStatus();
+
+  ApiResponse<BonusPuzzle> _bonusStatus() {
+    bonusStatusRequests++;
+    return ApiResponse(
+      success: true,
+      data:
+          bonusStatusResponse ??
+          BonusPuzzle(
+            isEligible: true,
+            isCompleted: false,
+            isExpired: false,
+            startedAtUtc: DateTime.utc(2026),
+            remainingSeconds: 120,
+            canUseHint: true,
+            hintCount: 0,
+            remainingScore: 1000,
+            fen: fen,
+            playedMoves: const [],
+          ),
+    );
+  }
+
   @override
   Future<ApiResponse<PuzzleActionResult>> submitBonusMove({
     required String uci,
@@ -146,7 +266,17 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: PuzzlePage(puzzleApiService: game),
+          home: MultiProvider(
+            providers: [
+              ChangeNotifierProvider<LeaderboardProvider>(
+                create: (_) => _TestLeaderboardProvider(),
+              ),
+              ChangeNotifierProvider<ProfileProvider>(
+                create: (_) => _TestProfileProvider(),
+              ),
+            ],
+            child: PuzzlePage(puzzleApiService: game),
+          ),
         ),
       ),
     );
@@ -154,29 +284,40 @@ void main() {
     return AppLocalizations.of(tester.element(find.byType(PuzzlePage)));
   }
 
-  testWidgets(
-    'A board touch dismisses the hint without restoring its use until reset',
-    (tester) async {
-      final game = _HintGame();
-      final l10n = await openGame(tester, _Guest(), game);
-      await tester.tap(find.text(l10n.startPuzzle));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.getHint));
-      await tester.pump();
-      expect(find.text(l10n.hintMovePiece('e7')), findsOneWidget);
-      await tester.tap(find.byType(Chessboard));
-      await tester.pump();
-      expect(find.text(l10n.hintMovePiece('e7')), findsNothing);
-      expect(find.text(l10n.hintUsed), findsOneWidget);
-      await tester.tap(find.byTooltip(l10n.refreshPuzzle));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(l10n.startPuzzle));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.getHint), findsOneWidget);
-      expect(find.text(l10n.hintUsed), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+  testWidgets('Hint can be requested only once for the current move', (
+    tester,
+  ) async {
+    final game = _HintGame();
+    final l10n = await openGame(tester, _Guest(), game);
+
+    await tester.tap(find.text(l10n.startPuzzle));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.getHint));
+    await tester.pumpAndSettle();
+
+    expect(game.hintMoveIndices, [1]);
+    expect(game.hintCount, 1);
+    expect(find.text(l10n.hintUsed), findsWidgets);
+
+    await tester.tap(find.byType(Chessboard));
+    await tester.pump();
+
+    expect(game.hintMoveIndices, [1]);
+    expect(game.hintCount, 1);
+    expect(find.text(l10n.hintUsed), findsWidgets);
+
+    await tester.tap(find.byTooltip(l10n.refreshPuzzle));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.startPuzzle));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.getHint), findsOneWidget);
+    expect(find.text(l10n.hintUsed), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('First scored attempt hides refresh before and after start', (
     tester,
@@ -263,7 +404,17 @@ void main() {
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: PuzzlePage(puzzleApiService: game),
+            home: MultiProvider(
+              providers: [
+                ChangeNotifierProvider<LeaderboardProvider>(
+                  create: (_) => _TestLeaderboardProvider(),
+                ),
+                ChangeNotifierProvider<ProfileProvider>(
+                  create: (_) => _TestProfileProvider(),
+                ),
+              ],
+              child: PuzzlePage(puzzleApiService: game),
+            ),
           ),
         ),
       );
@@ -311,7 +462,17 @@ void main() {
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: PuzzlePage(puzzleApiService: game),
+            home: MultiProvider(
+              providers: [
+                ChangeNotifierProvider<LeaderboardProvider>(
+                  create: (_) => _TestLeaderboardProvider(),
+                ),
+                ChangeNotifierProvider<ProfileProvider>(
+                  create: (_) => _TestProfileProvider(),
+                ),
+              ],
+              child: PuzzlePage(puzzleApiService: game),
+            ),
           ),
         ),
       );
@@ -552,4 +713,447 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
     },
   );
+
+  testWidgets('Daily score depletion prevents further moves', (tester) async {
+    final game = _Game();
+    final l10n = await openGame(tester, _Guest(), game);
+
+    await tester.tap(find.text(l10n.startPuzzle));
+    await tester.pumpAndSettle();
+
+    final board = tester.widget<Chessboard>(find.byType(Chessboard));
+
+    board.onMove!(NormalMove.fromUci('a7a6'));
+    await tester.pump();
+
+    expect(game.replies, hasLength(1));
+
+    game.replies.single.complete(
+      ApiResponse(
+        success: true,
+        data: PuzzleActionResult.fromJson({
+          'playedMoves': ['e2e4'],
+          'currentMoveIndex': 1,
+          'wrongMoves': 5,
+          'hintCount': 0,
+          'canUseHint': false,
+          'isScoreDepleted': true,
+          'isCompleted': true,
+          'isSolved': false,
+          'remainingScore': 0,
+          'score': 0,
+        }),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    final closedBoard = find.byType(Chessboard);
+
+    if (closedBoard.evaluate().isNotEmpty) {
+      tester
+          .widget<Chessboard>(closedBoard)
+          .onMove
+          ?.call(NormalMove.fromUci('e7e5'));
+    }
+
+    await tester.pump();
+
+    expect(game.replies, hasLength(1));
+    expect(find.text(l10n.getHint), findsNothing);
+    expect(find.text(l10n.scoreDepleted), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Daily status polling closes a depleted idle session', (
+    tester,
+  ) async {
+    final game = _Game();
+    final l10n = await openGame(tester, _Guest(), game);
+
+    await tester.tap(find.text(l10n.startPuzzle));
+    await tester.pumpAndSettle();
+
+    game.statusResponse = PuzzleSession.fromJson({
+      'sessionId': 1,
+      'puzzleId': 1,
+      'fen': 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      'playedMoves': ['e2e4'],
+      'currentMoveIndex': 1,
+      'wrongMoves': 0,
+      'hintCount': 0,
+      'canUseHint': false,
+      'isScoreDepleted': true,
+      'isCompleted': true,
+      'isSolved': false,
+      'remainingScore': 0,
+      'score': 0,
+    });
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    expect(game.statusRequests, greaterThan(0));
+    expect(game.replies, isEmpty);
+    expect(find.text(l10n.scoreDepleted), findsWidgets);
+    expect(find.text(l10n.getHint), findsNothing);
+
+    final requestCount = game.statusRequests;
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+
+    expect(game.statusRequests, requestCount);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'Wrong move preserves used hint and correct move renews availability',
+    (tester) async {
+      final game = _HintGame();
+      final l10n = await openGame(tester, _Guest(), game);
+
+      await tester.tap(find.text(l10n.startPuzzle));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(l10n.getHint));
+      await tester.pumpAndSettle();
+
+      expect(game.hintMoveIndices, [1]);
+      expect(find.byKey(const ValueKey('puzzle-hint-arrow')), findsOneWidget);
+      expect(find.text(l10n.hintUsed), findsWidgets);
+
+      void play(String uci) {
+        tester.widget<Chessboard>(find.byType(Chessboard)).onMove!(
+          NormalMove.fromUci(uci),
+        );
+      }
+
+      play('a7a6');
+      await tester.pump();
+
+      game.replies.single.complete(
+        ApiResponse(
+          success: true,
+          data: PuzzleActionResult.fromJson({
+            'playedMoves': ['e2e4'],
+            'currentMoveIndex': 1,
+            'wrongMoves': 1,
+            'usedHint': true,
+            'hintCount': 1,
+            'canUseHint': false,
+            'hintFromSquare': 'e7',
+            'hintToSquare': 'e5',
+            'remainingScore': 350,
+          }),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+
+      expect(game.hintMoveIndices, [1]);
+      expect(find.byKey(const ValueKey('puzzle-hint-arrow')), findsOneWidget);
+      expect(find.text(l10n.hintUsed), findsWidgets);
+
+      play('e7e5');
+      await tester.pump();
+
+      expect(game.replies, hasLength(2));
+
+      game.replies.last.complete(
+        ApiResponse(
+          success: true,
+          data: PuzzleActionResult.fromJson({
+            'playedMoves': ['e2e4', 'e7e5', 'g1f3'],
+            'currentMoveIndex': 3,
+            'wrongMoves': 1,
+            'usedHint': true,
+            'hintCount': 1,
+            'canUseHint': true,
+            'remainingScore': 300,
+          }),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.getHint), findsOneWidget);
+      expect(find.byKey(const ValueKey('puzzle-hint-arrow')), findsNothing);
+
+      await tester.tap(find.text(l10n.getHint));
+      await tester.pumpAndSettle();
+
+      expect(game.hintMoveIndices, [1, 3]);
+      expect(find.byKey(const ValueKey('puzzle-hint-arrow')), findsOneWidget);
+      expect(game.hintCount, 2);
+      expect(find.text(l10n.hintUsed), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('Bonus score depletion closes session before time expires', (
+    tester,
+  ) async {
+    final game = _BonusGame();
+    final l10n = await openGame(tester, _Member(), game);
+
+    await tester.tap(find.byIcon(Icons.bolt).last);
+    await tester.pumpAndSettle();
+
+    final board = tester.widget<Chessboard>(find.byType(Chessboard));
+
+    board.onMove!(NormalMove.fromUci('e2e4'));
+    await tester.pump();
+
+    expect(game.replies, hasLength(1));
+
+    game.replies.single.complete(
+      ApiResponse(
+        success: true,
+        data: PuzzleActionResult.fromJson({
+          'playedMoves': [],
+          'currentMoveIndex': 0,
+          'wrongMoves': 5,
+          'hintCount': 0,
+          'canUseHint': false,
+          'isScoreDepleted': true,
+          'isCompleted': true,
+          'isSolved': false,
+          'isExpired': false,
+          'remainingScore': 0,
+          'score': 0,
+        }),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.scoreDepleted), findsWidgets);
+    expect(find.text(l10n.bonusExpiredTitle), findsNothing);
+    expect(find.text(l10n.getHint), findsNothing);
+
+    final closedBoard = find.byType(Chessboard);
+
+    if (closedBoard.evaluate().isNotEmpty) {
+      tester
+          .widget<Chessboard>(closedBoard)
+          .onMove
+          ?.call(NormalMove.fromUci('d2d4'));
+    }
+
+    await tester.pump();
+
+    expect(game.replies, hasLength(1));
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'Daily hint arrow uses black orientation and survives board touch',
+    (tester) async {
+      final game = _HintGame();
+      final l10n = await openGame(tester, _Guest(), game);
+
+      await tester.tap(find.text(l10n.startPuzzle));
+      await tester.pumpAndSettle();
+
+      final arrow = find.byKey(const ValueKey('puzzle-hint-arrow'));
+
+      expect(arrow, findsNothing);
+
+      final board = tester.widget<Chessboard>(find.byType(Chessboard));
+
+      final originalFen = board.controller.fen;
+
+      await tester.tap(find.text(l10n.getHint));
+      await tester.pumpAndSettle();
+
+      expect(arrow, findsOneWidget);
+
+      final dynamic painter = tester.widget<CustomPaint>(arrow).painter;
+
+      expect(painter.from, 'e7');
+      expect(painter.to, 'e5');
+      expect(painter.orientation, Side.black);
+
+      expect(
+        find.ancestor(of: arrow, matching: find.byType(IgnorePointer)),
+        findsWidgets,
+      );
+
+      expect(board.controller.fen, originalFen);
+
+      await tester.tap(find.byType(Chessboard));
+      await tester.pump();
+
+      expect(arrow, findsOneWidget);
+      expect(game.hintMoveIndices, [1]);
+      expect(board.controller.fen, originalFen);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Bonus hint arrow uses white orientation without moving a piece',
+    (tester) async {
+      final game = _BonusGame();
+      final l10n = await openGame(tester, _Member(), game);
+
+      await tester.tap(find.byIcon(Icons.bolt).last);
+      await tester.pumpAndSettle();
+
+      final board = tester.widget<Chessboard>(find.byType(Chessboard));
+
+      final originalFen = board.controller.fen;
+
+      await tester.tap(find.text(l10n.getHint));
+      await tester.pumpAndSettle();
+
+      final arrow = find.byKey(const ValueKey('puzzle-hint-arrow'));
+
+      expect(arrow, findsOneWidget);
+
+      final dynamic painter = tester.widget<CustomPaint>(arrow).painter;
+
+      expect(painter.from, 'e2');
+      expect(painter.to, 'e4');
+      expect(painter.orientation, Side.white);
+
+      expect(game.bonusHintMoveIndices, [0]);
+      expect(board.controller.fen, originalFen);
+      expect(find.text(l10n.hintUsed), findsWidgets);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('Bonus polling closes an idle depleted session', (tester) async {
+    final game = _BonusGame();
+    final l10n = await openGame(tester, _Member(), game);
+
+    await tester.tap(find.byIcon(Icons.bolt).last);
+    await tester.pumpAndSettle();
+
+    final initialRequests = game.bonusStatusRequests;
+
+    game.bonusStatusResponse = BonusPuzzle.fromJson({
+      'isEligible': true,
+      'isCompleted': true,
+      'isExpired': false,
+      'isScoreDepleted': true,
+      'startedAtUtc': '2026-01-01T00:00:00Z',
+      'currentMoveIndex': 0,
+      'wrongMoves': 0,
+      'hintCount': 0,
+      'canUseHint': false,
+      'remainingSeconds': 90,
+      'remainingScore': 0,
+      'score': 0,
+    });
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    expect(game.bonusStatusRequests, greaterThan(initialRequests));
+
+    expect(game.replies, isEmpty);
+    expect(find.text(l10n.scoreDepleted), findsWidgets);
+    expect(find.text(l10n.bonusExpiredTitle), findsNothing);
+
+    final finalRequests = game.bonusStatusRequests;
+
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+
+    expect(game.bonusStatusRequests, finalRequests);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'Daily polling restores server hint without requesting another hint',
+    (tester) async {
+      final game = _HintGame();
+      final l10n = await openGame(tester, _Guest(), game);
+
+      await tester.tap(find.text(l10n.startPuzzle));
+      await tester.pumpAndSettle();
+
+      game.statusResponse = PuzzleSession.fromJson({
+        'sessionId': 1,
+        'puzzleId': 1,
+        'fen': 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        'playedMoves': ['e2e4'],
+        'currentMoveIndex': 1,
+        'wrongMoves': 0,
+        'usedHint': true,
+        'hintCount': 1,
+        'canUseHint': false,
+        'hintFromSquare': 'e7',
+        'hintToSquare': 'e5',
+        'remainingScore': 400,
+        'isScoreDepleted': false,
+      });
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+
+      expect(game.statusRequests, greaterThan(0));
+      expect(game.hintMoveIndices, isEmpty);
+      expect(find.text(l10n.hintUsed), findsWidgets);
+
+      expect(find.byKey(const ValueKey('puzzle-hint-arrow')), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('Daily polling ignores older server progress', (tester) async {
+    final game = _HintGame();
+    final l10n = await openGame(tester, _Guest(), game);
+
+    await tester.tap(find.text(l10n.startPuzzle));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(l10n.getHint));
+    await tester.pumpAndSettle();
+
+    expect(game.hintMoveIndices, [1]);
+
+    game.statusResponse = PuzzleSession.fromJson({
+      'sessionId': 1,
+      'puzzleId': 1,
+      'fen': 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      'playedMoves': ['e2e4'],
+      'currentMoveIndex': 1,
+      'wrongMoves': 0,
+      'usedHint': false,
+      'hintCount': 0,
+      'canUseHint': true,
+      'remainingScore': 900,
+      'isScoreDepleted': false,
+    });
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    expect(game.statusRequests, greaterThan(0));
+    expect(game.hintMoveIndices, [1]);
+    expect(find.text(l10n.hintUsed), findsWidgets);
+
+    expect(find.byKey(const ValueKey('puzzle-hint-arrow')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }

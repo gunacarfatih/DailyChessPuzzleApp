@@ -4,12 +4,25 @@ mixin _PuzzleResultView on _PuzzlePageBase {
   @override
   Widget _buildBonusResultBody() {
     if (_bonusSaveFailed) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(AppLocalizations.of(context).bonusResultSaveFailed),
-        TextButton(onPressed: () => _finishBonusPuzzle(generation: _puzzleGeneration), child: Text(AppLocalizations.of(context).retry)),
-      ]));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(AppLocalizations.of(context).bonusResultSaveFailed),
+            TextButton(
+              onPressed: () =>
+                  _finishBonusPuzzle(generation: _puzzleGeneration),
+              child: Text(AppLocalizations.of(context).retry),
+            ),
+          ],
+        ),
+      );
     }
-    final expired = _isBonusExpired;
+    final depleted = _isBonusScoreDepleted;
+    final expired = _isBonusExpired && !depleted;
+    final resultColor = expired || depleted
+        ? const Color(0xFFE69A91)
+        : _secondary;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(22),
@@ -17,20 +30,28 @@ mixin _PuzzleResultView on _PuzzlePageBase {
         children: [
           const SizedBox(height: 24),
           Icon(
-            expired ? Icons.timer_off : Icons.emoji_events,
+            depleted
+                ? Icons.cancel_outlined
+                : expired
+                ? Icons.timer_off
+                : Icons.emoji_events,
             size: 76,
-            color: expired ? const Color(0xFFE69A91) : _secondary,
+            color: resultColor,
           ),
           const SizedBox(height: 20),
           Text(
-            expired
+            depleted
+                ? AppLocalizations.of(context).scoreDepleted
+                : expired
                 ? AppLocalizations.of(context).bonusExpiredTitle
                 : AppLocalizations.of(context).bonusCompletedTitle,
             style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
           Text(
-            expired
+            depleted
+                ? AppLocalizations.of(context).scoreDepletedDescription
+                : expired
                 ? AppLocalizations.of(context).bonusExpiredDescription
                 : AppLocalizations.of(context).bonusSuccessDescription,
             textAlign: TextAlign.center,
@@ -43,7 +64,7 @@ mixin _PuzzleResultView on _PuzzlePageBase {
             decoration: BoxDecoration(
               color: _surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _secondary.withValues(alpha: 0.25)),
+              border: Border.all(color: resultColor.withValues(alpha: 0.25)),
             ),
             child: Column(
               children: [
@@ -54,11 +75,11 @@ mixin _PuzzleResultView on _PuzzlePageBase {
                 const SizedBox(height: 12),
                 Text(
                   AppFormatters.integer(
-                    (_bonusScore ?? 0).round(),
+                    depleted ? 0 : (_bonusScore ?? 0).round(),
                     Localizations.localeOf(context),
                   ),
-                  style: const TextStyle(
-                    color: _secondary,
+                  style: TextStyle(
+                    color: resultColor,
                     fontSize: 42,
                     fontWeight: FontWeight.bold,
                   ),
@@ -85,7 +106,8 @@ mixin _PuzzleResultView on _PuzzlePageBase {
               label: Text(AppLocalizations.of(context).returnToDailyPuzzle),
             ),
           ),
-          if (_bonusFeedback(AppLocalizations.of(context)).isNotEmpty) ...[
+          if (!depleted &&
+              _bonusFeedback(AppLocalizations.of(context)).isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
               _bonusFeedback(AppLocalizations.of(context)),
@@ -100,6 +122,8 @@ mixin _PuzzleResultView on _PuzzlePageBase {
 
   @override
   Widget _buildResultBody() {
+    final depleted = _isScoreDepleted;
+    final resultColor = depleted ? const Color(0xFFE69A91) : _secondary;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -111,19 +135,25 @@ mixin _PuzzleResultView on _PuzzlePageBase {
               width: 104,
               height: 104,
               decoration: BoxDecoration(
-                color: _secondary.withValues(alpha: 0.15),
+                color: resultColor.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                _isReplay ? Icons.replay_rounded : Icons.emoji_events,
+                depleted
+                    ? Icons.cancel_outlined
+                    : _isReplay
+                    ? Icons.replay_rounded
+                    : Icons.emoji_events,
                 size: 64,
-                color: _secondary,
+                color: resultColor,
               ),
             ),
           ),
           const SizedBox(height: 24),
           Text(
-            _isReplay
+            depleted
+                ? AppLocalizations.of(context).scoreDepleted
+                : _isReplay
                 ? AppLocalizations.of(context).replayCongratulations
                 : AppLocalizations.of(context).greatJob,
             textAlign: TextAlign.center,
@@ -131,7 +161,9 @@ mixin _PuzzleResultView on _PuzzlePageBase {
           ),
           const SizedBox(height: 10),
           Text(
-            _isReplay
+            depleted
+                ? AppLocalizations.of(context).scoreDepletedDescription
+                : _isReplay
                 ? AppLocalizations.of(context).replayResultDescription
                 : AppLocalizations.of(context).dailyPuzzleSuccessDescription,
             textAlign: TextAlign.center,
@@ -174,7 +206,8 @@ mixin _PuzzleResultView on _PuzzlePageBase {
   }
 
   Widget _buildBonusEntryCard() {
-    final alreadyClosed = _isBonusCompleted || _isBonusExpired;
+    final depleted = _isBonusScoreDepleted;
+    final alreadyClosed = _isBonusCompleted || _isBonusExpired || depleted;
     final alreadyStarted = _isBonusStarted && !alreadyClosed;
 
     String description;
@@ -199,7 +232,9 @@ mixin _PuzzleResultView on _PuzzlePageBase {
       child: Column(
         children: [
           Icon(
-            alreadyClosed
+            depleted
+                ? Icons.cancel_outlined
+                : alreadyClosed
                 ? Icons.emoji_events
                 : alreadyStarted
                 ? Icons.timer
@@ -402,16 +437,19 @@ mixin _PuzzleResultView on _PuzzlePageBase {
           _buildStatisticRow(
             icon: Icons.lightbulb_outline,
             label: AppLocalizations.of(context).hintUsage,
-            value: _usedHint
-                ? AppLocalizations.of(context).used
-                : AppLocalizations.of(context).notUsed,
+            value: AppFormatters.integer(
+              _hintCount,
+              Localizations.localeOf(context),
+            ),
           ),
           const Divider(height: 24, color: Colors.white12),
           _buildStatisticRow(
             icon: Icons.check_circle_outline,
             label: AppLocalizations.of(context).puzzleStatus,
-            value: AppLocalizations.of(context).completed,
-            valueColor: _primary,
+            value: _isScoreDepleted
+                ? AppLocalizations.of(context).scoreDepleted
+                : AppLocalizations.of(context).completed,
+            valueColor: _isScoreDepleted ? const Color(0xFFE69A91) : _primary,
           ),
         ],
       ),

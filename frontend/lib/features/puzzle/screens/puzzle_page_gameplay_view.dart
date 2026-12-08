@@ -26,6 +26,10 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
       return Center(child: Text(AppLocalizations.of(context).puzzleNotFound));
     }
 
+    if (_isScoreDepleted) {
+      return _buildResultBody();
+    }
+
     if (!_hasStarted && (_position == null || _controller == null)) {
       return _buildStartOverlay();
     }
@@ -105,9 +109,11 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
       return _buildBonusStartOverlay();
     }
     if (_bonusPosition == null || _controller == null) {
-      return Center(child: _isBonusLoading
-          ? const CircularProgressIndicator(color: _primary)
-          : Text(AppLocalizations.of(context).bonusLoadFailed));
+      return Center(
+        child: _isBonusLoading
+            ? const CircularProgressIndicator(color: _primary)
+            : Text(AppLocalizations.of(context).bonusLoadFailed),
+      );
     }
     return _buildActivePuzzle(bonus: true);
   }
@@ -116,77 +122,121 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
     final l10n = AppLocalizations.of(context);
     final started = bonus ? _isBonusStarted : _hasStarted;
     final side = bonus ? _bonusPlayerSide : _playerSide;
-    final busy = bonus ? _isBonusLoading || _isBonusSubmitting || _isBonusCompleted || _isBonusExpired || _showBonusCompletionAnimation : _isSubmitting;
+    final busy = bonus
+        ? _isBonusLoading ||
+              _isBonusSubmitting ||
+              _isBonusCompleted ||
+              _isBonusExpired ||
+              _showBonusCompletionAnimation
+        : _isSubmitting;
     final panel = _buildGameplayPanel(bonus: bonus);
-    final board = LayoutBuilder(builder: (context, constraints) {
-      final size = min(constraints.maxWidth, constraints.maxHeight);
-      if (size <= 0) return const SizedBox.shrink();
-      return Center(child: SizedBox.square(dimension: size, child: Stack(
-        alignment: Alignment.center, children: [
-        AbsorbPointer(
-          absorbing: busy,
-          child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) {
-              final hint = bonus ? _bonusHintSquare : _hintSquare;
+    final board = LayoutBuilder(
+      builder: (context, constraints) {
+        final size = min(constraints.maxWidth, constraints.maxHeight);
+        if (size <= 0) return const SizedBox.shrink();
+        return Center(
+          child: SizedBox.square(
+            dimension: size,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AbsorbPointer(
+                  absorbing: busy,
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
 
-              if (hint == null) return;
-
-              setState(() {
-                if (bonus) {
-                  _bonusHintSquare = null;
-                  _bonusFeedback = (l10n) => l10n.yourTurnFindMove;
-                } else {
-                  _hintSquare = null;
-                  _feedback = (l10n) => l10n.yourTurnFindMove;
-                }
-              });
-            },
-            child: Chessboard(
-              key: ValueKey(
-                bonus
-                    ? 'bonus-puzzle-$_isBonusStarted'
-                    : 'daily-puzzle-$_hasStarted',
+                    child: Chessboard(
+                      key: ValueKey(
+                        bonus
+                            ? 'bonus-puzzle-$_isBonusStarted'
+                            : 'daily-puzzle-$_hasStarted',
+                      ),
+                      controller: _controller!,
+                      size: size,
+                      orientation: side,
+                      settings: _playingReply
+                          ? const ChessboardSettings()
+                          : const ChessboardSettings(
+                              animationDuration: _playerMoveDuration,
+                            ),
+                      onMove: _onMove,
+                    ),
+                  ),
+                ),
+                _buildHintHighlight(
+                  size,
+                  side,
+                  bonus ? _bonusHintSquare : _hintSquare,
+                  bonus ? _bonusHintToSquare : _hintToSquare,
+                ),
+                _buildWrongMoveHighlight(size, side),
+                _buildCompletionOverlay(
+                  boardSize: size,
+                  visible: bonus
+                      ? _showBonusCompletionAnimation
+                      : _showCompletionAnimation,
+                  title: bonus
+                      ? l10n.bonusPuzzleCompleted
+                      : l10n.puzzleCompleted,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: !started,
+            child: ImageFiltered(
+              enabled: !started,
+              imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth > constraints.maxHeight * 1.35) {
+                      return Row(
+                        children: [
+                          Expanded(child: board),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Center(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox(
+                                  width: constraints.maxWidth / 2 - 5,
+                                  child: panel,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        if (!bonus) _buildPuzzleInfo(),
+                        const SizedBox(height: 6),
+                        Expanded(child: board),
+                        const SizedBox(height: 6),
+                        panel,
+                      ],
+                    );
+                  },
+                ),
               ),
-              controller: _controller!,
-              size: size,
-              orientation: side,
-              settings: _playingReply
-                  ? const ChessboardSettings()
-                  : const ChessboardSettings(animationDuration: _playerMoveDuration),
-              onMove: _onMove,
             ),
           ),
         ),
-        _buildHintHighlight(size, side, bonus ? _bonusHintSquare : _hintSquare),
-        _buildWrongMoveHighlight(size, side),
-        _buildCompletionOverlay(boardSize: size,
-            visible: bonus ? _showBonusCompletionAnimation : _showCompletionAnimation,
-            title: bonus ? l10n.bonusPuzzleCompleted : l10n.puzzleCompleted),
-      ],
-      )));
-    });
-    return Stack(children: [
-      Positioned.fill(child: IgnorePointer(ignoring: !started,
-        child: ImageFiltered(enabled: !started, imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-          child: Padding(padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-            child: LayoutBuilder(builder: (context, constraints) {
-              if (constraints.maxWidth > constraints.maxHeight * 1.35) {
-                return Row(children: [Expanded(child: board), const SizedBox(width: 10),
-                  Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown,
-                      child: SizedBox(width: constraints.maxWidth / 2 - 5, child: panel))))]);
-              }
-              return Column(children: [
-                if (!bonus) _buildPuzzleInfo(),
-                const SizedBox(height: 6), Expanded(child: board), const SizedBox(height: 6),
-                panel,
-              ]);
-            }),
+        if (!started)
+          Positioned.fill(
+            child: bonus ? _buildBonusStartOverlay() : _buildStartOverlay(),
           ),
-        ),
-      )),
-      if (!started) Positioned.fill(child: bonus ? _buildBonusStartOverlay() : _buildStartOverlay()),
-    ]);
+      ],
+    );
   }
 
   Widget _buildGameplayPanel({required bool bonus}) {
@@ -195,72 +245,144 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
     final feedbackKind = bonus ? _bonusFeedbackKind : _feedbackKind;
     final feedback = bonus ? _bonusFeedback : _feedback;
     final feedbackText = feedback(l10n);
-    final hintUsed = bonus ? _bonusHintUsed || (_bonusPuzzle?.usedHint ?? false) : _usedHint;
+    final hintUsed = bonus
+        ? _bonusHintUsed && !_serverCanUseBonusHint
+        : _usedHint && !_serverCanUseHint;
     final wrongVisible = _wrongMoveMessageVisible;
-    final duplicateStatus = feedbackText == l10n.yourTurnFindMove ||
+    final duplicateStatus =
+        feedbackText == l10n.yourTurnFindMove ||
         feedbackText == l10n.correctMoveYourTurn ||
         feedbackText == l10n.waitForOpponent ||
         feedbackText == l10n.checkingMove;
     final message = wrongVisible
         ? (Localizations.localeOf(context).languageCode == 'tr'
-        ? l10n.wrongMove.replaceAll('i', 'İ').toUpperCase()
-        : l10n.wrongMove.toUpperCase())
+              ? l10n.wrongMove.replaceAll('i', 'İ').toUpperCase()
+              : l10n.wrongMove.toUpperCase())
         : hint != null
-        ? l10n.hintMovePiece(hint)
+        ? l10n.hintUsed
         : feedbackKind == _PuzzleFeedbackKind.wrong || duplicateStatus
-        ? '' : feedbackText;
-    final messageColor = wrongVisible ? const Color(0xFFFF5252)
-        : hint != null ? const Color(0xFFFFD369) : Colors.white70;
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      _buildTurnStatus(bonus: bonus),
-      const SizedBox(height: 6),
-      Row(children: [
-        Expanded(child: _clockWidget(() => _buildMiniStatistic(
-            icon: Icons.timer_outlined, label: bonus ? l10n.remainingTime : l10n.time,
-            value: _formatTime(bonus ? _bonusRemainingSeconds : _elapsedSeconds),
-            color: bonus && _bonusRemainingSeconds <= 10 ? const Color(0xFFE69A91) : _primary))),
-        const SizedBox(width: 6),
-        Expanded(child: _buildMiniStatistic(icon: Icons.close_rounded, label: l10n.wrongMove,
-            value: '${bonus ? _bonusWrongMoves : _wrongMoves}', color: const Color(0xFFE69A91))),
-        const SizedBox(width: 6),
-        Expanded(child: SizedBox(height: 64, child: ElevatedButton(
-          onPressed: bonus ? (_canUseBonusHint ? _useBonusHint : null) : (_canUseHint ? _useHint : null),
-          style: ElevatedButton.styleFrom(backgroundColor: _secondary, foregroundColor: _background,
-              disabledBackgroundColor: hintUsed ? const Color(0xFF443B24) : null,
-              disabledForegroundColor: hintUsed ? const Color(0xFFFFD369) : null,
-              side: hintUsed ? const BorderSide(color: _secondary) : null,
-              padding: const EdgeInsets.symmetric(horizontal: 4), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.lightbulb_outline, size: 21),
-            Text(hintUsed ? l10n.hintUsed : l10n.getHint,
-                textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: hintUsed ? FontWeight.bold : FontWeight.normal)),
-          ]),
-        ))),
-      ]),
-      const SizedBox(height: 4),
-      SizedBox(
-        height: 42,
-        child: Semantics(
-          liveRegion: true,
-          child: Center(
-            child: Text(
-              message,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: wrongVisible ? 20 : hint != null ? 15 : 12,
-                fontWeight: wrongVisible || hint != null ? FontWeight.bold : FontWeight.normal,
-                color: messageColor,
+        ? ''
+        : feedbackText;
+    final messageColor = wrongVisible
+        ? const Color(0xFFFF5252)
+        : hint != null
+        ? const Color(0xFFFFD369)
+        : Colors.white70;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildTurnStatus(bonus: bonus),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: _clockWidget(
+                () => _buildMiniStatistic(
+                  icon: Icons.timer_outlined,
+                  label: bonus ? l10n.remainingTime : l10n.time,
+                  value: _formatTime(
+                    bonus ? _bonusRemainingSeconds : _elapsedSeconds,
+                  ),
+                  color: bonus && _bonusRemainingSeconds <= 10
+                      ? const Color(0xFFE69A91)
+                      : _primary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: _buildMiniStatistic(
+                icon: Icons.close_rounded,
+                label: l10n.wrongMove,
+                value: '${bonus ? _bonusWrongMoves : _wrongMoves}',
+                color: const Color(0xFFE69A91),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: SizedBox(
+                height: 64,
+                child: ElevatedButton(
+                  onPressed: bonus
+                      ? (_canUseBonusHint ? _useBonusHint : null)
+                      : (_canUseHint ? _useHint : null),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _secondary,
+                    foregroundColor: _background,
+                    disabledBackgroundColor: hintUsed
+                        ? const Color(0xFF443B24)
+                        : null,
+                    disabledForegroundColor: hintUsed
+                        ? const Color(0xFFFFD369)
+                        : null,
+                    side: hintUsed ? const BorderSide(color: _secondary) : null,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.lightbulb_outline, size: 21),
+                      Text(
+                        hintUsed ? l10n.hintUsed : l10n.getHint,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: hintUsed
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        SizedBox(
+          height: 42,
+          child: Semantics(
+            liveRegion: true,
+            child: Center(
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: wrongVisible
+                      ? 20
+                      : hint != null
+                      ? 15
+                      : 12,
+                  fontWeight: wrongVisible || hint != null
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                  color: messageColor,
+                ),
               ),
             ),
           ),
         ),
-      ),
-      SizedBox(height: 26, child: Center(child: Text(
-          l10n.maximumScoreTip,
-          textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 11, color: _secondary)))),
-    ]);
+        SizedBox(
+          height: 26,
+          child: Center(
+            child: Text(
+              l10n.maximumScoreTip,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: _secondary),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -1,4 +1,5 @@
 import '../widgets/profile_section.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -217,13 +218,13 @@ class ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final leaderboardLoading = context.select<LeaderboardProvider, bool>(
-          (leaderboard) => leaderboard.isLoadingFor(null, period: 'alltime'),
+      (leaderboard) => leaderboard.isLoadingFor(null, period: 'alltime'),
     );
     final summaryLoading = context.select<ProfileProvider, bool>(
-          (profile) => profile.summaryLoading,
+      (profile) => profile.summaryLoading,
     );
     context.select<AuthProvider, (bool, int?, int)>(
-          (auth) => (auth.isLoggedIn, auth.userId, auth.sessionGeneration),
+      (auth) => (auth.isLoggedIn, auth.userId, auth.sessionGeneration),
     );
     final auth = context.read<AuthProvider>();
     final isRefreshing = _isLoading || summaryLoading || leaderboardLoading;
@@ -263,13 +264,13 @@ class ProfilePageState extends State<ProfilePage> {
                 : () => refreshProfile(forceRefresh: true),
             icon: isRefreshing
                 ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Color(0xFFD4AF37),
-              ),
-            )
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFFD4AF37),
+                    ),
+                  )
                 : const Icon(Icons.refresh),
             tooltip: AppLocalizations.of(context).refresh,
           ),
@@ -378,12 +379,10 @@ class ProfilePageState extends State<ProfilePage> {
                         const SizedBox(height: 12),
                         _buildGuestActions(),
                       ],
-                      if (!_isLoggedIn)
-                        const SizedBox(height: 12),
+                      if (!_isLoggedIn) const SizedBox(height: 12),
                       Builder(builder: _buildStatistics),
                       const SizedBox(height: 12),
-                      if (_isLoggedIn)
-                        Builder(builder: _buildStreakSection),
+                      if (_isLoggedIn) Builder(builder: _buildStreakSection),
                       const SizedBox(height: 12),
                       _buildInformationCard(),
                     ],
@@ -458,36 +457,29 @@ class ProfilePageState extends State<ProfilePage> {
 
   Widget _buildProfileHeader(BuildContext context) {
     final displayName = _isLoggedIn
-        ? (_username?.trim().isNotEmpty == true
-        ? _username!
-        : _displayFullName)
+        ? (_username?.trim().isNotEmpty == true ? _username! : _displayFullName)
         : AppLocalizations.of(context).chessPlayer;
 
-    final subtitle = _isLoggedIn
-        ? _displayFullName
-        : _displayClientId;
+    final subtitle = _isLoggedIn ? _displayFullName : _displayClientId;
 
     final emailVerified = context.select<AuthProvider, bool>(
-          (provider) =>
-      provider.isLoggedIn &&
+      (provider) =>
+          provider.isLoggedIn &&
           provider.userId == _userId &&
           provider.emailVerified,
     );
 
-    final summary = _isLoggedIn ? context.watch<ProfileProvider>().summary : null;
+    final summary = _isLoggedIn
+        ? context.watch<ProfileProvider>().summary
+        : null;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: const Color(0xFF26382D),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.white10,
-        ),
+        border: Border.all(color: Colors.white10),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -499,15 +491,10 @@ class ProfilePageState extends State<ProfilePage> {
             decoration: BoxDecoration(
               color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
               shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFFD4AF37),
-                width: 2,
-              ),
+              border: Border.all(color: const Color(0xFFD4AF37), width: 2),
             ),
             child: Icon(
-              emailVerified
-                  ? Icons.verified_user
-                  : Icons.person,
+              emailVerified ? Icons.verified_user : Icons.person,
               size: 28,
               color: const Color(0xFFD4AF37),
             ),
@@ -516,19 +503,13 @@ class ProfilePageState extends State<ProfilePage> {
           Text(
             displayName,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 3),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white60,
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -539,7 +520,10 @@ class ProfilePageState extends State<ProfilePage> {
             children: [
               if (summary != null) ...[
                 ProfileProgressCard(summary: summary).buildRankBadge(context),
-                const SizedBox(height: 14, child: VerticalDivider(width: 1, color: Colors.white24)),
+                const SizedBox(
+                  height: 14,
+                  child: VerticalDivider(width: 1, color: Colors.white24),
+                ),
               ],
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -556,8 +540,8 @@ class ProfilePageState extends State<ProfilePage> {
                     Icon(
                       _isLoggedIn
                           ? (emailVerified
-                          ? Icons.verified
-                          : Icons.person_outline)
+                                ? Icons.verified
+                                : Icons.person_outline)
                           : Icons.workspace_premium,
                       size: 16,
                       color: const Color(0xFFD6B46A),
@@ -701,9 +685,9 @@ class ProfilePageState extends State<ProfilePage> {
     final leaderboardError = leaderboardFailure == null
         ? null
         : ApiErrorLocalizer.message(
-      AppLocalizations.of(context),
-      leaderboardFailure,
-    );
+            AppLocalizations.of(context),
+            leaderboardFailure,
+          );
 
     final entry = _profileData;
 

@@ -2,6 +2,8 @@ class Puzzle {
   final int id;
   final String difficulty;
   final bool isSolved;
+  final bool isScoreDepleted;
+  final bool hasRecordedAttempt;
   final double? previousScore;
   final int? resettableSessionId;
 
@@ -9,6 +11,8 @@ class Puzzle {
     required this.id,
     required this.difficulty,
     required this.isSolved,
+    this.isScoreDepleted = false,
+    this.hasRecordedAttempt = false,
     this.previousScore,
     this.resettableSessionId,
   });
@@ -30,6 +34,14 @@ class Puzzle {
           (json['difficulty'] ?? json['Difficulty'])?.toString() ??
           'Bilinmiyor',
       isSolved: (json['isSolved'] ?? json['IsSolved']) == true,
+      isScoreDepleted:
+          (json['isScoreDepleted'] ?? json['IsScoreDepleted']) == true,
+      hasRecordedAttempt:
+          (json['hasRecordedAttempt'] ??
+              json['HasRecordedAttempt'] ??
+              json['isSolved'] ??
+              json['IsSolved']) ==
+          true,
       previousScore: previousScore,
       resettableSessionId:
           (json['resettableSessionId'] ?? json['ResettableSessionId']) as int?,

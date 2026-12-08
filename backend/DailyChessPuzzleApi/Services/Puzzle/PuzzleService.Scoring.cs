@@ -60,6 +60,7 @@ namespace DailyChessPuzzleApi.Services
                 RequiredPlayerMoves = requiredPlayerMoves,
                 WrongMoves = assignment.WrongMoves,
                 UsedHint = assignment.UsedHint,
+                HintCount = assignment.HintCount,
                 TotalElapsedMilliseconds = elapsed,
                 CompensatedOpponentMoves = assignment.CompensatedOpponentMoves,
                 ServerCompensationMilliseconds = assignment.ServerCompensationMilliseconds,
@@ -91,6 +92,7 @@ namespace DailyChessPuzzleApi.Services
                 RequiredPlayerMoves = requiredPlayerMoves,
                 WrongMoves = session.WrongMoves,
                 UsedHint = session.UsedHint,
+                HintCount = session.HintCount,
                 TotalElapsedMilliseconds = elapsed,
                 CompensatedOpponentMoves = session.CompensatedOpponentMoves,
                 ServerCompensationMilliseconds = session.ServerCompensationMilliseconds,
@@ -103,6 +105,80 @@ namespace DailyChessPuzzleApi.Services
             session.AdjustedElapsedMilliseconds = result.AdjustedElapsedMilliseconds;
             session.CompletedScore = result.Score;
             return result.Score;
+        }
+
+
+        private ScoringResult CalculateActiveGameScore(
+            GameSession game,
+            CachedPuzzle cachedPuzzle,
+            DateTime nowUtc)
+        {
+            var requiredMoves = cachedPuzzle.Moves.Length / 2;
+
+            var elapsedMilliseconds = Math.Max(
+                0L,
+                (long)(nowUtc - game.StartedAtUtc).TotalMilliseconds);
+
+            return _scoringService.Calculate(new ScoringInput
+            {
+                Rating = cachedPuzzle.Rating,
+                RequiredPlayerMoves = requiredMoves,
+                WrongMoves = game.WrongMoves,
+                UsedHint = game.UsedHint,
+                HintCount = game.HintCount,
+                TotalElapsedMilliseconds = elapsedMilliseconds,
+                CompensatedOpponentMoves = game.CompensatedOpponentMoves,
+                ServerCompensationMilliseconds = game.ServerCompensationMilliseconds,
+                IsCompleted = false,
+                IsBonus = game.Type == GameSessionType.Bonus
+            });
+        }
+
+
+        private static DateTime GetScoreEvaluationTime(
+            GameSession game,
+            DateTime nowUtc)
+        {
+            if (game.Type == GameSessionType.Bonus &&
+                game.DeadlineUtc.HasValue &&
+                nowUtc >= game.DeadlineUtc.Value)
+            {
+                return game.DeadlineUtc.Value.AddMilliseconds(-1);
+            }
+
+            return nowUtc;
+        }
+
+        private bool ApplyScoreDepletion(
+            GameSession game,
+            CachedPuzzle puzzle,
+            DateTime nowUtc)
+        {
+            var result = CalculateActiveGameScore(game, puzzle, nowUtc);
+
+            if (!result.IsScoreDepleted)
+                return false;
+
+            game.Status = GameSessionStatus.Expired;
+            game.IsScoreDepleted = true;
+            game.CompletedScore = 0m;
+
+            game.CompletedAtUtc = nowUtc < game.StartedAtUtc
+                ? game.StartedAtUtc
+                : nowUtc;
+
+            game.TotalElapsedMilliseconds =
+                result.TotalElapsedMilliseconds;
+
+            game.AnimationCompensationMilliseconds =
+                result.AnimationCompensationMilliseconds;
+
+            game.AdjustedElapsedMilliseconds =
+                result.AdjustedElapsedMilliseconds;
+
+            game.NextMoveAllowedAtUtc = null;
+
+            return true;
         }
 
     }

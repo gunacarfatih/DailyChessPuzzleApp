@@ -67,6 +67,40 @@ namespace DailyChessPuzzleApi.Controllers
         // Kayıtlı ilk çözüm varsa mevcut oturum devam eder.
         // ---------------------------------------------------------
 
+        // Mevcut günlük oturumun durumunu döndürür.
+        // Yeni oyun oturumu oluşturmaz.
+        [HttpGet("session/{sessionId:int:min(1)}/status")]
+        [EnableRateLimiting("puzzle-read")]
+        public async Task<IActionResult> GetSessionStatus(
+            int sessionId,
+            [FromQuery] string? clientId,
+            CancellationToken cancellationToken)
+        {
+            var identityError = ValidateIdentity(false, out var userId);
+
+            if (identityError != null)
+                return identityError;
+
+            clientId = NormalizeClientId(clientId);
+
+            var clientError = ValidateGuestClientId(userId, clientId)
+                ?? ValidateClientIdLength(clientId);
+
+            if (clientError != null)
+                return clientError;
+
+            var response = await _puzzleService.GetSessionStatusAsync(
+                sessionId,
+                userId,
+                clientId,
+                cancellationToken);
+
+            return Ok(ResponseFactory.Success(
+                HttpContext,
+                "Puzzle session status retrieved successfully.",
+                response));
+        }
+
         [HttpPost("session/start")]
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> StartSession(
@@ -187,7 +221,8 @@ namespace DailyChessPuzzleApi.Controllers
             [FromQuery] int? sessionId,
             [FromQuery] string? clientId,
             CancellationToken cancellationToken,
-            [FromQuery] Guid? operationId = null)
+            [FromQuery] Guid? operationId = null,
+            [FromQuery] int? expectedMoveIndex = null)
         {
             var identityError = ValidateIdentity(false, out var userId);
 
@@ -225,7 +260,8 @@ namespace DailyChessPuzzleApi.Controllers
                 userId,
                 clientId,
                 cancellationToken,
-                operationId);
+                operationId,
+                expectedMoveIndex);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,
@@ -319,7 +355,8 @@ namespace DailyChessPuzzleApi.Controllers
         [EnableRateLimiting("puzzle-write")]
         public async Task<IActionResult> UseBonusHint(
             CancellationToken cancellationToken,
-            [FromQuery] Guid? operationId = null)
+            [FromQuery] Guid? operationId = null,
+            [FromQuery] int? expectedMoveIndex = null)
         {
             var identityError = ValidateIdentity(true, out var userId);
 
@@ -338,7 +375,8 @@ namespace DailyChessPuzzleApi.Controllers
             var response = await _puzzleService.UseBonusHintAsync(
                 userId!.Value,
                 cancellationToken,
-                operationId);
+                operationId,
+                expectedMoveIndex);
 
             return Ok(ResponseFactory.Success(
                 HttpContext,

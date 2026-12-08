@@ -1,4 +1,3 @@
-
 import '../../../core/localization/chess_theme_localizer.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/localization/api_error_localizer.dart';

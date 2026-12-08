@@ -38,6 +38,25 @@ namespace DailyChessPuzzleApi.Services
                    postgres.SqlState == PostgresErrorCodes.UniqueViolation;
         }
 
+        private static string? GetActiveHintMove(
+            CachedPuzzle puzzle,
+            int currentMoveIndex,
+            int? lastHintMoveIndex,
+            bool isClosed)
+        {
+            if (isClosed ||
+                lastHintMoveIndex != currentMoveIndex ||
+                currentMoveIndex < 0 ||
+                currentMoveIndex >= puzzle.Moves.Length)
+            {
+                return null;
+            }
+
+            var move = puzzle.Moves[currentMoveIndex];
+
+            return move.Length >= 4 ? move : null;
+        }
+
         private PuzzleSessionResponse ToSessionResponse(
             PuzzleGameSession session,
             CachedPuzzle cachedPuzzle,
@@ -45,6 +64,14 @@ namespace DailyChessPuzzleApi.Services
             decimal? score = null)
         {
             var moves = cachedPuzzle.Moves;
+
+            var hintMove = GetActiveHintMove(
+                cachedPuzzle,
+                session.CurrentMoveIndex,
+                session.LastHintMoveIndex,
+                session.IsCompleted ||
+                session.IsScoreDepleted ||
+                session.CompletedAtUtc.HasValue);
 
             var playedMoveCount = Math.Clamp(
                 session.CurrentMoveIndex,
@@ -60,11 +87,20 @@ namespace DailyChessPuzzleApi.Services
                 CurrentMoveIndex = session.CurrentMoveIndex,
                 WrongMoves = session.WrongMoves,
                 UsedHint = session.UsedHint,
-                IsSolved = session.IsCompleted,
+                HintCount = Math.Max(session.HintCount, session.UsedHint ? 1 : 0),
+                IsScoreDepleted = session.IsScoreDepleted,
+                CanUseHint = !session.IsCompleted &&
+                    !session.IsScoreDepleted &&
+                    !session.CompletedAtUtc.HasValue &&
+                    session.CurrentMoveIndex < moves.Length &&
+                    session.LastHintMoveIndex != session.CurrentMoveIndex,
+                HintFromSquare = hintMove?[..2],
+                HintToSquare = hintMove?.Substring(2, 2),
+                IsSolved = session.IsCompleted && !session.IsScoreDepleted && session.CompletedAtUtc.HasValue,
                 IsCompleted = session.IsCompleted,
                 StartedAtUtc = session.StartedAtUtc,
-                HintSquare = hintSquare,
-                Score = score
+                HintSquare = hintMove?[..2],
+                Score = session.IsScoreDepleted ? 0m : score
             };
         }
 
@@ -74,6 +110,14 @@ namespace DailyChessPuzzleApi.Services
             string? hintSquare = null)
         {
             var moves = cachedPuzzle.Moves;
+
+            var hintMove = GetActiveHintMove(
+                cachedPuzzle,
+                assignment.CurrentMoveIndex,
+                assignment.LastHintMoveIndex,
+                assignment.IsCompleted ||
+                assignment.IsScoreDepleted ||
+                assignment.CompletedAtUtc.HasValue);
 
             var playedMoveCount = Math.Clamp(
                 assignment.CurrentMoveIndex,
@@ -87,12 +131,21 @@ namespace DailyChessPuzzleApi.Services
                 CurrentMoveIndex = assignment.CurrentMoveIndex,
                 WrongMoves = assignment.WrongMoves,
                 UsedHint = assignment.UsedHint,
-                IsSolved = assignment.CompletedAtUtc.HasValue,
+                HintCount = Math.Max(assignment.HintCount, assignment.UsedHint ? 1 : 0),
+                IsScoreDepleted = assignment.IsScoreDepleted,
+                CanUseHint = !assignment.IsCompleted &&
+                    !assignment.IsScoreDepleted &&
+                    !assignment.CompletedAtUtc.HasValue &&
+                    assignment.CurrentMoveIndex < moves.Length &&
+                    assignment.LastHintMoveIndex != assignment.CurrentMoveIndex,
+                HintFromSquare = hintMove?[..2],
+                HintToSquare = hintMove?.Substring(2, 2),
+                IsSolved = assignment.CompletedAtUtc.HasValue && !assignment.IsScoreDepleted,
                 IsCompleted = assignment.IsCompleted,
                 StartedAtUtc = assignment.StartedAtUtc ?? DateTime.UtcNow,
-                HintSquare = hintSquare,
+                HintSquare = hintMove?[..2],
                 RemainingSeconds = GetBonusRemainingSeconds(assignment),
-                Score = assignment.PuzzleAttempt?.Score
+                Score = assignment.IsScoreDepleted ? 0m : assignment.PuzzleAttempt?.Score
             };
         }
 

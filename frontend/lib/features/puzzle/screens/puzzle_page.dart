@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
+
 import 'dart:ui' show ImageFilter;
 
 import 'package:chessground/chessground.dart';
@@ -83,7 +84,10 @@ class PuzzlePageState extends _PuzzlePageBase
       if (sessionId != null) {
         final clientId = await _clientIdStorage.getClientId();
         if (!_isCurrentGeneration(generation)) return;
-        await _puzzleApiService.resetDailySession(sessionId: sessionId, clientId: clientId);
+        await _puzzleApiService.resetDailySession(
+          sessionId: sessionId,
+          clientId: clientId,
+        );
         if (!_isCurrentGeneration(generation)) return;
       }
       await _loadTodayPuzzle();
@@ -110,6 +114,7 @@ class PuzzlePageState extends _PuzzlePageBase
         _isSubmitting ||
         _hasStarted ||
         _isSolved ||
+        _isScoreDepleted ||
         _isBonusMode) {
       return;
     }
@@ -154,7 +159,9 @@ class PuzzlePageState extends _PuzzlePageBase
 
   @override
   Widget build(BuildContext context) {
-    context.select<AuthProvider, (int, int?, bool)>((auth) => (auth.sessionGeneration, auth.userId, auth.isLoggedIn));
+    context.select<AuthProvider, (int, int?, bool)>(
+      (auth) => (auth.sessionGeneration, auth.userId, auth.isLoggedIn),
+    );
 
     if (!_isCurrentGeneration(_puzzleGeneration)) {
       return Scaffold(
@@ -173,12 +180,12 @@ class PuzzlePageState extends _PuzzlePageBase
         ),
         leading: _isBonusMode
             ? IconButton(
-          onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
-              ? null
-              : _returnToDailyPuzzle,
-          icon: const Icon(Icons.arrow_back),
-          tooltip: AppLocalizations.of(context).returnToDailyPuzzle,
-        )
+                onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
+                    ? null
+                    : _returnToDailyPuzzle,
+                icon: const Icon(Icons.arrow_back),
+                tooltip: AppLocalizations.of(context).returnToDailyPuzzle,
+              )
             : null,
         actions: [
           if (_canResetDaily)
@@ -193,7 +200,6 @@ class PuzzlePageState extends _PuzzlePageBase
       body: _buildBody(),
     );
   }
-
 }
 
 void _debugLog(Object? message) {

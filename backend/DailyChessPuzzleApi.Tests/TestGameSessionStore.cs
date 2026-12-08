@@ -61,5 +61,46 @@ internal static class TestGameSessionStore
             await redis.StringSetAsync(GameSessionRedisKeys.Unfinalized(Prefix(schema), session.Type, session.Id), json);
     }
 
+
+    public static async Task SetDailyTimingAsync(
+        ApplicationDbContext context,
+        int sessionId,
+        DateTime startedAt)
+    {
+        var schema = new NpgsqlConnectionStringBuilder(
+            context.Database.GetConnectionString()).SearchPath!;
+
+        var session = await Create(schema)
+            .GetAsync(GameSessionType.Daily, sessionId)
+            ?? throw new InvalidOperationException(
+                "The test must start the daily session first.");
+
+        if (session.Status != GameSessionStatus.Active)
+            throw new InvalidOperationException(
+                "The session must be active.");
+
+        session.StartedAtUtc = startedAt;
+        session.CompensatedOpponentMoves = 0;
+        session.ServerCompensationMilliseconds = 0;
+        session.AnimationCompensationMilliseconds = null;
+        session.AdjustedElapsedMilliseconds = null;
+        session.NextMoveAllowedAtUtc = null;
+
+        var json = JsonSerializer.Serialize(
+            session,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            {
+                IgnoreReadOnlyProperties = true
+            });
+
+        var redis = Connection.Value.GetDatabase();
+
+        var key = GameSessionRedisKeys.Session(
+            Prefix(schema), session.Type, session.Id);
+
+        await redis.StringSetAsync(
+            key, json, Expiration.KeepTtl);
+    }
+
     private static string Prefix(string schema) => $"dcp_test:game:{schema}";
 }

@@ -21,6 +21,7 @@ extension _LeaderboardLoader on LeaderboardPageState {
       forceRefresh: forceRefresh,
     );
   }
+
   // API yanıtından seçili dönemin verisini alır.
   LeaderboardPeriod? _getSelectedLeaderboard(LeaderboardResponse? leaderboard) {
     if (leaderboard == null) return null;

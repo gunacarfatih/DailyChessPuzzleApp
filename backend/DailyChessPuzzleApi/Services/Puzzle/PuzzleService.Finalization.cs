@@ -61,6 +61,7 @@ namespace DailyChessPuzzleApi.Services
                         Score = assignment.PuzzleAttempt.Score,
                         Seconds = assignment.PuzzleAttempt.Seconds,
                         IsCompleted = true,
+                        IsScoreDepleted = assignment.PuzzleAttempt.IsScoreDepleted,
                         Message = "Bonus sonucu daha önce kaydedilmiş."
                     };
                 }
@@ -74,6 +75,7 @@ namespace DailyChessPuzzleApi.Services
                         Score = 0,
                         Seconds = BonusDurationSeconds,
                         IsCompleted = true,
+                        IsScoreDepleted = assignment.IsScoreDepleted,
                         Message = "Bonus süresi doldu."
                     };
                 }
@@ -104,13 +106,14 @@ namespace DailyChessPuzzleApi.Services
                         Score = 0,
                         Seconds = BonusDurationSeconds,
                         IsCompleted = true,
+                        IsScoreDepleted = assignment.IsScoreDepleted,
                         Message = "Bonus süresi doldu."
                     };
                 }
 
                 var result = CalculateBonusScore(assignment, cachedPuzzle, assignment.CompletedAtUtc.Value, true);
 
-                if (!result.IsSuccessful)
+                if (!result.IsSuccessful && !assignment.IsScoreDepleted)
                 {
                     assignment.IsCompleted = true;
                     await _context.SaveChangesAsync(cancellationToken);
@@ -121,13 +124,14 @@ namespace DailyChessPuzzleApi.Services
                         Score = 0m,
                         Seconds = BonusDurationSeconds,
                         IsCompleted = true,
+                        IsScoreDepleted = assignment.IsScoreDepleted,
                         Message = "Bonus süresi doldu."
                     };
                 }
 
                 var seconds = (int)Math.Min(BonusDurationSeconds,
                     Math.Ceiling(result.TotalElapsedMilliseconds / 1000m));
-                decimal score = result.Score;
+                decimal score = assignment.IsScoreDepleted ? 0m : result.Score;
 
                 var userExists = await _context.Users
                     .AnyAsync(
@@ -147,6 +151,8 @@ namespace DailyChessPuzzleApi.Services
                     Seconds = seconds,
                     WrongMoves = assignment.WrongMoves,
                     UsedHint = assignment.UsedHint,
+                    HintCount = assignment.HintCount,
+                    IsScoreDepleted = assignment.IsScoreDepleted,
                     Score = score,
                     CountryCode = countryCode,
                     PlayedOn = today,
@@ -161,10 +167,13 @@ namespace DailyChessPuzzleApi.Services
                     .Where(x => x.Id == assignment.PuzzleId)
                     .Select(x => x.Rating)
                     .FirstAsync(cancellationToken);
-                await ProfileProgression.AwardAsync(
-                    _context, userId, attempt, "bonus",
-                    ProfileProgression.DifficultyBonus(bonusRating),
-                    assignment.WrongMoves, assignment.UsedHint, cancellationToken);
+                if (score > 0m && !attempt.IsScoreDepleted)
+                {
+                    await ProfileProgression.AwardAsync(
+                        _context, userId, attempt, "bonus",
+                        ProfileProgression.DifficultyBonus(bonusRating),
+                        assignment.WrongMoves, assignment.UsedHint, cancellationToken);
+                }
 
                 assignment.PuzzleAttemptId = attempt.Id;
                 assignment.IsCompleted = true;
@@ -192,7 +201,10 @@ namespace DailyChessPuzzleApi.Services
                     Score = score,
                     Seconds = seconds,
                     IsCompleted = true,
-                    Message = "Bonus puanınız kaydedildi."
+                    IsScoreDepleted = assignment.IsScoreDepleted,
+                    Message = assignment.IsScoreDepleted
+                        ? "Bonus puanınız tükendi."
+                        : "Bonus puanınız kaydedildi."
                 };
             }
             catch
@@ -272,6 +284,8 @@ namespace DailyChessPuzzleApi.Services
                 Seconds = seconds,
                 WrongMoves = session.WrongMoves,
                 UsedHint = session.UsedHint,
+                HintCount = session.HintCount,
+                IsScoreDepleted = session.IsScoreDepleted,
                 Score = score,
                 CountryCode = countryCode,
                 PlayedOn = today,
@@ -290,10 +304,13 @@ namespace DailyChessPuzzleApi.Services
                     .Where(x => x.Id == session.PuzzleId)
                     .Select(x => x.Rating)
                     .FirstAsync(cancellationToken);
-                await ProfileProgression.AwardAsync(
-                    _context, session.UserId.Value, attempt, "daily",
-                    ProfileProgression.DifficultyBonus(rating),
-                    session.WrongMoves, session.UsedHint, cancellationToken);
+                if (score > 0m && !attempt.IsScoreDepleted)
+                {
+                    await ProfileProgression.AwardAsync(
+                        _context, session.UserId.Value, attempt, "daily",
+                        ProfileProgression.DifficultyBonus(rating),
+                        session.WrongMoves, session.UsedHint, cancellationToken);
+                }
                 await CreateLeaderboardOutboxEntriesAsync(
                     attempt.Id,
                     session.UserId.Value,

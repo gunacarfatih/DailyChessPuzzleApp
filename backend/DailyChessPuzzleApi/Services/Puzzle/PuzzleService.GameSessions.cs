@@ -45,7 +45,14 @@ public partial class PuzzleService
                     return; // Start retires this orphan before allocating a new ID.
                 if (game.Status == GameSessionStatus.Active)
                 {
-                    game.Status = GameSessionStatus.Expired;
+                    var puzzle = await GetCachedPuzzleAsync(
+                        game.PuzzleId, cancellationToken);
+
+                    if (!ApplyScoreDepletion(
+                        game, puzzle, DateTime.UtcNow))
+                    {
+                        game.Status = GameSessionStatus.Expired;
+                    }
                     var update = await _sessions.TryUpdateAsync(game, game.Version);
                     if (update != GameSessionUpdateResult.Success)
                         continue;
@@ -65,6 +72,86 @@ public partial class PuzzleService
         }
     }
 
+    public async Task<PuzzleSessionResponse> GetSessionStatusAsync(
+        int sessionId,
+        int? userId,
+        string? clientId,
+        CancellationToken cancellationToken = default)
+    {
+        clientId = NormalizeClientId(clientId);
+
+        if (!userId.HasValue && clientId == null)
+            throw new ArgumentException("CLIENT_ID_REQUIRED");
+
+        try
+        {
+            for (var retry = 0; retry < 8; retry++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var game = await _sessions.GetAsync(
+                    GameSessionType.Daily, sessionId);
+
+                if (game == null ||
+                    game.UserId != userId ||
+                    (userId == null && game.ClientId != clientId))
+                {
+                    throw new AppException(404, "SESSION_NOT_FOUND");
+                }
+
+                var puzzle = await GetCachedPuzzleAsync(
+                    game.PuzzleId, cancellationToken);
+
+                if (game.Status == GameSessionStatus.Active)
+                {
+                    var now = DateTime.UtcNow;
+
+                    if (ApplyScoreDepletion(game, puzzle, now))
+                    {
+                        var update = await _sessions.TryUpdateAsync(
+                            game, game.Version);
+
+                        if (update is GameSessionUpdateResult.VersionConflict
+                            or GameSessionUpdateResult.InvalidStatus)
+                        {
+                            continue;
+                        }
+
+                        if (update != GameSessionUpdateResult.Success)
+                            throw new AppException(503, "GAME_SESSION_UNAVAILABLE");
+                    }
+                }
+
+                if (game.IsSolved || game.IsScoreDepleted)
+                {
+                    if (!game.IsFinalized)
+                        await PersistDailyGameAsync(game, cancellationToken);
+                }
+                else if (game.Status != GameSessionStatus.Active)
+                {
+                    throw new AppException(404, "SESSION_NOT_FOUND");
+                }
+
+                var response = ToGameResponse(game, puzzle);
+
+                response.RemainingScore =
+                    game.Status == GameSessionStatus.Active
+                        ? CalculateActiveGameScore(
+                            game, puzzle, DateTime.UtcNow).RemainingScore
+                        : game.CompletedScore;
+
+                return response;
+            }
+
+            throw new AppException(409, "SESSION_VERSION_CONFLICT");
+        }
+        catch (Exception ex) when (
+            ex is RedisException or RedisTimeoutException)
+        {
+            throw new AppException(503, "GAME_SESSION_UNAVAILABLE");
+        }
+    }
+
     private static GameSessionOperation MakeMove(PuzzleMoveRequest request) => new()
     {
         OperationId = request.OperationId ?? Guid.NewGuid(),
@@ -73,10 +160,11 @@ public partial class PuzzleService
         ExpectedMoveIndex = request.ExpectedMoveIndex
     };
 
-    private static GameSessionOperation MakeHint(Guid? operationId) => new()
+    private static GameSessionOperation MakeHint(Guid? operationId, int? expectedMoveIndex = null) => new()
     {
         OperationId = operationId ?? Guid.NewGuid(),
-        Type = GameSessionOperationType.Hint
+        Type = GameSessionOperationType.Hint,
+        ExpectedMoveIndex = expectedMoveIndex
     };
 
     private async Task<PuzzleSessionResponse> PlayAsync(
@@ -101,22 +189,46 @@ public partial class PuzzleService
                 if (game == null || game.UserId != userId || (userId == null && game.ClientId != clientId))
                     throw new AppException(404, "SESSION_NOT_FOUND");
 
-                if (type == GameSessionType.Daily && !game.IsSolved && game.Status != GameSessionStatus.Active)
-                    throw new AppException(404, "SESSION_NOT_FOUND");
+                var record = await _sessions.GetOperationAsync(
+                    type, sessionId, operation.OperationId,
+                    userId, clientId);
 
-                var record = await _sessions.GetOperationAsync(type, sessionId, operation.OperationId, userId, clientId);
                 if (record != null)
                 {
                     var replay = ReadReplay(record, fingerprint);
-                    if (type == GameSessionType.Daily && replay.IsSolved && !game.IsFinalized)
+
+                    var latest = await _sessions.GetAsync(
+                        type, sessionId);
+
+                    if (latest == null)
+                        throw new AppException(
+                            503, "GAME_SESSION_UNAVAILABLE");
+
+                    if (!latest.IsFinalized)
                     {
-                        // The replay can be newer than the session snapshot read above.
-                        var solved = game.IsSolved ? game : await _sessions.GetAsync(type, sessionId);
-                        if (solved == null)
-                            throw new AppException(503, "GAME_SESSION_UNAVAILABLE");
-                        await PersistDailyGameAsync(solved, cancellationToken);
+                        if (type == GameSessionType.Daily &&
+                            (latest.IsSolved || latest.IsScoreDepleted))
+                        {
+                            await PersistDailyGameAsync(
+                                latest, cancellationToken);
+                        }
+                        else if (type == GameSessionType.Bonus &&
+                                 latest.IsScoreDepleted)
+                        {
+                            await PersistBonusGameAsync(
+                                latest, cancellationToken);
+                        }
                     }
+
                     return replay;
+                }
+
+                if (type == GameSessionType.Daily &&
+                    !game.IsSolved &&
+                    !game.IsScoreDepleted &&
+                    game.Status != GameSessionStatus.Active)
+                {
+                    throw new AppException(404, "SESSION_NOT_FOUND");
                 }
 
                 var puzzle = await GetCachedPuzzleAsync(game.PuzzleId, cancellationToken);
@@ -124,14 +236,50 @@ public partial class PuzzleService
 
                 if (game.Status != GameSessionStatus.Active)
                 {
+                    if (type == GameSessionType.Bonus &&
+                        game.IsScoreDepleted)
+                    {
+                        if (!game.IsFinalized)
+                            await PersistBonusGameAsync(
+                                game, cancellationToken);
+
+                        return ToGameResponse(game, puzzle);
+                    }
+
                     if (type == GameSessionType.Bonus)
                         throw new AppException(409, game.IsSolved
                             ? hint && !game.IsFinalized ? "BONUS_ALREADY_SOLVED" : "BONUS_ALREADY_COMPLETED"
                             : "BONUS_TIME_EXPIRED");
 
-                    if (game.IsSolved && !game.IsFinalized)
+                    if ((game.IsSolved || game.IsScoreDepleted) && !game.IsFinalized)
                         await PersistDailyGameAsync(game, cancellationToken);
                     return ToGameResponse(game, puzzle);
+                }
+
+
+
+                if (ApplyScoreDepletion(
+                    game, puzzle,
+                    GetScoreEvaluationTime(game, receivedAt)))
+                {
+                    var depletionUpdate = await _sessions.TryUpdateAsync(
+                        game, game.Version);
+
+                    if (depletionUpdate == GameSessionUpdateResult.Success)
+                    {
+                        if (type == GameSessionType.Daily)
+                            await PersistDailyGameAsync(game, cancellationToken);
+                        else
+                            await PersistBonusGameAsync(game, cancellationToken);
+
+                        return ToGameResponse(game, puzzle);
+                    }
+
+                    if (depletionUpdate is GameSessionUpdateResult.VersionConflict
+                        or GameSessionUpdateResult.InvalidStatus)
+                        continue;
+
+                    throw new AppException(503, "GAME_SESSION_UNAVAILABLE");
                 }
 
                 if (type == GameSessionType.Bonus && receivedAt >= game.DeadlineUtc)
@@ -142,6 +290,12 @@ public partial class PuzzleService
                         throw new AppException(409, "BONUS_TIME_EXPIRED");
                     }
                     continue;
+                }
+
+                if (hint &&
+                    operation.ExpectedMoveIndex != game.CurrentMoveIndex)
+                {
+                    throw new AppException(409, "INVALID_MOVE_INDEX");
                 }
 
                 string? hintSquare = null;
@@ -157,9 +311,18 @@ public partial class PuzzleService
                     var processingStarted = Stopwatch.GetTimestamp();
                     if (hint)
                     {
+                        if (!game.CanUseHint)
+                            throw new AppException(409, "HINT_ALREADY_USED");
+
                         var expected = puzzle.Moves[game.CurrentMoveIndex];
-                        if (expected.Length >= 4)
-                            hintSquare = expected[..2];
+
+                        if (expected.Length < 4)
+                            throw new AppException(500, "PUZZLE_MOVES_INVALID");
+
+                        hintSquare = expected[..2];
+
+                        game.HintCount++;
+                        game.LastHintMoveIndex = game.CurrentMoveIndex;
                         game.UsedHint = true;
                     }
                     else if (!_moveValidator.IsCorrectMove(puzzle.Moves, game.CurrentMoveIndex, operation.Move!))
@@ -196,14 +359,30 @@ public partial class PuzzleService
                     }
                 }
 
+                if (ApplyScoreDepletion(game, puzzle, receivedAt))
+                {
+                    hintSquare = null;
+                }
+
                 var response = ToGameResponse(game, puzzle, hintSquare);
                 var update = await _sessions.TryApplyOperationAsync(game, game.Version, operation,
                     JsonSerializer.Serialize(response, GameResponseJson));
                 switch (update.Result)
                 {
                     case GameSessionUpdateResult.Success:
-                        if (type == GameSessionType.Daily && game.IsSolved)
-                            await PersistDailyGameAsync(game, cancellationToken);
+                        if (type == GameSessionType.Daily &&
+                            (game.IsSolved || game.IsScoreDepleted))
+                        {
+                            await PersistDailyGameAsync(
+                                game, cancellationToken);
+                        }
+                        else if (type == GameSessionType.Bonus &&
+                                 game.IsScoreDepleted)
+                        {
+                            await PersistBonusGameAsync(
+                                game, cancellationToken);
+                        }
+
                         return response;
                     case GameSessionUpdateResult.AlreadyProcessed:
                         // Reload the authoritative session so a solving replay also retries finalization.
@@ -239,8 +418,13 @@ public partial class PuzzleService
             ?? throw new AppException(500, "SESSION_RESPONSE_INVALID");
     }
 
-    private PuzzleSessionResponse ToGameResponse(GameSession game, CachedPuzzle puzzle, string? hint = null)
+    private PuzzleSessionResponse ToGameResponse(
+        GameSession game,
+        CachedPuzzle puzzle,
+        string? hint = null)
     {
+        PuzzleSessionResponse response;
+
         if (game.Type == GameSessionType.Daily)
         {
             var session = new PuzzleGameSession
@@ -249,14 +433,51 @@ public partial class PuzzleService
                 PuzzleId = game.PuzzleId,
                 StartedAtUtc = game.StartedAtUtc
             };
+
             ApplyDailyProgress(session, game);
-            return ToSessionResponse(session, puzzle, hint, game.CompletedScore);
+
+            response = ToSessionResponse(
+                session, puzzle, hint, game.CompletedScore);
+        }
+        else
+        {
+            var assignment = new BonusPuzzleAssignment
+            {
+                PuzzleId = game.PuzzleId
+            };
+
+            ApplyBonusProgress(assignment, game);
+
+            assignment.IsCompleted =
+                game.IsFinalized || game.IsScoreDepleted;
+
+            response = ToBonusSessionResponse(
+                assignment, puzzle, hint);
         }
 
-        var assignment = new BonusPuzzleAssignment { PuzzleId = game.PuzzleId };
-        ApplyBonusProgress(assignment, game);
-        assignment.IsCompleted = game.IsFinalized;
-        return ToBonusSessionResponse(assignment, puzzle, hint);
+        response.CanUseHint = game.CanUseHint &&
+            !game.IsScoreDepleted &&
+            game.CurrentMoveIndex < puzzle.Moves.Length;
+
+        response.RemainingScore = game.IsScoreDepleted
+            ? 0m
+            : game.Status == GameSessionStatus.Active
+                ? CalculateActiveGameScore(
+                    game, puzzle, DateTime.UtcNow).RemainingScore
+                : game.CompletedScore;
+
+        if (game.IsScoreDepleted)
+        {
+            response.Score = 0m;
+            response.IsSolved = false;
+            response.IsCompleted = true;
+            response.CanUseHint = false;
+            response.HintSquare = null;
+            response.HintFromSquare = null;
+            response.HintToSquare = null;
+        }
+
+        return response;
     }
 
     private async Task<GameSession> FindBonusGameAsync(int userId, CancellationToken cancellationToken) =>
@@ -290,21 +511,104 @@ public partial class PuzzleService
         return game;
     }
 
-    private async Task<BonusPuzzleResponse> ReadBonusAsync(BonusPuzzleAssignment assignment, CachedPuzzle puzzle)
+    private async Task<BonusPuzzleResponse> ReadBonusAsync(
+        BonusPuzzleAssignment assignment,
+        CachedPuzzle puzzle,
+        CancellationToken cancellationToken = default)
     {
         if (assignment.IsCompleted || assignment.StartedAtUtc == null)
             return CreateBonusResponse(assignment, puzzle);
 
-        var game = await _sessions.GetAsync(GameSessionType.Bonus, assignment.Id);
-        if (game == null || game.UserId != assignment.UserId)
-            throw new AppException(409, "SESSION_NOT_FOUND");
+        for (var retry = 0; retry < 8; retry++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
 
-        // Overlay Redis progress on a detached response model.
-        var view = new BonusPuzzleAssignment { PuzzleId = assignment.PuzzleId };
-        ApplyBonusProgress(view, game);
-        await _sessions.RememberBonusSessionAsync(game);
-        return CreateBonusResponse(view, puzzle);
+            var game = await _sessions.GetAsync(
+                GameSessionType.Bonus, assignment.Id);
+
+            if (game == null ||
+                game.UserId != assignment.UserId ||
+                game.PuzzleId != assignment.PuzzleId ||
+                game.PuzzleDate != assignment.PuzzleDate)
+            {
+                throw new AppException(409, "SESSION_NOT_FOUND");
+            }
+
+            var now = DateTime.UtcNow;
+            decimal? remainingScore = null;
+
+            if (game.Status == GameSessionStatus.Active)
+            {
+                var scoreTime = game.DeadlineUtc.HasValue &&
+                    now >= game.DeadlineUtc.Value
+                    ? game.DeadlineUtc.Value.AddMilliseconds(-1)
+                    : now;
+
+                if (ApplyScoreDepletion(game, puzzle, scoreTime))
+                {
+                    var update = await _sessions.TryUpdateAsync(
+                        game, game.Version);
+
+                    if (update is GameSessionUpdateResult.VersionConflict
+                        or GameSessionUpdateResult.InvalidStatus)
+                    {
+                        continue;
+                    }
+
+                    if (update != GameSessionUpdateResult.Success)
+                        throw new AppException(
+                            503, "GAME_SESSION_UNAVAILABLE");
+                }
+                else if (game.DeadlineUtc.HasValue &&
+                         now >= game.DeadlineUtc.Value)
+                {
+                    if (!await ExpireBonusAsync(game))
+                        continue;
+                }
+                else
+                {
+                    remainingScore = CalculateActiveGameScore(
+                        game, puzzle, now).RemainingScore;
+                }
+            }
+
+            var view = new BonusPuzzleAssignment
+            {
+                PuzzleId = assignment.PuzzleId
+            };
+
+            ApplyBonusProgress(view, game);
+
+            if (game.Status != GameSessionStatus.Active)
+            {
+                var result = await PersistBonusGameAsync(
+                    game, cancellationToken);
+
+                view.IsCompleted = true;
+
+                var completedResponse = CreateBonusResponse(view, puzzle);
+
+                completedResponse.Score = result.Score;
+                completedResponse.RemainingScore = result.Score;
+                completedResponse.CanUseHint = false;
+                completedResponse.IsExpired =
+                    !game.IsSolved && !game.IsScoreDepleted;
+
+                return completedResponse;
+            }
+
+            await _sessions.RememberBonusSessionAsync(game);
+
+            var response = CreateBonusResponse(view, puzzle);
+
+            response.RemainingScore = remainingScore;
+
+            return response;
+        }
+
+        throw new AppException(409, "SESSION_VERSION_CONFLICT");
     }
+
 
     private async Task<bool> ExpireBonusAsync(GameSession game)
     {
@@ -320,21 +624,64 @@ public partial class PuzzleService
         };
     }
 
-    internal async Task RecoverGameAsync(GameSession game, CancellationToken cancellationToken)
+    internal async Task RecoverGameAsync(
+        GameSession game,
+        CancellationToken cancellationToken)
     {
         try
         {
+            if (game.Status == GameSessionStatus.Active)
+            {
+                var now = DateTime.UtcNow;
+
+                var puzzle = await GetCachedPuzzleAsync(
+                    game.PuzzleId, cancellationToken);
+
+                if (ApplyScoreDepletion(
+                    game, puzzle,
+                    GetScoreEvaluationTime(game, now)))
+                {
+                    var update = await _sessions.TryUpdateAsync(
+                        game, game.Version);
+
+                    if (update != GameSessionUpdateResult.Success)
+                        return;
+                }
+                else if (game.Type == GameSessionType.Bonus &&
+                         now >= game.DeadlineUtc)
+                {
+                    if (!await ExpireBonusAsync(game))
+                        return;
+                }
+                else
+                {
+                    return;
+                }
+            }
+
             if (game.Type == GameSessionType.Daily)
-                await PersistDailyGameAsync(game, cancellationToken);
-            else if (!game.IsSolved || game.Status == GameSessionStatus.PendingFinalization || DateTime.UtcNow >= game.DeadlineUtc)
-                await PersistBonusGameAsync(game, cancellationToken);
+            {
+                await PersistDailyGameAsync(
+                    game, cancellationToken);
+            }
+            else if (game.IsScoreDepleted ||
+                     !game.IsSolved ||
+                     game.Status == GameSessionStatus.PendingFinalization ||
+                     DateTime.UtcNow >= game.DeadlineUtc)
+            {
+                await PersistBonusGameAsync(
+                    game, cancellationToken);
+            }
         }
-        catch (AppException exception) when (exception.ErrorCode == "INVALID_ACCESS_TOKEN")
+        catch (AppException exception)
+            when (exception.ErrorCode == "INVALID_ACCESS_TOKEN")
         {
-            // The lock query confirms that the account no longer exists.
-            var current = await _sessions.GetAsync(game.Type, game.Id);
+            var current = await _sessions.GetAsync(
+                game.Type, game.Id);
+
             if (current != null)
-                await MarkFinalizedAsync(await BeginFinalizationAsync(current));
+                await MarkFinalizedAsync(
+                    await BeginFinalizationAsync(current));
         }
     }
 
@@ -389,11 +736,11 @@ public partial class PuzzleService
                     throw new AppException(409, "SESSION_CONFLICT");
 
                 ApplyDailyProgress(session, game);
-                if (game.IsSolved)
+                if (game.IsSolved || game.IsScoreDepleted)
                 {
                     var puzzle = await GetCachedPuzzleAsync(session.PuzzleId, cancellationToken);
                     (_, outboxCreated) = await FinalizeDailySessionAsync(session, puzzle, session.PuzzleDate, cancellationToken);
-                    if (outboxCreated && session.UserId.HasValue && session.WrongMoves == 0 && !session.UsedHint)
+                    if (outboxCreated && !session.IsScoreDepleted && session.CompletedScore > 0m && session.UserId.HasValue && session.WrongMoves == 0 && !session.UsedHint)
                         await TryCreateBonusAssignmentAsync(session.UserId.Value, session.PuzzleId, session.PuzzleDate, cancellationToken);
                 }
                 else
@@ -424,8 +771,11 @@ public partial class PuzzleService
         session.CurrentMoveIndex = game.CurrentMoveIndex;
         session.WrongMoves = game.WrongMoves;
         session.UsedHint = game.UsedHint;
+        session.HintCount = game.HintCount;
+        session.IsScoreDepleted = game.IsScoreDepleted;
+        session.LastHintMoveIndex = game.LastHintMoveIndex;
         session.CompletedAtUtc = game.CompletedAtUtc;
-        session.IsCompleted = game.IsSolved;
+        session.IsCompleted = game.IsSolved || game.IsScoreDepleted;
         session.CompensatedOpponentMoves = game.CompensatedOpponentMoves;
         session.ServerCompensationMilliseconds = game.ServerCompensationMilliseconds;
         session.NextMoveAllowedAtUtc = game.NextMoveAllowedAtUtc;
@@ -442,6 +792,9 @@ public partial class PuzzleService
         assignment.CurrentMoveIndex = game.CurrentMoveIndex;
         assignment.WrongMoves = game.WrongMoves;
         assignment.UsedHint = game.UsedHint;
+        assignment.HintCount = game.HintCount;
+        assignment.IsScoreDepleted = game.IsScoreDepleted;
+        assignment.LastHintMoveIndex = game.LastHintMoveIndex;
         assignment.CompletedAtUtc = game.CompletedAtUtc;
         assignment.CompensatedOpponentMoves = game.CompensatedOpponentMoves;
         assignment.ServerCompensationMilliseconds = game.ServerCompensationMilliseconds;

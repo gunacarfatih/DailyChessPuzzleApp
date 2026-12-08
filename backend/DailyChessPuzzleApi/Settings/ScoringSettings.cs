@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.Settings
 {
     public class ScoringSettings
@@ -8,14 +8,7 @@ namespace DailyChessPuzzleApi.Settings
         // Temel puan sınırları.
         public decimal MaximumScore { get; set; } = 1000m;
 
-        public decimal MinimumSuccessfulScore { get; set; } = 100m;
-
-        // Ceza sınırları.
-        public decimal MaximumTimePenalty { get; set; } = 300m;
-
-        public decimal MaximumWrongMovePenalty { get; set; } = 400m;
-
-        public decimal HintPenalty { get; set; } = 200m;
+        public decimal MinimumSuccessfulScore { get; set; } = 0m;
 
         // Referans süre hesaplaması.
         public decimal BaseReferenceTimeSeconds { get; set; } = 20m;
@@ -33,6 +26,10 @@ namespace DailyChessPuzzleApi.Settings
         public decimal TimePenaltyCoefficient { get; set; } = 150m;
 
         public decimal WrongMovePenaltyCoefficient { get; set; } = 50m;
+
+        public decimal HintPenaltyCoefficient { get; set; } = 75m;
+
+        public decimal HintRatioPenaltyCoefficient { get; set; } = 500m;
 
         // Rakip hamlesi animasyon telafisi.
         public int OpponentAnimationCompensationMilliseconds

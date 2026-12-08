@@ -3931,6 +3931,18 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Çok fazla hatalı şifre girdiniz. Hesap silme işlemi 30 dakika süreyle kilitlendi. Lütfen daha sonra tekrar deneyin.'**
   String get accountDeletionPasswordLocked;
+
+  /// No description provided for @scoreDepleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Puanın tükendi!'**
+  String get scoreDepleted;
+
+  /// No description provided for @scoreDepletedDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Puanın sıfıra ulaştığı için bu oturum sona erdi.'**
+  String get scoreDepletedDescription;
 }
 
 class _AppLocalizationsDelegate

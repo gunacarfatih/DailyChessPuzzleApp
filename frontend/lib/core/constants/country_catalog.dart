@@ -1,4 +1,3 @@
-
 class CountryCatalog {
   CountryCatalog._();
 
@@ -36,11 +35,9 @@ class CountryCatalog {
   );
 
   // Hızlı ülke kodu doğrulaması için Set.
-  static final Set<String> _validCodes =
-  Set<String>.unmodifiable(codes);
+  static final Set<String> _validCodes = Set<String>.unmodifiable(codes);
 
-  static final RegExp _countryCodePattern =
-  RegExp(r'^[A-Za-z]{2}$');
+  static final RegExp _countryCodePattern = RegExp(r'^[A-Za-z]{2}$');
 
   // Desteklenen toplam ülke sayısı.
   static int get count => codes.length;
@@ -51,16 +48,13 @@ class CountryCatalog {
 
     final trimmed = countryCode.trim();
 
-    if (trimmed.length != 2 ||
-        !_countryCodePattern.hasMatch(trimmed)) {
+    if (trimmed.length != 2 || !_countryCodePattern.hasMatch(trimmed)) {
       return null;
     }
 
     final normalized = trimmed.toUpperCase();
 
-    return _validCodes.contains(normalized)
-        ? normalized
-        : null;
+    return _validCodes.contains(normalized) ? normalized : null;
   }
 
   // Ülke kodunun geçerli olup olmadığını kontrol eder.
@@ -78,9 +72,7 @@ class CountryCatalog {
     const asciiA = 0x41;
 
     return String.fromCharCodes(
-      normalized.codeUnits.map(
-            (code) => regionalIndicatorA + code - asciiA,
-      ),
+      normalized.codeUnits.map((code) => regionalIndicatorA + code - asciiA),
     );
   }
 }

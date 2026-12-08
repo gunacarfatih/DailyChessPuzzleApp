@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.Extensions.Options;
 
 namespace DailyChessPuzzleApi.Settings
@@ -19,51 +19,20 @@ namespace DailyChessPuzzleApi.Settings
                     "MaximumScore must be greater than zero.");
             }
 
-            if (options.MinimumSuccessfulScore <= 0 ||
-                options.MinimumSuccessfulScore > options.MaximumScore)
+            if (options.MinimumSuccessfulScore != 0)
             {
                 errors.Add(
-                    "MinimumSuccessfulScore must be positive " +
-                    "and cannot exceed MaximumScore.");
+                    "MinimumSuccessfulScore must be zero.");
             }
 
-            // 2. Ceza değerleri.
-            if (options.MaximumTimePenalty < 0)
-            {
-                errors.Add(
-                    "MaximumTimePenalty cannot be negative.");
-            }
-
-            if (options.MaximumWrongMovePenalty < 0)
-            {
-                errors.Add(
-                    "MaximumWrongMovePenalty cannot be negative.");
-            }
-
-            if (options.HintPenalty < 0)
-            {
-                errors.Add(
-                    "HintPenalty cannot be negative.");
-            }
-
-            if (options.MaximumTimePenalty +
-                options.MaximumWrongMovePenalty +
-                options.HintPenalty >
-                options.MaximumScore - options.MinimumSuccessfulScore)
-            {
-                errors.Add(
-                    "Total maximum penalties cannot exceed " +
-                    "the difference between maximum and minimum score.");
-            }
-
-            // 3. Referans süre.
+            // 2. Referans süre.
             if (options.BaseReferenceTimeSeconds <= 0)
             {
                 errors.Add(
                     "BaseReferenceTimeSeconds must be positive.");
             }
 
-            // 4. Rating sınırları.
+            // 3. Rating sınırları.
             if (options.MinimumRating < 0)
             {
                 errors.Add(
@@ -97,7 +66,7 @@ namespace DailyChessPuzzleApi.Settings
                     "rating factor at the minimum rating.");
             }
 
-            // 5. Ceza katsayıları.
+            // 4. Ceza katsayıları.
             if (options.TimePenaltyCoefficient <= 0)
             {
                 errors.Add(
@@ -110,14 +79,26 @@ namespace DailyChessPuzzleApi.Settings
                     "WrongMovePenaltyCoefficient must be positive.");
             }
 
-            // 6. Animasyon telafisi.
+            if (options.HintPenaltyCoefficient <= 0)
+            {
+                errors.Add(
+                    "HintPenaltyCoefficient must be positive.");
+            }
+
+            if (options.HintRatioPenaltyCoefficient <= 0)
+            {
+                errors.Add(
+                    "HintRatioPenaltyCoefficient must be positive.");
+            }
+
+            // 5. Animasyon telafisi.
             if (options.OpponentAnimationCompensationMilliseconds < 0)
             {
                 errors.Add(
                     "Animation compensation cannot be negative.");
             }
 
-            // 7. Sunucu işlem süresi telafisi.
+            // 6. Sunucu işlem süresi telafisi.
             if (options.MaximumServerCompensationPerRequestMilliseconds < 0)
             {
                 errors.Add(
@@ -138,14 +119,14 @@ namespace DailyChessPuzzleApi.Settings
                     "per-session compensation.");
             }
 
-            // 8. Bonus süre sınırı.
+            // 7. Bonus süre sınırı.
             if (options.BonusTimeLimitSeconds <= 0)
             {
                 errors.Add(
                     "BonusTimeLimitSeconds must be positive.");
             }
 
-            // 9. Puan hassasiyeti.
+            // 8. Puan hassasiyeti.
             if (options.ScoreDecimalPlaces != 4)
             {
                 errors.Add(

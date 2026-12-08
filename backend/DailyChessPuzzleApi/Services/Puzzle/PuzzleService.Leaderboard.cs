@@ -137,7 +137,7 @@ namespace DailyChessPuzzleApi.Services
                 .Select(group => new
                 {
                     TotalScore = group.Sum(a => a.Score),
-                    SolvedCount = group.Count()
+                    SolvedCount = group.Count(x => !x.IsScoreDepleted && x.Score > 0m)
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 

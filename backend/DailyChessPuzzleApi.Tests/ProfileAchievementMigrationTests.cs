@@ -215,14 +215,32 @@ public sealed class ProfileAchievementMigrationTests
         var puzzle = new Puzzle { LichessPuzzleId = Guid.NewGuid().ToString("N"), Fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", Moves = "e2e4 e7e5", Rating = rating, Popularity = 100, Themes = "opening", IsActive = true };
         context.Puzzles.Add(puzzle);
         await context.SaveChangesAsync();
-        var attempt = new PuzzleAttempt { PuzzleId = puzzle.Id, UserId = user, ClientId = user is null ? "migration-guest" : null, PlayedOn = DateOnly.FromDateTime(Epoch.AddDays(playedDay)), SubmittedAtUtc = Epoch.AddDays(eventDay), Seconds = 10, WrongMoves = wrong, UsedHint = hint, Score = 500m };
-        context.PuzzleAttempts.Add(attempt);
-        await context.SaveChangesAsync();
+        var playedOn =
+            DateOnly.FromDateTime(Epoch.AddDays(playedDay));
+
+        var submittedAtUtc = Epoch.AddDays(eventDay);
+
+        var attemptId = await HistoricalAttemptSeeder.AddAsync(
+            db,
+            puzzle.Id,
+            user,
+            user is null ? "migration-guest" : null,
+            playedOn,
+            submittedAtUtc,
+            wrongMoves: wrong,
+            usedHint: hint);
+
         if (bonus)
         {
-            context.BonusPuzzleAssignments.Add(new BonusPuzzleAssignment { UserId = user!.Value, PuzzleId = puzzle.Id, PuzzleDate = attempt.PlayedOn, PuzzleAttemptId = attempt.Id, IsCompleted = true, StartedAtUtc = attempt.SubmittedAtUtc.AddSeconds(-10), CompletedAtUtc = attempt.SubmittedAtUtc, CreatedAtUtc = attempt.SubmittedAtUtc });
-            await context.SaveChangesAsync();
+            await HistoricalAttemptSeeder.AddBonusAsync(
+                db,
+                user!.Value,
+                puzzle.Id,
+                attemptId,
+                playedOn,
+                submittedAtUtc);
         }
-        return attempt.Id;
+
+        return attemptId;
     }
 }

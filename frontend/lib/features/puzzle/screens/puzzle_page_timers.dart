@@ -9,7 +9,7 @@ mixin _PuzzleTimers on _PuzzlePageBase {
 
     if (!_isCurrentGeneration(generation)) return;
 
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!_isCurrentGeneration(generation) || _isSolved || !_hasStarted) {
         return;
       }
@@ -19,7 +19,132 @@ mixin _PuzzleTimers on _PuzzlePageBase {
               .clamp(0, 86400)
               .toInt();
       _clockTick.value++;
+
+      if (timer.tick % 5 == 0) {
+        unawaited(_checkDailySessionStatus(generation));
+      }
     });
+  }
+
+  Future<void> _checkDailySessionStatus(int generation) async {
+    final sessionId = _sessionId;
+    final moveIndex = _nextMoveIndex;
+    final wrongMoves = _wrongMoves;
+    final hintCount = _hintCount;
+
+    if (!_isCurrentGeneration(generation) ||
+        sessionId == null ||
+        !_hasStarted ||
+        _isSolved ||
+        _isScoreDepleted ||
+        _isBonusMode ||
+        _isSubmitting ||
+        _playingReply ||
+        _isDailyStatusChecking) {
+      return;
+    }
+
+    _isDailyStatusChecking = true;
+
+    try {
+      final clientId = await _clientIdStorage.getClientId();
+
+      if (!_isCurrentGeneration(generation)) return;
+
+      final response = await _puzzleApiService.getSessionStatus(
+        sessionId: sessionId,
+        clientId: clientId,
+      );
+
+      if (!_isCurrentGeneration(generation) ||
+          _sessionId != sessionId ||
+          !_hasStarted ||
+          _isSubmitting ||
+          _playingReply ||
+          _isBonusMode ||
+          _isSolved ||
+          _isScoreDepleted ||
+          _nextMoveIndex != moveIndex ||
+          _wrongMoves != wrongMoves ||
+          _hintCount != hintCount) {
+        return;
+      }
+
+      if (!response.success || response.data == null) return;
+
+      final data = response.data!;
+
+      if (data.sessionId != sessionId ||
+          data.currentMoveIndex < moveIndex ||
+          data.wrongMoves < wrongMoves ||
+          data.hintCount < hintCount) {
+        return;
+      }
+
+      final fen = data.fen;
+
+      if (data.currentMoveIndex != moveIndex) {
+        if (fen == null || fen.isEmpty) return;
+
+        final position = _buildPositionFromPlayedMoves(fen, data.playedMoves);
+
+        _position = position;
+        _startingPosition = _positionAfterFirstMove(fen, data.playedMoves);
+        _lastMove = _lastPlayedMove(data.playedMoves);
+
+        _controller?.updatePosition(
+          _buildGame(position),
+          animate: false,
+          resetPremove: true,
+        );
+      }
+
+      setState(() {
+        _nextMoveIndex = data.currentMoveIndex;
+        _wrongMoves = data.wrongMoves;
+        _hintCount = data.hintCount;
+        _usedHint = data.usedHint;
+        _serverCanUseHint = data.canUseHint;
+        _hintSquare = data.hintFromSquare;
+        _hintToSquare = data.hintToSquare;
+      });
+
+      if (data.isScoreDepleted) {
+        _applyDailyScoreDepletion();
+        return;
+      }
+
+      if (data.isCompleted || data.isSolved) {
+        _stopTimer();
+
+        setState(() {
+          _isSolved = data.isSolved;
+          _hasSubmitted = true;
+          _hasStarted = false;
+          _sessionScore = data.score;
+          _serverCanUseHint = false;
+          _hintSquare = null;
+          _hintToSquare = null;
+
+          if (_isAuthenticated && !_isReplay) {
+            _acceptedScore = data.score;
+          }
+
+          _feedbackKind = _PuzzleFeedbackKind.info;
+          _feedback = (l10n) => l10n.sessionAlreadyCompleted;
+        });
+
+        if (_isAuthenticated && !_isReplay) {
+          unawaited(_refreshLeaderboardSafely(generation: generation));
+          unawaited(_refreshProfileSafely(generation: generation));
+          unawaited(_loadBonusStatus());
+        }
+      }
+    } catch (error) {
+      _debugLog('Daily session status error: $error');
+    } finally {
+      _isDailyStatusChecking = false;
+    }
   }
 
   @override
@@ -37,35 +162,30 @@ mixin _PuzzleTimers on _PuzzlePageBase {
 
     if (!_isCurrentGeneration(generation)) return;
 
-    _bonusTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+    _bonusTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!_isCurrentGeneration(generation) ||
+          !_isBonusMode ||
           !_isBonusStarted ||
           _isBonusCompleted ||
-          _isBonusExpired) {
+          _isBonusExpired ||
+          _isBonusScoreDepleted) {
+        timer.cancel();
         return;
       }
 
-      if (_bonusRemainingSeconds <= 1) {
-        // Let the in-flight response settle before reconciling expiry.
-        if (_isBonusLoading) {
-          _bonusRemainingSeconds = 0;
-          _clockTick.value++;
-          return;
-        }
-        _bonusTimer?.cancel();
+      if (_bonusRemainingSeconds > 0) {
+        _bonusRemainingSeconds--;
+        _clockTick.value++;
+      }
 
-        setState(() {
-          _bonusRemainingSeconds = 0;
-          _bonusFeedbackKind = _PuzzleFeedbackKind.info;
-          _bonusFeedback = (l10n) => l10n.bonusExpirationChecking;
-        });
-
-        _checkBonusExpiration();
+      if (_bonusRemainingSeconds == 0) {
+        unawaited(_checkBonusSessionStatus(generation));
         return;
       }
 
-      _bonusRemainingSeconds--;
-      _clockTick.value++;
+      if (timer.tick % 5 == 0) {
+        unawaited(_checkBonusSessionStatus(generation));
+      }
     });
   }
 
@@ -73,59 +193,5 @@ mixin _PuzzleTimers on _PuzzlePageBase {
   void _stopBonusTimer() {
     _bonusTimer?.cancel();
     _bonusTimer = null;
-  }
-
-  Future<void> _checkBonusExpiration() async {
-    if (!mounted || !_isAuthenticated || !_isBonusMode) {
-      return;
-    }
-
-    final generation = _puzzleGeneration;
-
-    if (!_isCurrentGeneration(generation)) return;
-
-    try {
-      final response = await _puzzleApiService.getBonusPuzzle();
-
-      if (!_isCurrentGeneration(generation)) return;
-
-      if (!response.success || response.data == null) {
-        setState(() {
-          _bonusFeedbackKind = _PuzzleFeedbackKind.info;
-          _bonusFeedback = (l10n) => l10n.bonusExpirationUnconfirmed;
-        });
-        return;
-      }
-
-      if (_isBonusSubmitting ||
-          _showBonusCompletionAnimation ||
-          _isBonusCompleted) {
-        return;
-      }
-
-      final bonus = response.data!;
-
-      setState(() {
-        _bonusPuzzle = bonus;
-        _bonusHintUsed = bonus.usedHint;
-        _isBonusExpired = bonus.isExpired;
-        _isBonusCompleted = bonus.isCompleted;
-        _bonusRemainingSeconds = bonus.remainingSeconds ?? 0;
-        _bonusScore = bonus.score;
-
-        _bonusFeedbackKind = _PuzzleFeedbackKind.info;
-        _bonusFeedback = (l10n) => bonus.isExpired
-            ? l10n.bonusTimeExpired
-            : bonus.isCompleted
-            ? l10n.bonusPuzzleCompleted
-            : l10n.bonusStatusChecked;
-      });
-
-      if (bonus.isExpired || bonus.isCompleted) {
-        _stopBonusTimer();
-      }
-    } catch (error) {
-      _debugLog('Bonus süre kontrol hatası: $error');
-    }
   }
 }
