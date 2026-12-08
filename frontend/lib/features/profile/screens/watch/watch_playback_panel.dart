@@ -34,13 +34,15 @@ mixin _WatchPlaybackPanel on _ProfileWatchBase {
                 ),
               ),
 
-              Text(
-                '$_index / ${_moves.length}',
+              Flexible(
+                child: Text(
+                  '$_index / ${_moves.length}',
 
-                style: const TextStyle(
-                  color: AppTheme.textSecondaryColor,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                  style: const TextStyle(
+                    color: AppTheme.textSecondaryColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -269,13 +271,15 @@ mixin _WatchPlaybackPanel on _ProfileWatchBase {
 
             const SizedBox(width: AppTheme.spacingSm),
 
-            Text(
-              _l10n.playbackSpeed,
+            Expanded(
+              child: Text(
+                _l10n.playbackSpeed,
 
-              style: const TextStyle(
-                color: AppTheme.textSecondaryColor,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+                style: const TextStyle(
+                  color: AppTheme.textSecondaryColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],

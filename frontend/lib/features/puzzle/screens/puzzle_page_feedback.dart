@@ -149,19 +149,12 @@ mixin _PuzzleFeedback on _PuzzlePageBase {
                 children: [
                   Text(
                     side == Side.white ? l10n.playingWhite : l10n.playingBlack,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),
                   ),
-                  Text(
-                    status,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: _primary),
-                  ),
+                  Text(status, style: TextStyle(fontSize: 12, color: _primary)),
                 ],
               ),
             ),

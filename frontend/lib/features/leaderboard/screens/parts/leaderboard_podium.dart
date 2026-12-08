@@ -12,6 +12,25 @@ extension _LeaderboardPodium on LeaderboardPageState {
     final second = entries.where((e) => e.rank == 2).firstOrNull;
     final third = entries.where((e) => e.rank == 3).firstOrNull;
 
+    if (MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(13) >= 19.5) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (first != null)
+            _buildPodiumItem(first, 1, leaderboard.currentUser),
+          if (second != null) ...[
+            const SizedBox(height: 16),
+            _buildPodiumItem(second, 2, leaderboard.currentUser),
+          ],
+          if (third != null) ...[
+            const SizedBox(height: 16),
+            _buildPodiumItem(third, 3, leaderboard.currentUser),
+          ],
+        ],
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -123,6 +142,7 @@ extension _LeaderboardPodium on LeaderboardPageState {
             [entry.totalScore.round()],
             Localizations.localeOf(context),
           ),
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: isFirst ? 13 : 11,
             fontWeight: FontWeight.bold,

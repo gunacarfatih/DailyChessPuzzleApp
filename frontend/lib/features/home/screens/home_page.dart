@@ -249,22 +249,24 @@ class HomePageState extends State<HomePage> {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _green.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _l10n.dailyPuzzle,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: _green,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _green.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      _l10n.dailyPuzzle,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: _green,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1,
+                      ),
                     ),
                   ),
                 ),
@@ -273,59 +275,85 @@ class HomePageState extends State<HomePage> {
               ],
             ),
             const SizedBox(height: 22),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _l10n.findYourMove,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textScale =
+                    MediaQuery.textScalerOf(context).scale(14) / 14;
+
+                final useVerticalLayout =
+                    constraints.maxWidth < 240 ||
+                    constraints.maxWidth / textScale < 240;
+
+                final textContent = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _l10n.findYourMove,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      _l10n.dailyPuzzleDescription,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton(
+                      onPressed: widget.onOpenPuzzle,
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
                         ),
                       ),
-                      const SizedBox(height: 9),
-                      Text(
-                        _l10n.dailyPuzzleDescription,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.white70,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: widget.onOpenPuzzle,
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 12,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
                               _l10n.startPuzzle,
+                              textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const SizedBox(width: 7),
-                            const Icon(Icons.arrow_forward_rounded, size: 17),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 7),
+                          const Icon(Icons.arrow_forward_rounded, size: 17),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+
+                if (useVerticalLayout) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      textContent,
+                      const SizedBox(height: 20),
+                      const Center(
+                        child: SizedBox(width: 144, child: _ChessDecoration()),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Expanded(flex: 2, child: _ChessDecoration()),
-              ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(flex: 3, child: textContent),
+                    const SizedBox(width: 8),
+                    const Expanded(flex: 2, child: _ChessDecoration()),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -397,26 +425,41 @@ class HomePageState extends State<HomePage> {
       solvedValue = _formatNumber(summary.solved);
     }
 
-    return Row(
-      children: [
-        Expanded(
-          child: _buildStatisticCard(
-            icon: Icons.stars_rounded,
-            title: _l10n.totalScore,
-            value: scoreValue,
-            color: _gold,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+        final scoreCard = _buildStatisticCard(
+          icon: Icons.stars_rounded,
+          title: _l10n.totalScore,
+          value: scoreValue,
+          color: _gold,
+        );
+        final solvedCard = _buildStatisticCard(
+          icon: Icons.extension_rounded,
+          title: _l10n.solvedPuzzles,
+          value: solvedValue,
+          color: _green,
+        );
+
+        if (constraints.maxWidth / textScale < 280) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [scoreCard, const SizedBox(height: 12), solvedCard],
+          );
+        }
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: scoreCard),
+              const SizedBox(width: 12),
+              Expanded(child: solvedCard),
+            ],
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildStatisticCard(
-            icon: Icons.extension_rounded,
-            title: _l10n.solvedPuzzles,
-            value: solvedValue,
-            color: _green,
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
@@ -534,23 +577,28 @@ class HomePageState extends State<HomePage> {
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${_formatNumber(summary.xp)} XP',
-                    style: const TextStyle(
-                      color: _gold,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${_formatNumber(summary.xp)} XP',
+                      style: const TextStyle(
+                        color: _gold,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _l10n.totalExperience,
-                    style: const TextStyle(color: Colors.white54, fontSize: 10),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      _l10n.totalExperience,
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -569,12 +617,14 @@ class HomePageState extends State<HomePage> {
                   style: const TextStyle(color: Colors.white60, fontSize: 11),
                 ),
               ),
-              Text(
-                _formatPercent(progress),
-                style: const TextStyle(
-                  color: _gold,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+              Flexible(
+                child: Text(
+                  _formatPercent(progress),
+                  style: const TextStyle(
+                    color: _gold,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],
@@ -603,34 +653,50 @@ class HomePageState extends State<HomePage> {
           const Divider(color: Colors.white10),
           const SizedBox(height: 9),
 
-          Row(
-            children: [
-              Expanded(
-                child: _buildProgressMetric(
-                  icon: Icons.local_fire_department_rounded,
-                  color: const Color(0xFFFFA45B),
-                  value: AppFormatters.formatNumbersInText(
-                    _l10n.streakDays(summary.currentStreak),
-                    [summary.currentStreak],
-                    Localizations.localeOf(context),
-                  ),
-                  title: _l10n.currentStreak,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+
+              final currentStreak = _buildProgressMetric(
+                icon: Icons.local_fire_department_rounded,
+                color: const Color(0xFFFFA45B),
+                value: AppFormatters.formatNumbersInText(
+                  _l10n.streakDays(summary.currentStreak),
+                  [summary.currentStreak],
+                  Localizations.localeOf(context),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildProgressMetric(
-                  icon: Icons.emoji_events_rounded,
-                  color: _gold,
-                  value: AppFormatters.formatNumbersInText(
-                    _l10n.streakDays(summary.bestStreak),
-                    [summary.bestStreak],
-                    Localizations.localeOf(context),
-                  ),
-                  title: _l10n.bestStreak,
+                title: _l10n.currentStreak,
+              );
+              final bestStreak = _buildProgressMetric(
+                icon: Icons.emoji_events_rounded,
+                color: _gold,
+                value: AppFormatters.formatNumbersInText(
+                  _l10n.streakDays(summary.bestStreak),
+                  [summary.bestStreak],
+                  Localizations.localeOf(context),
                 ),
-              ),
-            ],
+                title: _l10n.bestStreak,
+              );
+
+              if (constraints.maxWidth / textScale < 260) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    currentStreak,
+                    const SizedBox(height: 16),
+                    bestStreak,
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: currentStreak),
+                  const SizedBox(width: 12),
+                  Expanded(child: bestStreak),
+                ],
+              );
+            },
           ),
 
           if (profile.summaryLoading || profile.summaryError != null) ...[
@@ -921,14 +987,18 @@ class _ChessDecoration extends StatelessWidget {
 
     final isWhite = piece == '♙' || piece == '♘';
 
-    return Text(
-      piece,
-      style: TextStyle(
-        fontSize: 30,
-        color: isWhite ? Colors.white : const Color(0xFF17231C),
-        shadows: const [
-          Shadow(color: Colors.black26, blurRadius: 3, offset: Offset(1, 2)),
-        ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        piece,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontSize: 30,
+          color: isWhite ? Colors.white : const Color(0xFF17231C),
+          shadows: const [
+            Shadow(color: Colors.black26, blurRadius: 3, offset: Offset(1, 2)),
+          ],
+        ),
       ),
     );
   }

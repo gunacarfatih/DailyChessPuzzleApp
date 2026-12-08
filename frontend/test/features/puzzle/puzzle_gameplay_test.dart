@@ -250,6 +250,90 @@ class _BonusGame extends _Game {
 }
 
 void main() {
+  // RESPONSIVE_TEST_MATRIX
+  for (final (size, scale) in <(Size, double)>[
+    (const Size(320, 640), 1.0),
+    (const Size(360, 800), 1.5),
+    (const Size(390, 844), 2.0),
+    (const Size(844, 390), 1.0),
+    (const Size(800, 1024), 1.0),
+  ]) {
+    testWidgets('Responsive layout ${size.width}x${size.height} scale=$scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      SharedPreferences.setMockInitialValues({'client_id': 'responsive-test'});
+
+      final game = _Game();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => _Guest(),
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MultiProvider(
+              providers: [
+                ChangeNotifierProvider<LeaderboardProvider>(
+                  create: (_) => _TestLeaderboardProvider(),
+                ),
+                ChangeNotifierProvider<ProfileProvider>(
+                  create: (_) => _TestProfileProvider(),
+                ),
+              ],
+              child: PuzzlePage(puzzleApiService: game),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final l10n = AppLocalizations.of(tester.element(find.byType(PuzzlePage)));
+
+      expect(tester.takeException(), isNull);
+
+      final start = find.text(l10n.startPuzzle);
+
+      expect(start, findsOneWidget);
+      await tester.ensureVisible(start);
+      await tester.tap(start);
+      await tester.pumpAndSettle();
+
+      final board = find.byType(Chessboard);
+
+      expect(board, findsOneWidget);
+
+      final boardSize = tester.getSize(board);
+
+      expect(boardSize.width, greaterThan(0));
+      expect(boardSize.width, lessThanOrEqualTo(size.width));
+
+      expect(boardSize.width, closeTo(boardSize.height, 1));
+
+      expect(tester.takeException(), isNull);
+
+      final hint = find.text(l10n.getHint);
+
+      expect(hint, findsOneWidget);
+      await tester.ensureVisible(hint);
+      await tester.pump();
+
+      expect(hint.hitTestable(), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   Future<AppLocalizations> openGame(
     WidgetTester tester,
     AuthProvider account,

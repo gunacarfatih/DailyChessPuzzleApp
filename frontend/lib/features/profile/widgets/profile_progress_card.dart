@@ -81,12 +81,14 @@ class ProfileProgressCard extends StatelessWidget {
       children: [
         Icon(style.icon, color: style.color, size: 18),
         const SizedBox(width: 5),
-        Text(
-          _localizedRank(context),
-          style: TextStyle(
-            color: style.color,
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
+        Flexible(
+          child: Text(
+            _localizedRank(context),
+            style: TextStyle(
+              color: style.color,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
           ),
         ),
       ],

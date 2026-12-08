@@ -27,6 +27,69 @@ class _Account extends AuthProvider {
 }
 
 void main() {
+  // RESPONSIVE_TEST_MATRIX
+  for (final (size, scale) in <(Size, double)>[
+    (const Size(320, 640), 1.0),
+    (const Size(360, 800), 1.5),
+    (const Size(390, 844), 2.0),
+    (const Size(844, 390), 1.0),
+    (const Size(800, 1024), 1.0),
+  ]) {
+    testWidgets('Responsive layout ${size.width}x${size.height} scale=$scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final account = _Account();
+      addTearDown(account.dispose);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: account),
+            ChangeNotifierProvider(create: (_) => LocaleProvider()),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: SettingsPage(
+              userId: 1,
+              sessionGeneration: account.sessionGeneration,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(SettingsPage)),
+      );
+
+      final security = find.text(l10n.accountSecurity);
+
+      await tester.ensureVisible(security);
+      await tester.tap(security);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.linkGoogleAccount), findsOneWidget);
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'Link action follows verification and guest state on the open route',
     (tester) async {

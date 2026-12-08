@@ -330,38 +330,57 @@ class ProfilePageState extends State<ProfilePage> {
                   horizontal: 16,
                   vertical: 8,
                 ),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    expandedInsets: EdgeInsets.zero,
-                    segments: [
-                      ButtonSegment(
-                        value: 0,
-                        label: Text(
-                          l10n.statistics,
-                          textAlign: TextAlign.center,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final scale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+
+                    final scrollable =
+                        constraints.maxWidth < 340 || scale >= 1.5;
+
+                    final tabs = SegmentedButton<int>(
+                      showSelectedIcon: false,
+                      expandedInsets: EdgeInsets.zero,
+                      segments: [
+                        ButtonSegment(
+                          value: 0,
+                          label: Text(
+                            l10n.statistics,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                      ButtonSegment(
-                        value: 1,
-                        label: Text(
-                          l10n.achievements,
-                          textAlign: TextAlign.center,
+                        ButtonSegment(
+                          value: 1,
+                          label: Text(
+                            l10n.achievements,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                      ButtonSegment(
-                        value: 2,
-                        label: Text(
-                          l10n.puzzleHistory,
-                          textAlign: TextAlign.center,
+                        ButtonSegment(
+                          value: 2,
+                          label: Text(
+                            l10n.puzzleHistory,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
-                      ),
-                    ],
-                    selected: {tab},
-                    onSelectionChanged: (value) =>
-                        setState(() => _selectedTab = value.first),
-                  ),
+                      ],
+                      selected: {tab},
+                      onSelectionChanged: (value) =>
+                          setState(() => _selectedTab = value.first),
+                    );
+
+                    if (scrollable) {
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(
+                          width: constraints.maxWidth * scale.clamp(1.4, 2.5),
+                          child: tabs,
+                        ),
+                      );
+                    }
+
+                    return SizedBox(width: double.infinity, child: tabs);
+                  },
                 ),
               ),
             Expanded(
@@ -547,14 +566,16 @@ class ProfilePageState extends State<ProfilePage> {
                       color: const Color(0xFFD6B46A),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      _isLoggedIn
-                          ? AppLocalizations.of(context).registeredPlayer
-                          : AppLocalizations.of(context).guestPlayer,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFFB7D7A8),
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        _isLoggedIn
+                            ? AppLocalizations.of(context).registeredPlayer
+                            : AppLocalizations.of(context).guestPlayer,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFFB7D7A8),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -604,8 +625,8 @@ class ProfilePageState extends State<ProfilePage> {
             ),
           ),
           const SizedBox(height: 18),
-          SizedBox(
-            height: 48,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: ElevatedButton.icon(
               onPressed: _openLoginPage,
               icon: const Icon(Icons.login),
@@ -613,8 +634,8 @@ class ProfilePageState extends State<ProfilePage> {
             ),
           ),
           const SizedBox(height: 10),
-          SizedBox(
-            height: 48,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: OutlinedButton.icon(
               onPressed: _openRegisterPage,
               icon: const Icon(Icons.person_add_alt_1),

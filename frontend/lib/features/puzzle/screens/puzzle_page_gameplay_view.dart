@@ -204,8 +204,7 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
+                              child: SingleChildScrollView(
                                 child: SizedBox(
                                   width: constraints.maxWidth / 2 - 5,
                                   child: panel,
@@ -216,6 +215,25 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
                         ],
                       );
                     }
+                    if (MediaQuery.textScalerOf(context).scale(13) >= 19.5 ||
+                        constraints.maxHeight < 420) {
+                      return SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            if (!bonus) _buildPuzzleInfo(),
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              width: constraints.maxWidth,
+                              height: constraints.maxWidth,
+                              child: board,
+                            ),
+                            const SizedBox(height: 6),
+                            panel,
+                          ],
+                        ),
+                      );
+                    }
+
                     return Column(
                       children: [
                         if (!bonus) _buildPuzzleInfo(),
@@ -300,8 +318,8 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: SizedBox(
-                height: 64,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
                 child: ElevatedButton(
                   onPressed: bonus
                       ? (_canUseBonusHint ? _useBonusHint : null)
@@ -328,8 +346,6 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
                       Text(
                         hintUsed ? l10n.hintUsed : l10n.getHint,
                         textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: hintUsed
@@ -345,16 +361,16 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
           ],
         ),
         const SizedBox(height: 4),
-        SizedBox(
-          height: 42,
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: MediaQuery.textScalerOf(context).scale(42),
+          ),
           child: Semantics(
             liveRegion: true,
             child: Center(
               child: Text(
                 message,
                 textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: wrongVisible
                       ? 20
@@ -370,14 +386,12 @@ mixin _PuzzleGameplayView on _PuzzlePageBase {
             ),
           ),
         ),
-        SizedBox(
-          height: 26,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 26),
           child: Center(
             child: Text(
               l10n.maximumScoreTip,
               textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, color: _secondary),
             ),
           ),

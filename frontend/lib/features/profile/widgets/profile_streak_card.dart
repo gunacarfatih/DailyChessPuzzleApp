@@ -390,20 +390,22 @@ class ProfileStreakCard extends StatelessWidget {
 
           Row(
             children: [
-              Text(
-                AppFormatters.formatNumbersInText(
-                  AppLocalizations.of(context)
-                      .streakRewardProgress(completedDays, target),
-                  [completedDays, target],
-                  Localizations.localeOf(context),
-                ),
-                style: const TextStyle(
-                  color: AppTheme.textMutedColor,
-                  fontSize: 11,
+              Expanded(
+                child: Text(
+                  AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context)
+                        .streakRewardProgress(completedDays, target),
+                    [completedDays, target],
+                    Localizations.localeOf(context),
+                  ),
+                  style: const TextStyle(
+                    color: AppTheme.textMutedColor,
+                    fontSize: 11,
+                  ),
                 ),
               ),
 
-              const Spacer(),
+              const SizedBox(width: 8),
 
               Text(
                 AppFormatters.percent(

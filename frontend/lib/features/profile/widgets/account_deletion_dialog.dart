@@ -229,6 +229,7 @@ class _AccountDeletionDialogState extends State<AccountDeletionDialog> {
       canPop: !_isBusy,
       child: AlertDialog(
         scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text(l10n.deleteAccountConfirmation),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -281,6 +282,9 @@ class _AccountDeletionDialogState extends State<AccountDeletionDialog> {
               const SizedBox(height: 16),
 
               OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
                 onPressed:
                     _isBusy ||
                         !_isCurrentSession ||
@@ -381,6 +385,7 @@ class _AccountDeletionDialogState extends State<AccountDeletionDialog> {
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: _isBusy ? null : () => Navigator.of(context).pop(false),
             child: Text(l10n.cancel),
           ),
@@ -388,6 +393,7 @@ class _AccountDeletionDialogState extends State<AccountDeletionDialog> {
           FilledButton(
             onPressed: _canDelete ? _deleteAccount : null,
             style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
               backgroundColor: Colors.red.shade700,
               foregroundColor: Colors.white,
             ),

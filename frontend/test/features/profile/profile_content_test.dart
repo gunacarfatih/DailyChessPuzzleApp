@@ -11,6 +11,88 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  // RESPONSIVE_TEST_MATRIX
+  for (final (size, scale) in <(Size, double)>[
+    (const Size(320, 640), 1.0),
+    (const Size(360, 800), 1.5),
+    (const Size(390, 844), 2.0),
+    (const Size(844, 390), 1.0),
+    (const Size(800, 1024), 1.0),
+  ]) {
+    testWidgets('Responsive layout ${size.width}x${size.height} scale=$scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final achievement = ProfileAchievement.fromJson({
+        'id': 'first_solve',
+        'title': 'server title',
+        'description': 'server description',
+        'unlocked': true,
+        'progress': 0,
+        'goal': 0,
+        'unlockedAtUtc': null,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProfileAchievementCard(achievement: achievement),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfileAchievementCard), findsOneWidget);
+
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(),
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const PasswordManagementPage(hasPassword: true),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      final submit = find.byType(ElevatedButton);
+
+      await tester.scrollUntilVisible(
+        submit,
+        150,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 30,
+      );
+
+      expect(submit, findsOneWidget);
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(submit).height, greaterThanOrEqualTo(48));
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   Future<AppLocalizations> open(WidgetTester tester, Widget body) async {
     await tester.pumpWidget(
       ChangeNotifierProvider(

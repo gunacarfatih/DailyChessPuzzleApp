@@ -95,9 +95,11 @@ mixin _PuzzleResultView on _PuzzlePageBase {
             ),
           ),
           const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: 52,
+            ),
             child: ElevatedButton.icon(
               onPressed: _isBonusSubmitting || _showBonusCompletionAnimation
                   ? null
@@ -186,8 +188,8 @@ mixin _PuzzleResultView on _PuzzlePageBase {
             _buildSubmissionError(),
           ],
           const SizedBox(height: 24),
-          SizedBox(
-            height: 52,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
             child: ElevatedButton.icon(
               onPressed: _isLoading ? null : _loadTodayPuzzle,
               icon: const Icon(Icons.arrow_back),
@@ -511,12 +513,16 @@ mixin _PuzzleResultView on _PuzzlePageBase {
         Icon(icon, color: Colors.white70, size: 21),
         const SizedBox(width: 10),
         Expanded(child: Text(label)),
-        Text(
-          value,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-            color: valueColor,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              color: valueColor,
+            ),
           ),
         ),
       ],

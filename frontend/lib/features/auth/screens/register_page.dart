@@ -306,8 +306,8 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   const SizedBox(height: 26),
 
-                  SizedBox(
-                    height: 52,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
                     child: ElevatedButton(
                       onPressed: isLoading ? null : _register,
                       child: isLoading

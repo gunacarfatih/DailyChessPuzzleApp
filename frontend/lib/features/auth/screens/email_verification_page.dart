@@ -291,8 +291,8 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
 
                   const SizedBox(height: 24),
 
-                  SizedBox(
-                    height: 48,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
                     child: FilledButton.icon(
                       onPressed: isDisabled
                           ? null
