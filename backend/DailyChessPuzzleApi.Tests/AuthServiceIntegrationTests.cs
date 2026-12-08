@@ -64,57 +64,45 @@ public sealed class AuthServiceIntegrationTests
 
         Assert.Equal("auth@example.test", registration.Email);
 
-        // Kayıt sırasında doğrulama kodu gönderilmemeli.
-        Assert.Null(emailSender.LastCode);
+        Assert.True(registration.EmailVerificationRequired);
+        Assert.False(string.IsNullOrWhiteSpace(
+            registration.VerificationTicket));
 
-        var registeredUser = await context.Users.SingleAsync();
+        var code = Assert.IsType<string>(emailSender.LastCode);
 
-        Assert.False(registeredUser.EmailVerified);
-        Assert.Null(registeredUser.EmailVerificationCodeHash);
-        Assert.Null(registeredUser.EmailVerificationCodeExpiresAtUtc);
+        Assert.Matches("^[0-9]{6}$", code);
+        Assert.Empty(await context.Users.ToListAsync());
+        Assert.Empty(await context.RefreshTokens.ToListAsync());
 
-        // E-posta doğrulanmadan giriş yapılabilmeli.
-        var login = await service.LoginAsync(
-            new LoginRequest
+        var pending = await context.PendingRegistrations
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal("auth@example.test", pending.Email);
+        Assert.NotEqual(code, pending.CodeHash);
+        Assert.NotEqual(
+            registration.VerificationTicket,
+            pending.TicketHash);
+
+        await Assert.ThrowsAsync<AppException>(
+            () => service.LoginAsync(
+                new LoginRequest
+                {
+                    Email = "auth@example.test",
+                    Password = "a-strong-password"
+                },
+                CancellationToken.None));
+
+        var verificationRequest =
+            new RegistrationVerificationRequest
             {
-                Email = "auth@example.test",
-                Password = "a-strong-password"
-            },
-            CancellationToken.None);
+                VerificationTicket =
+                    registration.VerificationTicket,
+                Code = code
+            };
 
-        Assert.Equal(registeredUser.Id, login.UserId);
-        Assert.False(login.EmailVerified);
-        Assert.Null(login.CountryCode);
-
-        Assert.False(
-            string.IsNullOrWhiteSpace(login.AccessToken));
-
-        Assert.False(
-            string.IsNullOrWhiteSpace(login.RefreshToken));
-
-        // Kullanıcı profil üzerinden doğrulama kodu ister.
-        await service.ResendVerificationAsync(
-            login.UserId,
-            new ResendVerificationRequest
-            {
-                Email = "auth@example.test"
-            },
-            CancellationToken.None);
-
-        Assert.NotNull(emailSender.LastCode);
-
-        Assert.Matches(
-            new Regex("^[0-9]{6}$"),
-            emailSender.LastCode!);
-
-        // Kullanıcı kendi hesabını doğrular.
-        await service.VerifyEmailAsync(
-            login.UserId,
-            new EmailVerificationRequest
-            {
-                Email = "auth@example.test",
-                Code = emailSender.LastCode!
-            },
+        await service.VerifyRegistrationAsync(
+            verificationRequest,
             CancellationToken.None);
 
         context.ChangeTracker.Clear();
@@ -125,6 +113,28 @@ public sealed class AuthServiceIntegrationTests
         Assert.Null(verifiedUser.EmailVerificationCodeHash);
         Assert.Null(verifiedUser.EmailVerificationCodeExpiresAtUtc);
         Assert.Equal(0, verifiedUser.EmailVerificationFailedAttempts);
+        Assert.Empty(await context.PendingRegistrations.ToListAsync());
+        Assert.Empty(await context.RefreshTokens.ToListAsync());
+
+        await Assert.ThrowsAsync<AppException>(
+            () => service.VerifyRegistrationAsync(
+                verificationRequest,
+                CancellationToken.None));
+
+        var login = await service.LoginAsync(
+            new LoginRequest
+            {
+                Email = "auth@example.test",
+                Password = "a-strong-password"
+            },
+            CancellationToken.None);
+
+        Assert.Equal(verifiedUser.Id, login.UserId);
+        Assert.True(login.EmailVerified);
+        Assert.Null(login.CountryCode);
+
+        Assert.False(string.IsNullOrWhiteSpace(login.AccessToken));
+        Assert.False(string.IsNullOrWhiteSpace(login.RefreshToken));
 
         // Refresh response güncel doğrulama durumunu taşımalı.
         var refresh = await service.RefreshAsync(
@@ -550,7 +560,7 @@ public sealed class AuthServiceIntegrationTests
     }
 
     [PostgresFact]
-    public async Task Rejected_google_takeover_preserves_old_refresh_token()
+    public async Task Rejected_google_takeover_does_not_allow_unverified_refresh()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();
         var initial = await SeedLoginAsync(database);
@@ -559,50 +569,80 @@ public sealed class AuthServiceIntegrationTests
         Assert.Equal("GOOGLE_ACCOUNT_LINK_REQUIRED", error.ErrorCode);
         await AssertActiveCountAsync(database, 1);
         var refreshed = await TryRefreshAsync(database, initial.RefreshToken);
-        Assert.NotNull(refreshed.Response);
-        Assert.Equal(initial.UserId, refreshed.Response!.UserId);
-        Assert.True(refreshed.Response.HasPassword);
-        Assert.False(refreshed.Response.EmailVerified);
-        Assert.Equal("0", ReadVersion(refreshed.Response.AccessToken));
+        Assert.Null(refreshed.Response);
+        Assert.Equal(
+            "EMAIL_VERIFICATION_REQUIRED",
+            refreshed.Error);
         await AssertActiveCountAsync(database, 1);
     }
 
     [PostgresFact]
     public async Task Concurrent_authorized_google_links_are_idempotent()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
         var initial = await SeedLoginAsync(database);
-        await PrepareGoogleUserAsync(database, false, false);
+
+        await PrepareGoogleUserAsync(database, true, false);
+
         async Task<bool> LinkAsync()
         {
             await using var context = database.CreateContext();
-            await CreateService(context, new FakeGoogleValidator()).LinkGoogleAccountAsync(
-                initial.UserId,
-                new LinkGoogleAccountRequest { IdToken = "test-token", CurrentPassword = Password },
-                CancellationToken.None);
+
+            await CreateService(
+                context,
+                new FakeGoogleValidator())
+                .LinkGoogleAccountAsync(
+                    initial.UserId,
+                    new LinkGoogleAccountRequest
+                    {
+                        IdToken = "test-token",
+                        CurrentPassword = Password
+                    },
+                    CancellationToken.None);
+
             return true;
         }
-        var result = await RaceAsync(() => LinkAsync(), () => LinkAsync());
+
+        var result = await RaceAsync(
+            () => LinkAsync(),
+            () => LinkAsync());
+
         Assert.True(result.First);
         Assert.True(result.Second);
+
         await using var context = database.CreateContext();
+
         var user = await context.Users.SingleAsync();
+
         Assert.Equal(initial.UserId, user.Id);
         Assert.Equal(0, user.TokenVersion);
         Assert.True(user.EmailVerified);
         Assert.NotNull(user.PasswordHash);
         Assert.Equal(GoogleSubject, user.GoogleId);
+
         await AssertActiveCountAsync(database, 1);
+
         var google = await GoogleLoginAsync(database);
+
         Assert.Equal(initial.UserId, google.UserId);
         Assert.True(google.HasPassword);
         Assert.True(google.EmailVerified);
+
         Assert.Equal("0", ReadVersion(google.AccessToken));
-        Assert.NotNull((await TryRefreshAsync(database, initial.RefreshToken)).Response);
-        Assert.Equal(initial.UserId, (await LoginAsync(database)).UserId);
+
+        Assert.NotNull(
+            (await TryRefreshAsync(
+                database,
+                initial.RefreshToken)).Response);
+
+        Assert.Equal(
+            initial.UserId,
+            (await LoginAsync(database)).UserId);
+
         await AssertActiveCountAsync(database, 3);
     }
-
     [PostgresFact]
     public async Task Google_login_cannot_take_over_verified_unlinked_account()
     {
@@ -643,8 +683,23 @@ public sealed class AuthServiceIntegrationTests
 
         try
         {
-            await CreateService(context).RegisterAsync(
+            var sender = new RecordingEmailSender();
+
+            var service = CreateService(
+                context,
+                emailSender: sender);
+
+            var registration = await service.RegisterAsync(
                 CreateRegistrationRequest(username, email),
+                CancellationToken.None);
+
+            await service.VerifyRegistrationAsync(
+                new RegistrationVerificationRequest
+                {
+                    VerificationTicket =
+                        registration.VerificationTicket,
+                    Code = Assert.IsType<string>(sender.LastCode)
+                },
                 CancellationToken.None);
 
             return "SUCCESS";
@@ -661,39 +716,37 @@ public sealed class AuthServiceIntegrationTests
         await using var database =
             await PostgresTestDatabase.CreateAsync();
 
-        var gate = new UserWriteRaceInterceptor();
-
         var results = await RaceAsync(
             () => TryRegisterAsync(
                 database,
                 "first-player",
-                "same@example.test",
-                gate),
+                "same@example.test"),
             () => TryRegisterAsync(
                 database,
                 "second-player",
-                "same@example.test",
-                gate));
-
-        Assert.Equal(2, gate.ArrivedCount);
+                "same@example.test"));
 
         var outcomes = new[]
         {
-        results.First,
-        results.Second
-    };
+            results.First,
+            results.Second
+        };
 
         Assert.Single(outcomes, x => x == "SUCCESS");
 
-        Assert.Single(
-            outcomes,
-            x => x == "EMAIL_ALREADY_EXISTS");
+        Assert.Single(outcomes, x =>
+            x == "EMAIL_ALREADY_EXISTS" ||
+            x == "REGISTRATION_EMAIL_RATE_LIMIT_EXCEEDED");
 
         await using var context = database.CreateContext();
 
         Assert.Equal(1, await context.Users.CountAsync());
-    }
 
+        Assert.True(
+            (await context.Users.SingleAsync()).EmailVerified);
+
+        Assert.Empty(await context.RefreshTokens.ToListAsync());
+    }
     [PostgresFact]
     public async Task Concurrent_registration_with_same_username_allows_only_one_user()
     {
@@ -1071,7 +1124,7 @@ public sealed class AuthServiceIntegrationTests
             Assert.Null(results.Second.Response);
             Assert.Equal("GOOGLE_ACCOUNT_LINK_REQUIRED", results.Second.Error);
             Assert.Null(user.GoogleId);
-            Assert.False(user.EmailVerified);
+            Assert.True(user.EmailVerified);
             Assert.NotNull(user.PasswordHash);
             Assert.Empty(await context.RefreshTokens.ToListAsync());
             Assert.Equal(user.Id, (await LoginAsync(database)).UserId);
@@ -1199,11 +1252,10 @@ public sealed class AuthServiceIntegrationTests
 
         Assert.Equal(2, gate.ArrivedCount);
 
+
         Assert.True(
             results.First == "SUCCESS" ||
             results.First == "GOOGLE_ACCOUNT_ALREADY_LINKED");
-
-        Assert.NotNull(results.Second.Response);
 
         await using var context = database.CreateContext();
 
@@ -1215,10 +1267,6 @@ public sealed class AuthServiceIntegrationTests
             users,
             x => x.GoogleId == GoogleSubject);
 
-        Assert.Equal(
-            owner.Id,
-            results.Second.Response!.UserId);
-
         var originalUser = Assert.Single(
             users,
             x => x.Id == initialLogin.UserId);
@@ -1229,19 +1277,41 @@ public sealed class AuthServiceIntegrationTests
         if (results.First == "SUCCESS")
         {
             Assert.Equal(initialLogin.UserId, owner.Id);
+            Assert.Equal(TestEmail, owner.Email);
             Assert.Single(users);
+
+            Assert.Null(results.Second.Response);
+
+            Assert.Equal(
+                "GOOGLE_EMAIL_MISMATCH",
+                results.Second.Error);
+
+            Assert.Equal(
+                1,
+                await context.RefreshTokens.CountAsync(
+                    x => x.RevokedAtUtc == null));
         }
         else
         {
             Assert.Null(originalUser.GoogleId);
             Assert.Equal(2, users.Count);
-            Assert.Equal("different@example.test", owner.Email);
+
+            Assert.Equal(
+                "different@example.test",
+                owner.Email);
+
+            Assert.NotNull(results.Second.Response);
+
+            Assert.Equal(
+                owner.Id,
+                results.Second.Response!.UserId);
+
+            Assert.Equal(
+                2,
+                await context.RefreshTokens.CountAsync(
+                    x => x.RevokedAtUtc == null));
         }
 
-        Assert.Equal(
-            2,
-            await context.RefreshTokens.CountAsync(
-                x => x.RevokedAtUtc == null));
     }
 
 
@@ -1638,6 +1708,188 @@ public sealed class AuthServiceIntegrationTests
         Assert.NotNull(refreshed.Response);
         Assert.True(refreshed.Response!.HasGoogleAccount);
         Assert.False(refreshed.Response.HasPassword);
+    }
+
+    [PostgresFact]
+    public async Task Registration_wrong_code_does_not_create_account()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        await using var context = database.CreateContext();
+
+        var sender = new RecordingEmailSender();
+        var service = CreateService(context, emailSender: sender);
+
+        var registration = await service.RegisterAsync(
+            CreateRegistrationRequest("otp-player", TestEmail),
+            default);
+
+        var code = Assert.IsType<string>(sender.LastCode);
+
+        await Assert.ThrowsAsync<AppException>(
+            () => service.VerifyRegistrationAsync(
+                new RegistrationVerificationRequest
+                {
+                    VerificationTicket =
+                        registration.VerificationTicket,
+                    Code = code == "000000" ? "000001" : "000000"
+                },
+                default));
+
+        context.ChangeTracker.Clear();
+
+        Assert.Empty(await context.Users.ToListAsync());
+        Assert.Empty(await context.RefreshTokens.ToListAsync());
+
+        var pending = await context.PendingRegistrations
+            .SingleAsync();
+
+        Assert.Equal(1, pending.FailedAttempts);
+    }
+
+    [PostgresFact]
+    public async Task Legacy_unverified_account_cannot_login_or_refresh()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var initial = await SeedLoginAsync(database);
+
+        await PrepareGoogleUserAsync(database, false, false);
+
+        var loginError = await Assert.ThrowsAsync<AppException>(
+            () => LoginAsync(database));
+
+        Assert.Equal(
+            "EMAIL_VERIFICATION_REQUIRED",
+            loginError.ErrorCode);
+
+        var refresh = await TryRefreshAsync(
+            database,
+            initial.RefreshToken);
+
+        Assert.Null(refresh.Response);
+
+        Assert.Equal(
+            "EMAIL_VERIFICATION_REQUIRED",
+            refresh.Error);
+    }
+
+    [PostgresFact]
+    public async Task Legacy_verification_revokes_previous_sessions()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var initial = await SeedLoginAsync(database);
+
+        await PrepareGoogleUserAsync(database, false, false);
+
+        await using var context = database.CreateContext();
+
+        var sender = new RecordingEmailSender();
+        var service = CreateService(context, emailSender: sender);
+
+        await service.RequestLegacyVerificationAsync(
+            new LegacyVerificationRequest
+            {
+                Email = TestEmail,
+                Password = Password
+            },
+            default);
+
+        await service.ConfirmLegacyVerificationAsync(
+            new LegacyVerificationConfirmRequest
+            {
+                Email = TestEmail,
+                Password = Password,
+                Code = Assert.IsType<string>(sender.LastCode)
+            },
+            default);
+
+        context.ChangeTracker.Clear();
+
+        var user = await context.Users.SingleAsync();
+
+        Assert.True(user.EmailVerified);
+        Assert.Equal(1, user.TokenVersion);
+
+        await AssertActiveCountAsync(database, 0);
+
+        var login = await LoginAsync(database);
+
+        Assert.True(login.EmailVerified);
+        Assert.Equal("1", ReadVersion(login.AccessToken));
+    }
+
+    [PostgresFact]
+    public async Task Email_change_requires_verification_and_revokes_sessions()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        var initial = await SeedLoginAsync(database);
+
+        await using var context = database.CreateContext();
+
+        var sender = new RecordingEmailSender();
+        var service = CreateService(context, emailSender: sender);
+
+        const string newEmail = "changed@example.test";
+
+        await service.RequestEmailChangeAsync(
+            initial.UserId,
+            new ChangeEmailRequest
+            {
+                NewEmail = newEmail,
+                CurrentPassword = Password
+            },
+            default);
+
+        context.ChangeTracker.Clear();
+
+        var pending = await context.Users.SingleAsync();
+
+        Assert.Equal(TestEmail, pending.Email);
+        Assert.Equal(newEmail, pending.PendingEmail);
+        Assert.True(pending.EmailVerified);
+
+        await service.ConfirmEmailChangeAsync(
+            initial.UserId,
+            new ConfirmEmailChangeRequest
+            {
+                NewEmail = newEmail,
+                CurrentPassword = Password,
+                Code = Assert.IsType<string>(sender.LastCode)
+            },
+            default);
+
+        context.ChangeTracker.Clear();
+
+        var changed = await context.Users.SingleAsync();
+
+        Assert.Equal(newEmail, changed.Email);
+        Assert.True(changed.EmailVerified);
+        Assert.Null(changed.PendingEmail);
+        Assert.Null(changed.EmailChangeCodeHash);
+        Assert.Equal(1, changed.TokenVersion);
+
+        await AssertActiveCountAsync(database, 0);
+
+        await Assert.ThrowsAsync<AppException>(
+            () => LoginAsync(database));
+
+        var login = await service.LoginAsync(
+            new LoginRequest
+            {
+                Email = newEmail,
+                Password = Password
+            },
+            default);
+
+        Assert.Equal(initial.UserId, login.UserId);
+        Assert.True(login.EmailVerified);
     }
 
     private static string ReadVersion(string token) =>

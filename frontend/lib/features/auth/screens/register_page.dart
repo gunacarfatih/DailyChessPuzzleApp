@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../providers/auth_provider.dart';
+import 'registration_verification_page.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -54,10 +55,34 @@ class _RegisterPageState extends State<RegisterPage> {
 
       if (!mounted) return;
 
-      if (response.success || response.errorCode == 'EMAIL_DELIVERY_FAILED') {
-        _showInfo(AppLocalizations.of(context).registrationSuccess);
+      if (response.success) {
+        final ticket = response.data?['verificationTicket'];
 
-        Navigator.pop(context, true);
+        if (ticket is! String || ticket.isEmpty) {
+          _showError(AppLocalizations.of(context).registrationFailed);
+          return;
+        }
+
+        _passwordController.clear();
+        _confirmPasswordController.clear();
+
+        final verified = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => RegistrationVerificationPage(
+              email: _emailController.text.trim(),
+              verificationTicket: ticket,
+            ),
+          ),
+        );
+
+        if (!mounted) return;
+
+        if (verified == true) {
+          _showInfo(AppLocalizations.of(context).registrationSuccess);
+
+          Navigator.pop(context, true);
+        }
       } else {
         _showError(
           ApiErrorLocalizer.responseMessage(

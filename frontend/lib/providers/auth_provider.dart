@@ -377,8 +377,98 @@ class AuthProvider extends ChangeNotifier {
 
   // E-posta doğrulama işlemi.
 
-  Future<ApiResponse<Map<String, dynamic>>> verifyEmail({
+  // E-posta doğrulama kodunu tekrar gönderir.
+
+  Future<ApiResponse<Map<String, dynamic>>> verifyRegistration({
+    required String verificationTicket,
+    required String code,
+  }) {
+    return _withLoading(() async {
+      final generation = _authStorage.sessionGeneration;
+
+      final result = await _authApiService.verifyRegistration(
+        verificationTicket: verificationTicket,
+        code: code,
+      );
+
+      _ensureCurrentSession(generation);
+      return result;
+    });
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> resendRegistrationVerification({
+    required String verificationTicket,
+  }) {
+    return _withLoading(() async {
+      final generation = _authStorage.sessionGeneration;
+
+      final result = await _authApiService.resendRegistrationVerification(
+        verificationTicket: verificationTicket,
+      );
+
+      _ensureCurrentSession(generation);
+      return result;
+    });
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> requestLegacyVerification({
     required String email,
+    required String password,
+  }) {
+    return _withLoading(() async {
+      final generation = _authStorage.sessionGeneration;
+
+      final result = await _authApiService.requestLegacyVerification(
+        email: email,
+        password: password,
+      );
+
+      _ensureCurrentSession(generation);
+      return result;
+    });
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> confirmLegacyVerification({
+    required String email,
+    required String password,
+    required String code,
+  }) {
+    return _withLoading(() async {
+      final generation = _authStorage.sessionGeneration;
+
+      final result = await _authApiService.confirmLegacyVerification(
+        email: email,
+        password: password,
+        code: code,
+      );
+
+      _ensureCurrentSession(generation);
+      return result;
+    });
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> requestEmailChange({
+    required String newEmail,
+    required String currentPassword,
+  }) {
+    return _withLoading(() async {
+      final generation = _authStorage.sessionGeneration;
+
+      _ensureCurrentSession(generation);
+
+      final result = await _authApiService.requestEmailChange(
+        newEmail: newEmail,
+        currentPassword: currentPassword,
+      );
+
+      _ensureCurrentSession(generation);
+      return result;
+    });
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> confirmEmailChange({
+    required String newEmail,
+    required String currentPassword,
     required String code,
   }) {
     return _withLoading(() async {
@@ -386,42 +476,26 @@ class AuthProvider extends ChangeNotifier {
 
       _ensureCurrentSession(generation);
 
-      final result = await _authApiService.verifyEmail(
-        email: email,
+      final result = await _authApiService.confirmEmailChange(
+        newEmail: newEmail,
+        currentPassword: currentPassword,
         code: code,
       );
 
       _ensureCurrentSession(generation);
 
-      if (result.success &&
-          _isLoggedIn &&
-          _email?.trim().toLowerCase() == email.trim().toLowerCase()) {
-        await _authStorage.updateEmailVerified(
-          true,
+      if (result.success) {
+        final operation = _authStorage.clearSession(
           expectedGeneration: generation,
         );
 
-        _ensureCurrentSession(generation);
+        _initializationFuture = null;
 
-        _emailVerified = true;
-
+        _clearUserData();
         _notifySafely();
+
+        await operation;
       }
-
-      return result;
-    });
-  }
-
-  // E-posta doğrulama kodunu tekrar gönderir.
-  Future<ApiResponse<Map<String, dynamic>>> resendVerification({
-    required String email,
-  }) {
-    return _withLoading(() async {
-      final generation = _authStorage.sessionGeneration;
-
-      final result = await _authApiService.resendVerification(email: email);
-
-      _ensureCurrentSession(generation);
 
       return result;
     });

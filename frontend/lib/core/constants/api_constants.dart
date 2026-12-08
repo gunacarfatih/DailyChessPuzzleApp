@@ -47,17 +47,24 @@ class ApiConstants {
 
   // Authentication
   static const String registerEndpoint = '/api/auth/register';
+  static const String registrationVerifyEndpoint =
+      '/api/auth/registration/verify';
+  static const String registrationResendEndpoint =
+      '/api/auth/registration/resend';
+  static const String legacyVerificationRequestEndpoint =
+      '/api/auth/legacy-verification/request';
+  static const String legacyVerificationConfirmEndpoint =
+      '/api/auth/legacy-verification/confirm';
+  static const String emailChangeRequestEndpoint =
+      '/api/auth/email/change/request';
+  static const String emailChangeConfirmEndpoint =
+      '/api/auth/email/change/confirm';
 
   static const String loginEndpoint = '/api/auth/login';
 
   static const String refreshTokenEndpoint = '/api/auth/refresh';
 
   static const String logoutEndpoint = '/api/auth/logout';
-
-  static const String verifyEmailEndpoint = '/api/auth/verify-email';
-
-  static const String resendVerificationEndpoint =
-      '/api/auth/verification/resend';
 
   static const String requestPasswordResetEndpoint =
       '/api/auth/password/reset/request';

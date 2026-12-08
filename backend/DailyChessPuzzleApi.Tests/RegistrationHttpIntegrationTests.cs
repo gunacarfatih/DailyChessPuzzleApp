@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -21,7 +21,7 @@ public sealed class RegistrationHttpIntegrationTests
     // --------------------------------------------------
 
     [PostgresFact]
-    public async Task Valid_registration_returns_created()
+    public async Task Valid_registration_requires_email_verification()
     {
         await using var database =
             await PostgresTestDatabase.CreateAsync();
@@ -32,7 +32,7 @@ public sealed class RegistrationHttpIntegrationTests
         using var client = factory.CreateClient();
 
         using var response = await RegisterAsync(
-            client,
+            factory, client,
             "ChessPlayer",
             "player@example.test");
 
@@ -53,7 +53,7 @@ public sealed class RegistrationHttpIntegrationTests
             "player@example.test",
             user.Email);
 
-        Assert.False(user.EmailVerified);
+        Assert.True(user.EmailVerified);
 
         Assert.NotNull(user.PasswordHash);
 
@@ -85,14 +85,14 @@ public sealed class RegistrationHttpIntegrationTests
         using var client = factory.CreateClient();
 
         using var first = await RegisterAsync(
-            client,
+            factory, client,
             "first-player",
             "same@example.test");
 
         await AssertSuccessAsync(first);
 
         using var second = await RegisterAsync(
-            client,
+            factory, client,
             "second-player",
             "same@example.test");
 
@@ -121,14 +121,14 @@ public sealed class RegistrationHttpIntegrationTests
         using var client = factory.CreateClient();
 
         using var first = await RegisterAsync(
-            client,
+            factory, client,
             "same-player",
             "first@example.test");
 
         await AssertSuccessAsync(first);
 
         using var second = await RegisterAsync(
-            client,
+            factory, client,
             "same-player",
             "second@example.test");
 
@@ -157,14 +157,14 @@ public sealed class RegistrationHttpIntegrationTests
         using var client = factory.CreateClient();
 
         using var first = await RegisterAsync(
-            client,
+            factory, client,
             "ChessPlayer",
             "first@example.test");
 
         await AssertSuccessAsync(first);
 
         using var second = await RegisterAsync(
-            client,
+            factory, client,
             "chessplayer",
             "second@example.test");
 
@@ -190,18 +190,80 @@ public sealed class RegistrationHttpIntegrationTests
     // --------------------------------------------------
 
     [PostgresFact]
-    public async Task Concurrent_registration_with_same_email_returns_created_and_conflict()
+    public async Task Concurrent_registration_with_same_email_allows_only_one_account()
     {
-        await AssertConcurrentConflictAsync(
-            firstUsername: "first-player",
-            firstEmail: "same@example.test",
-            secondUsername: "second-player",
-            secondEmail: "same@example.test",
-            expectedErrorCode: "EMAIL_ALREADY_EXISTS");
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        using var factory =
+            new TestWebApplicationFactory(database);
+
+        using var client = factory.CreateClient();
+
+        const string email = "same@example.test";
+
+        var responses = await Task.WhenAll(
+            RegisterAsync(
+                factory,
+                client,
+                "first-player",
+                email),
+            RegisterAsync(
+                factory,
+                client,
+                "second-player",
+                email));
+
+        using var first = responses[0];
+        using var second = responses[1];
+
+        var successful = Assert.Single(
+            responses,
+            response =>
+                response.StatusCode == HttpStatusCode.Accepted);
+
+        var rejected = Assert.Single(
+            responses,
+            response =>
+                response.StatusCode != HttpStatusCode.Accepted);
+
+        await AssertSuccessAsync(successful);
+
+        if (rejected.StatusCode == HttpStatusCode.Conflict)
+        {
+            await AssertFailureAsync(
+                rejected,
+                HttpStatusCode.Conflict,
+                "EMAIL_ALREADY_EXISTS");
+        }
+        else
+        {
+            await AssertFailureAsync(
+                rejected,
+                HttpStatusCode.TooManyRequests,
+                "REGISTRATION_EMAIL_RATE_LIMIT_EXCEEDED");
+        }
+
+        await using var context = database.CreateContext();
+
+        var user = await context.Users.SingleAsync();
+
+        Assert.Equal(email, user.Email);
+        Assert.True(user.EmailVerified);
+        Assert.NotNull(user.PasswordHash);
+
+        Assert.Equal(
+            ReferenceEquals(successful, first)
+                ? "first-player"
+                : "second-player",
+            user.Username);
+
+        Assert.Empty(
+            await context.RefreshTokens.ToListAsync());
     }
 
     [PostgresFact]
-    public async Task Concurrent_registration_with_same_username_returns_created_and_conflict()
+    public async Task Concurrent_registration_with_same_username_returns_accepted_and_conflict()
     {
         await AssertConcurrentConflictAsync(
             firstUsername: "same-player",
@@ -212,7 +274,7 @@ public sealed class RegistrationHttpIntegrationTests
     }
 
     [PostgresFact]
-    public async Task Concurrent_registration_with_different_username_casing_returns_created_and_conflict()
+    public async Task Concurrent_registration_with_different_username_casing_returns_accepted_and_conflict()
     {
         await AssertConcurrentConflictAsync(
             firstUsername: "ChessPlayer",
@@ -223,7 +285,7 @@ public sealed class RegistrationHttpIntegrationTests
     }
 
     [PostgresFact]
-    public async Task Concurrent_registration_of_distinct_users_returns_two_created_responses()
+    public async Task Concurrent_registration_of_distinct_users_returns_two_accepted_responses()
     {
         await using var database =
             await PostgresTestDatabase.CreateAsync();
@@ -239,12 +301,12 @@ public sealed class RegistrationHttpIntegrationTests
 
         var responses = await Task.WhenAll(
             RegisterAsync(
-                client,
+                factory, client,
                 "first-player",
                 "first@example.test"),
 
             RegisterAsync(
-                client,
+                factory, client,
                 "second-player",
                 "second@example.test"));
 
@@ -283,7 +345,7 @@ public sealed class RegistrationHttpIntegrationTests
 
         Assert.All(
             users,
-            user => Assert.False(user.EmailVerified));
+            user => Assert.True(user.EmailVerified));
 
         Assert.Empty(
             await context.RefreshTokens.ToListAsync());
@@ -305,7 +367,7 @@ public sealed class RegistrationHttpIntegrationTests
         using var client = factory.CreateClient();
 
         using var response = await RegisterAsync(
-            client,
+            factory, client,
             "  ab  ",
             "player@example.test");
 
@@ -334,14 +396,14 @@ public sealed class RegistrationHttpIntegrationTests
         using var client = factory.CreateClient();
 
         using var first = await RegisterAsync(
-            client,
+            factory, client,
             "  ChessPlayer  ",
             "first@example.test");
 
         await AssertSuccessAsync(first);
 
         using var second = await RegisterAsync(
-            client,
+            factory, client,
             " chessplayer ",
             "second@example.test");
 
@@ -368,12 +430,111 @@ public sealed class RegistrationHttpIntegrationTests
     // HELPERS
     // --------------------------------------------------
 
-    private static Task<HttpResponseMessage> RegisterAsync(
+    [PostgresFact]
+    public async Task Registration_without_otp_creates_no_user_or_token()
+    {
+        await using var database =
+            await PostgresTestDatabase.CreateAsync();
+
+        using var factory =
+            new TestWebApplicationFactory(database);
+
+        using var client = factory.CreateClient();
+
+        const string email = "pending@example.test";
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest
+            {
+                Username = "pending-player",
+                FirstName = "Registration",
+                LastName = "Test",
+                Email = email,
+                Password = Password
+            });
+
+        await AssertSuccessAsync(response);
+
+        using var document = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync());
+
+        var data = document.RootElement.GetProperty("data");
+
+        Assert.True(
+            data.GetProperty("emailVerificationRequired")
+                .GetBoolean());
+
+        Assert.False(data.TryGetProperty("accessToken", out _));
+        Assert.False(data.TryGetProperty("refreshToken", out _));
+
+        var ticket = data.GetProperty("verificationTicket")
+            .GetString();
+
+        Assert.False(string.IsNullOrWhiteSpace(ticket));
+
+        await using var context = database.CreateContext();
+
+        Assert.Empty(await context.Users.ToListAsync());
+        Assert.Empty(await context.RefreshTokens.ToListAsync());
+
+        var pending = await context.PendingRegistrations
+            .SingleAsync();
+
+        Assert.Equal(email, pending.Email);
+        Assert.NotEqual(ticket, pending.TicketHash);
+
+        var code = factory.GetVerificationCode(email);
+
+        using var wrong = await client.PostAsJsonAsync(
+            "/api/auth/registration/verify",
+            new RegistrationVerificationRequest
+            {
+                VerificationTicket = ticket!,
+                Code = code == "000000" ? "000001" : "000000"
+            });
+
+        Assert.False(wrong.IsSuccessStatusCode);
+
+        Assert.Empty(await context.Users.ToListAsync());
+
+        using var verified = await client.PostAsJsonAsync(
+            "/api/auth/registration/verify",
+            new RegistrationVerificationRequest
+            {
+                VerificationTicket = ticket!,
+                Code = code
+            });
+
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+
+        context.ChangeTracker.Clear();
+
+        Assert.True(
+            (await context.Users.SingleAsync()).EmailVerified);
+
+        Assert.Empty(await context.PendingRegistrations.ToListAsync());
+        Assert.Empty(await context.RefreshTokens.ToListAsync());
+
+        using var replay = await client.PostAsJsonAsync(
+            "/api/auth/registration/verify",
+            new RegistrationVerificationRequest
+            {
+                VerificationTicket = ticket!,
+                Code = code
+            });
+
+        Assert.False(replay.IsSuccessStatusCode);
+    }
+
+
+    private static async Task<HttpResponseMessage> RegisterAsync(
+        TestWebApplicationFactory factory,
         HttpClient client,
         string username,
         string email)
     {
-        return client.PostAsJsonAsync(
+        var response = await client.PostAsJsonAsync(
             "/api/auth/register",
             new RegisterRequest
             {
@@ -384,6 +545,43 @@ public sealed class RegistrationHttpIntegrationTests
                 Password = Password,
                 CountryCode = "TR"
             });
+
+        if (response.StatusCode != HttpStatusCode.Accepted)
+        {
+            return response;
+        }
+
+        using var document = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync());
+
+        var data = document.RootElement.GetProperty("data");
+
+        Assert.True(
+            data.GetProperty("emailVerificationRequired")
+                .GetBoolean());
+
+        var ticket = data.GetProperty("verificationTicket")
+            .GetString();
+
+        Assert.False(string.IsNullOrWhiteSpace(ticket));
+
+        var verification = await client.PostAsJsonAsync(
+            "/api/auth/registration/verify",
+            new RegistrationVerificationRequest
+            {
+                VerificationTicket = ticket!,
+                Code = factory.GetVerificationCode(email)
+            });
+
+        if (!verification.IsSuccessStatusCode)
+        {
+            response.Dispose();
+            return verification;
+        }
+
+        verification.Dispose();
+
+        return response;
     }
 
     private static async Task AssertSuccessAsync(
@@ -393,8 +591,8 @@ public sealed class RegistrationHttpIntegrationTests
             await response.Content.ReadAsStringAsync();
 
         Assert.True(
-            response.StatusCode == HttpStatusCode.Created,
-            $"Expected HTTP 201, received " +
+            response.StatusCode == HttpStatusCode.Accepted,
+            $"Expected HTTP 202, received " +
             $"{(int)response.StatusCode}. Body: {content}");
 
         using var document =
@@ -458,12 +656,12 @@ public sealed class RegistrationHttpIntegrationTests
 
         var responses = await Task.WhenAll(
             RegisterAsync(
-                client,
+                factory, client,
                 firstUsername,
                 firstEmail),
 
             RegisterAsync(
-                client,
+                factory, client,
                 secondUsername,
                 secondEmail));
 
@@ -475,7 +673,7 @@ public sealed class RegistrationHttpIntegrationTests
         var successfulResponse = Assert.Single(
             responses, response =>
                 response.StatusCode ==
-                HttpStatusCode.Created);
+                HttpStatusCode.Accepted);
 
         var conflictResponse = Assert.Single(
             responses, response =>
@@ -518,7 +716,7 @@ public sealed class RegistrationHttpIntegrationTests
                 user.Email);
         }
 
-        Assert.False(user.EmailVerified);
+        Assert.True(user.EmailVerified);
 
         Assert.NotNull(user.PasswordHash);
 

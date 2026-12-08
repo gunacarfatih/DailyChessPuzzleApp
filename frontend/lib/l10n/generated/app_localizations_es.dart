@@ -2238,4 +2238,78 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get scoreDepletedDescription =>
       'Tu sesión terminó porque tu puntuación llegó a cero.';
+
+  @override
+  String get changeEmail => 'Cambiar correo electrónico';
+
+  @override
+  String get emailChangeSuccess =>
+      'Correo electrónico cambiado. Vuelve a iniciar sesión.';
+
+  @override
+  String get emailVerificationSuccess =>
+      'Correo electrónico verificado. Ya puedes iniciar sesión.';
+
+  @override
+  String get invalidEmailChangeInput =>
+      'Introduce un correo electrónico válido y tu contraseña actual.';
+
+  @override
+  String get mandatoryEmailVerification =>
+      'Verifica tu correo electrónico para completar el registro.';
+
+  @override
+  String get newEmail => 'Nueva dirección de correo electrónico';
+
+  @override
+  String get apiEmailAlreadyVerified =>
+      'Esta dirección de correo electrónico ya está verificada.';
+
+  @override
+  String get apiEmailChangeRequestNotFound =>
+      'No se encontró ninguna solicitud de cambio de correo pendiente.';
+
+  @override
+  String get apiEmailChangeSendLimitExceeded =>
+      'Se alcanzó el límite de envío de códigos de cambio de correo.';
+
+  @override
+  String get apiEmailUnchanged =>
+      'El nuevo correo electrónico debe ser diferente del actual.';
+
+  @override
+  String get apiEmailVerificationAttemptsExceeded =>
+      'Demasiados intentos incorrectos. Solicita un nuevo código.';
+
+  @override
+  String get apiEmailVerificationCodeExpired =>
+      'El código de verificación ha caducado.';
+
+  @override
+  String get apiEmailVerificationResendCooldown =>
+      'Espera al menos 60 segundos antes de solicitar otro código.';
+
+  @override
+  String get apiEmailVerificationResendLimit =>
+      'Se alcanzó el límite de reenvío del código.';
+
+  @override
+  String get apiEmailVerificationSendLimitExceeded =>
+      'Se alcanzó el límite de envío de códigos de verificación.';
+
+  @override
+  String get apiGoogleEmailChangeNotAllowed =>
+      'Las cuentas vinculadas a Google no pueden cambiar su correo electrónico.';
+
+  @override
+  String get apiRegistrationEmailRateLimitExceeded =>
+      'Demasiadas solicitudes de códigos de registro. Inténtalo más tarde.';
+
+  @override
+  String get apiRegistrationTicketInvalidOrExpired =>
+      'Tu solicitud de registro no es válida o ha caducado. Regístrate de nuevo.';
+
+  @override
+  String get apiEmailVerificationRequired =>
+      'Debes verificar tu correo electrónico para continuar.';
 }

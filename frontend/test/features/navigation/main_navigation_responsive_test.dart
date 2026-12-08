@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:daily_chess_puzzle/core/services/leaderboard_signalr_service.dart';
 import 'package:daily_chess_puzzle/features/navigation/main_navigation_page.dart';
 import 'package:daily_chess_puzzle/l10n/generated/app_localizations.dart';
@@ -154,7 +156,10 @@ void main() {
           expect(data.label, contains(labels[index]));
           expect(data.hasAction(SemanticsAction.tap), isTrue);
 
-          expect(data.hasFlag(SemanticsFlag.isSelected), index == 0);
+          expect(
+            data.flagsCollection.isSelected == Tristate.isTrue,
+            index == 0,
+          );
 
           final target = find.ancestor(
             of: destination,
@@ -188,7 +193,8 @@ void main() {
           final selectedNode = tester.getSemantics(destination);
 
           expect(
-            selectedNode.getSemanticsData().hasFlag(SemanticsFlag.isSelected),
+            selectedNode.getSemanticsData().flagsCollection.isSelected ==
+                Tristate.isTrue,
             isTrue,
           );
 

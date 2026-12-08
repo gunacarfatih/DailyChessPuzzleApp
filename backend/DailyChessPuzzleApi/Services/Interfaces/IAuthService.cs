@@ -8,15 +8,33 @@ namespace DailyChessPuzzleApi.Services.Interfaces
             RegisterRequest request,
             CancellationToken cancellationToken);
 
-        Task VerifyEmailAsync(
-            int userId,
-            EmailVerificationRequest request,
+        Task VerifyRegistrationAsync(
+            RegistrationVerificationRequest request,
             CancellationToken cancellationToken);
 
-        Task ResendVerificationAsync(
-            int userId,
-            ResendVerificationRequest request,
+        Task RequestLegacyVerificationAsync(
+            LegacyVerificationRequest request,
             CancellationToken cancellationToken);
+
+        Task ConfirmLegacyVerificationAsync(
+            LegacyVerificationConfirmRequest request,
+            CancellationToken cancellationToken);
+
+        Task RequestEmailChangeAsync(
+            int userId,
+            ChangeEmailRequest request,
+            CancellationToken cancellationToken);
+
+        Task ConfirmEmailChangeAsync(
+            int userId,
+            ConfirmEmailChangeRequest request,
+            CancellationToken cancellationToken);
+
+        Task ResendRegistrationVerificationAsync(
+            RegistrationResendRequest request,
+            CancellationToken cancellationToken);
+
+
 
         Task<AuthResponse> LoginAsync(
             LoginRequest request,

@@ -2200,4 +2200,76 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get scoreDepletedDescription =>
       'Your session ended because your score reached zero.';
+
+  @override
+  String get changeEmail => 'Change email';
+
+  @override
+  String get emailChangeSuccess => 'Email changed. Please sign in again.';
+
+  @override
+  String get emailVerificationSuccess => 'Email verified. You can now sign in.';
+
+  @override
+  String get invalidEmailChangeInput =>
+      'Enter a valid email address and your current password.';
+
+  @override
+  String get mandatoryEmailVerification =>
+      'Verify your email address to complete registration.';
+
+  @override
+  String get newEmail => 'New email address';
+
+  @override
+  String get apiEmailAlreadyVerified =>
+      'This email address is already verified.';
+
+  @override
+  String get apiEmailChangeRequestNotFound =>
+      'No pending email change request was found.';
+
+  @override
+  String get apiEmailChangeSendLimitExceeded =>
+      'The email change code sending limit has been reached.';
+
+  @override
+  String get apiEmailUnchanged =>
+      'The new email address must differ from the current one.';
+
+  @override
+  String get apiEmailVerificationAttemptsExceeded =>
+      'Too many incorrect verification attempts. Request a new code.';
+
+  @override
+  String get apiEmailVerificationCodeExpired =>
+      'The verification code has expired.';
+
+  @override
+  String get apiEmailVerificationResendCooldown =>
+      'Wait at least 60 seconds before requesting another code.';
+
+  @override
+  String get apiEmailVerificationResendLimit =>
+      'The verification code resend limit has been reached.';
+
+  @override
+  String get apiEmailVerificationSendLimitExceeded =>
+      'The verification code sending limit has been reached.';
+
+  @override
+  String get apiGoogleEmailChangeNotAllowed =>
+      'Email changes are not allowed for accounts linked to Google.';
+
+  @override
+  String get apiRegistrationEmailRateLimitExceeded =>
+      'Too many registration code requests. Please try again later.';
+
+  @override
+  String get apiRegistrationTicketInvalidOrExpired =>
+      'Your registration request is invalid or has expired. Register again.';
+
+  @override
+  String get apiEmailVerificationRequired =>
+      'You must verify your email address before continuing.';
 }

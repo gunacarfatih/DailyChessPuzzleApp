@@ -10,7 +10,7 @@ import '../../../core/localization/api_error_localizer.dart';
 import '../../../core/constants/country_catalog.dart';
 import '../../../core/localization/country_names.dart';
 import '../../../core/widgets/country_picker.dart';
-import '../../auth/screens/email_verification_page.dart';
+import 'email_change_page.dart';
 import 'password_management_page.dart';
 import '../widgets/account_deletion_dialog.dart';
 
@@ -94,7 +94,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: Text(l10n.email),
                     subtitle: Text(auth.email ?? '-'),
                   ),
-                  _buildEmailVerificationCard(),
+                  _buildEmailChangeCard(),
                   if (!auth.emailVerified)
                     OutlinedButton.icon(
                       onPressed: auth.isLoading ? null : _linkGoogleAccount,
@@ -218,21 +218,34 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _openEmailVerificationPage() async {
-    final authProvider = context.read<AuthProvider>();
-    final email = authProvider.email?.trim();
+  Future<void> _openEmailChangePage() async {
+    final auth = context.read<AuthProvider>();
 
-    if (!authProvider.isLoggedIn ||
-        authProvider.emailVerified ||
-        email == null ||
-        email.isEmpty) {
+    if (!auth.isLoggedIn ||
+        !auth.emailVerified ||
+        !auth.hasPassword ||
+        auth.hasGoogleAccount ||
+        auth.userId != widget.userId ||
+        auth.sessionGeneration != widget.sessionGeneration ||
+        _isLoggingOut ||
+        auth.isLoading) {
       return;
     }
 
-    await Navigator.push<bool>(
+    final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => EmailVerificationPage(email: email)),
+      MaterialPageRoute(builder: (_) => const EmailChangePage()),
     );
+
+    if (!mounted) return;
+
+    if (result == true && !context.read<AuthProvider>().isLoggedIn) {
+      await widget.onAuthChanged?.call();
+
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
+    }
   }
 
   // Şifre belirleme/değiştirme ekranını açar.
@@ -391,89 +404,67 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Widget _buildEmailVerificationCard() {
-    final authProvider = context.watch<AuthProvider>();
+  Widget _buildEmailChangeCard() {
+    final auth = context.watch<AuthProvider>();
 
-    if (!authProvider.isLoggedIn || authProvider.userId != widget.userId) {
+    if (!auth.isLoggedIn ||
+        auth.userId != widget.userId ||
+        auth.sessionGeneration != widget.sessionGeneration ||
+        !auth.emailVerified ||
+        !auth.hasPassword ||
+        auth.hasGoogleAccount) {
       return const SizedBox.shrink();
     }
 
-    final emailVerified = authProvider.emailVerified;
-
-    final statusColor = emailVerified
-        ? const Color(0xFFB7D7A8)
-        : const Color(0xFFD6B46A);
+    const primary = Color(0xFFB7D7A8);
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: const Color(0xFF1B2923),
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: statusColor.withValues(alpha: 0.25)),
+        border: Border.all(color: primary.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(
-                emailVerified
-                    ? Icons.verified_user_outlined
-                    : Icons.mark_email_unread_outlined,
-                color: statusColor,
-                size: 25,
-              ),
-              const SizedBox(width: 12),
+              Icon(Icons.mark_email_read_outlined, color: primary, size: 25),
+              SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  AppLocalizations.of(context).emailVerification,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  AppLocalizations.of(context).changeEmail,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
           Text(
-            emailVerified
-                ? AppLocalizations.of(context).emailVerified
-                : AppLocalizations.of(context).emailNotVerified,
-            style: TextStyle(
-              color: statusColor,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+            auth.email ?? '',
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
           const SizedBox(height: 8),
           Text(
-            emailVerified
-                ? AppLocalizations.of(context).emailVerifiedDescription
-                : AppLocalizations.of(context).emailNotVerifiedDescription,
+            AppLocalizations.of(context).emailVerified,
             style: const TextStyle(
-              color: Colors.white70,
+              color: primary,
               fontSize: 12,
-              height: 1.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          if (!emailVerified) ...[
-            const SizedBox(height: 16),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: ElevatedButton.icon(
-                onPressed: _isLoggingOut || authProvider.isLoading
-                    ? null
-                    : _openEmailVerificationPage,
-                icon: const Icon(Icons.email_outlined),
-                label: Text(AppLocalizations.of(context).verifyEmail),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD6B46A),
-                  foregroundColor: const Color(0xFF101A17),
-                ),
-              ),
+          const SizedBox(height: 16),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: OutlinedButton.icon(
+              onPressed: _isLoggingOut || auth.isLoading
+                  ? null
+                  : _openEmailChangePage,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(AppLocalizations.of(context).changeEmail),
             ),
-          ],
+          ),
         ],
       ),
     );

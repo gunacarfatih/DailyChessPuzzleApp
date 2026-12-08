@@ -69,6 +69,13 @@ namespace DailyChessPuzzleApi.Services
                     "INVALID_CREDENTIALS");
             }
 
+            if (!user.EmailVerified)
+            {
+                throw new AppException(
+                    403,
+                    "EMAIL_VERIFICATION_REQUIRED");
+            }
+
             if (verificationResult ==
                 PasswordVerificationResult.SuccessRehashNeeded)
             {

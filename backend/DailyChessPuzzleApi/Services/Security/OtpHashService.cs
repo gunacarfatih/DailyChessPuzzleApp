@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using DailyChessPuzzleApi.Settings;
@@ -30,6 +30,9 @@ public sealed class OtpHashService
         var purposeName = purpose switch
         {
             OtpPurpose.EmailVerification => "email-verification",
+            OtpPurpose.Registration => "registration",
+            OtpPurpose.LegacyVerification => "legacy-verification",
+            OtpPurpose.EmailChange => "email-change",
             OtpPurpose.PasswordReset => "password-reset",
             OtpPurpose.AccountDeletion => "account-deletion",
             _ => throw new ArgumentOutOfRangeException(nameof(purpose))

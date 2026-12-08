@@ -233,24 +233,6 @@ class AuthApiService {
     return _postMap(ApiConstants.registerEndpoint, requestData);
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> verifyEmail({
-    required String email,
-    required String code,
-  }) async {
-    return _postMap(ApiConstants.verifyEmailEndpoint, {
-      'email': email.trim(),
-      'code': code.trim(),
-    }, authenticated: true);
-  }
-
-  Future<ApiResponse<Map<String, dynamic>>> resendVerification({
-    required String email,
-  }) async {
-    return _postMap(ApiConstants.resendVerificationEndpoint, {
-      'email': email.trim(),
-    }, authenticated: true);
-  }
-
   Future<ApiResponse<Map<String, dynamic>>> requestPasswordReset({
     required String email,
   }) => _postMap(ApiConstants.requestPasswordResetEndpoint, {
@@ -266,6 +248,56 @@ class AuthApiService {
     'code': code.trim(),
     'newPassword': newPassword,
   });
+
+  Future<ApiResponse<Map<String, dynamic>>> verifyRegistration({
+    required String verificationTicket,
+    required String code,
+  }) => _postMap(ApiConstants.registrationVerifyEndpoint, {
+    'verificationTicket': verificationTicket,
+    'code': code.trim(),
+  });
+
+  Future<ApiResponse<Map<String, dynamic>>> resendRegistrationVerification({
+    required String verificationTicket,
+  }) => _postMap(ApiConstants.registrationResendEndpoint, {
+    'verificationTicket': verificationTicket,
+  });
+
+  Future<ApiResponse<Map<String, dynamic>>> requestLegacyVerification({
+    required String email,
+    required String password,
+  }) => _postMap(ApiConstants.legacyVerificationRequestEndpoint, {
+    'email': email.trim(),
+    'password': password,
+  });
+
+  Future<ApiResponse<Map<String, dynamic>>> confirmLegacyVerification({
+    required String email,
+    required String password,
+    required String code,
+  }) => _postMap(ApiConstants.legacyVerificationConfirmEndpoint, {
+    'email': email.trim(),
+    'password': password,
+    'code': code.trim(),
+  });
+
+  Future<ApiResponse<Map<String, dynamic>>> requestEmailChange({
+    required String newEmail,
+    required String currentPassword,
+  }) => _postMap(ApiConstants.emailChangeRequestEndpoint, {
+    'newEmail': newEmail.trim(),
+    'currentPassword': currentPassword,
+  }, authenticated: true);
+
+  Future<ApiResponse<Map<String, dynamic>>> confirmEmailChange({
+    required String newEmail,
+    required String currentPassword,
+    required String code,
+  }) => _postMap(ApiConstants.emailChangeConfirmEndpoint, {
+    'newEmail': newEmail.trim(),
+    'currentPassword': currentPassword,
+    'code': code.trim(),
+  }, authenticated: true);
 
   Future<ApiResponse<Map<String, dynamic>>> _postMap(
     String path,

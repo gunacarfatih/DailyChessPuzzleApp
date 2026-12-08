@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import 'register_page.dart';
 import 'password_reset_page.dart';
+import 'registration_verification_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -47,6 +48,45 @@ class _LoginPageState extends State<LoginPage> {
       if (response.success && response.data != null) {
         _showSuccess(AppLocalizations.of(context).loginSuccess);
         Navigator.pop(context, true);
+      } else if (response.errorCode == 'EMAIL_VERIFICATION_REQUIRED') {
+        final email = _emailController.text.trim();
+        final password = _passwordController.text;
+
+        final request = await context
+            .read<AuthProvider>()
+            .requestLegacyVerification(email: email, password: password);
+
+        if (!mounted) return;
+
+        if (!request.success &&
+            request.errorCode != 'EMAIL_VERIFICATION_RESEND_COOLDOWN') {
+          _showError(
+            ApiErrorLocalizer.responseMessage(
+              AppLocalizations.of(context),
+              request,
+              fallback: AppLocalizations.of(context).serverConnectionFailed,
+            ),
+          );
+          return;
+        }
+
+        _passwordController.clear();
+
+        final verified = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => RegistrationVerificationPage(
+              email: email,
+              legacyPassword: password,
+            ),
+          ),
+        );
+
+        if (!mounted) return;
+
+        if (verified == true) {
+          _showSuccess(AppLocalizations.of(context).emailVerificationSuccess);
+        }
       } else {
         _showError(
           ApiErrorLocalizer.responseMessage(
