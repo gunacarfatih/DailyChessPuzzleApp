@@ -2231,4 +2231,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get accountDeletionPasswordLocked =>
       'Demasiados intentos de contraseña incorrecta. La eliminación de la cuenta se ha bloqueado durante 30 minutos. Inténtalo de nuevo más tarde.';
+
+  @override
+  String get scoreDepleted => '¡Puntuación agotada!';
+
+  @override
+  String get scoreDepletedDescription =>
+      'Tu sesión terminó porque tu puntuación llegó a cero.';
 }

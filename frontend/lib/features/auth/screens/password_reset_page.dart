@@ -119,6 +119,7 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
             ],
             const SizedBox(height: 20),
             FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: isLoading
                   ? null
                   : (_codeRequested ? _resetPassword : _requestCode),

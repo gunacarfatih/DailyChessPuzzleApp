@@ -351,6 +351,19 @@
                     // BONUS PUZZLE ASSIGNMENT
                     modelBuilder.Entity<BonusPuzzleAssignment>(entity =>
                     {
+
+                        entity.Property(x => x.HintCount)
+                            .HasDefaultValue(0)
+                            .IsRequired();
+
+                        entity.Property(x => x.IsScoreDepleted)
+                            .HasDefaultValue(false)
+                            .IsRequired();
+
+                        entity.Property(x => x.LastHintMoveIndex)
+                            .IsRequired(false);
+
+
                         entity.HasKey(x => x.Id);
 
                         entity.Property(x => x.CountryCode)
@@ -408,6 +421,19 @@
                     // PUZZLE GAME SESSION
                     modelBuilder.Entity<PuzzleGameSession>(entity =>
                     {
+
+                        entity.Property(x => x.HintCount)
+                            .HasDefaultValue(0)
+                            .IsRequired();
+
+                        entity.Property(x => x.IsScoreDepleted)
+                            .HasDefaultValue(false)
+                            .IsRequired();
+
+                        entity.Property(x => x.LastHintMoveIndex)
+                            .IsRequired(false);
+
+
                         entity.Property(x => x.CompletedScore).HasPrecision(18, 4);
                         entity.HasKey(x => x.Id);
 
@@ -472,6 +498,16 @@
                     // PUZZLE ATTEMPT
                     modelBuilder.Entity<PuzzleAttempt>(entity =>
                     {
+
+                        entity.Property(x => x.HintCount)
+                            .HasDefaultValue(0)
+                            .IsRequired();
+
+                        entity.Property(x => x.IsScoreDepleted)
+                            .HasDefaultValue(false)
+                            .IsRequired();
+
+
                         entity.HasKey(x => x.Id);
 
                         entity.Property(x => x.ClientId)

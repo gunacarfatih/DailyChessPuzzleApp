@@ -41,7 +41,7 @@ extension _LeaderboardFilters on LeaderboardPageState {
             _countryFor(context.read<AuthProvider>()) == null);
 
     return Expanded(
-      child: GestureDetector(
+      child: InkWell(
         onTap: () {
           if (_selectedCountry == value &&
               (value != 'Global' ||
@@ -57,17 +57,23 @@ extension _LeaderboardFilters on LeaderboardPageState {
           _loadLeaderboard();
         },
         child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
           decoration: BoxDecoration(
             color: isSelected ? const Color(0xFF354A39) : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
           ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: isSelected ? const Color(0xFFB7D7A8) : Colors.white70,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          child: Semantics(
+            button: true,
+            selected: isSelected,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isSelected ? const Color(0xFFB7D7A8) : Colors.white70,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              ),
             ),
           ),
         ),
@@ -93,7 +99,7 @@ extension _LeaderboardFilters on LeaderboardPageState {
 
           return Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
+            child: InkWell(
               onTap: () {
                 if (_selectedPeriod == value) return;
 
@@ -103,6 +109,8 @@ extension _LeaderboardFilters on LeaderboardPageState {
                 _loadLeaderboard();
               },
               child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 10,
@@ -113,14 +121,18 @@ extension _LeaderboardFilters on LeaderboardPageState {
                       : const Color(0xFF1B2923),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: isSelected
-                        ? const Color(0xFF17251E)
-                        : Colors.white70,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+                child: Semantics(
+                  button: true,
+                  selected: isSelected,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: isSelected
+                          ? const Color(0xFF17251E)
+                          : Colors.white70,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),

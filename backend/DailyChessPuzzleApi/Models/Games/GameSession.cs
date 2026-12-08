@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.Models.Games;
 
 public sealed class GameSession
@@ -31,6 +31,12 @@ public sealed class GameSession
     public int WrongMoves { get; set; }
 
     public bool UsedHint { get; set; }
+
+    public int HintCount { get; set; }
+
+    public bool IsScoreDepleted { get; set; }
+
+    public int? LastHintMoveIndex { get; set; }
 
     // Eş zamanlı güncelleme kontrolü.
     public long Version { get; set; }
@@ -71,7 +77,11 @@ public sealed class GameSession
     public DateTime UpdatedAtUtc { get; set; }
 
     // Hesaplanan yardımcı özellikler.
-    public bool IsSolved => CompletedAtUtc.HasValue;
+    public bool CanUseHint =>
+        Status == GameSessionStatus.Active &&
+        LastHintMoveIndex != CurrentMoveIndex;
+
+    public bool IsSolved => CompletedAtUtc.HasValue && !IsScoreDepleted;
 
     public bool IsFinalized =>
         Status == GameSessionStatus.Finalized;

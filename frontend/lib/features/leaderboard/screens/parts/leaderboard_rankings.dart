@@ -80,7 +80,10 @@ extension _LeaderboardRankings on LeaderboardPageState {
       child: Row(
         children: [
           SizedBox(
-            width: 34,
+            width: MediaQuery.textScalerOf(context)
+                .scale(34)
+                .clamp(34.0, 68.0)
+                .toDouble(),
             child: Text(
               '#${AppFormatters.integer(entry.rank, Localizations.localeOf(context))}',
               style: TextStyle(
@@ -157,15 +160,17 @@ extension _LeaderboardRankings on LeaderboardPageState {
               ],
             ),
           ),
-          Text(
-            AppFormatters.integer(
-              entry.totalScore.round(),
-              Localizations.localeOf(context),
-            ),
-            style: TextStyle(
-              fontSize: isCurrentUser ? 18 : 16,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFFB7D7A8),
+          Flexible(
+            child: Text(
+              AppFormatters.integer(
+                entry.totalScore.round(),
+                Localizations.localeOf(context),
+              ),
+              style: TextStyle(
+                fontSize: isCurrentUser ? 18 : 16,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFFB7D7A8),
+              ),
             ),
           ),
           const SizedBox(width: 4),

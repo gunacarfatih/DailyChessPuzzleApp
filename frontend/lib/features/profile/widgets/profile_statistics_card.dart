@@ -69,28 +69,40 @@ class ProfileStatisticsCard extends StatelessWidget {
       icon: Icons.emoji_events_rounded,
       highlighted: false,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricTile(
-                label: AppLocalizations.of(context).totalScore,
-                value: scoreText,
-                icon: Icons.stars_rounded,
-                color: _gold,
-              ),
-            ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                constraints.maxWidth < 260 ||
+                MediaQuery.textScalerOf(context).scale(13) >= 19.5;
 
-            const SizedBox(width: 12),
+            final first = _buildMetricTile(
+              label: AppLocalizations.of(context).totalScore,
+              value: scoreText,
+              icon: Icons.stars_rounded,
+              color: _gold,
+            );
+            final second = _buildMetricTile(
+              label: AppLocalizations.of(context).globalRanking,
+              value: rankText,
+              icon: Icons.leaderboard_rounded,
+              color: _gold,
+            );
 
-            Expanded(
-              child: _buildMetricTile(
-                label: AppLocalizations.of(context).globalRanking,
-                value: rankText,
-                icon: Icons.leaderboard_rounded,
-                color: _gold,
-              ),
-            ),
-          ],
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [first, const SizedBox(height: 12), second],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: first),
+                const SizedBox(width: 12),
+                Expanded(child: second),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -139,28 +151,40 @@ class ProfileStatisticsCard extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricTile(
-                label: AppLocalizations.of(context).dailyPuzzle,
-                value: _formatNumber(context, summary.dailySolved),
-                icon: Icons.calendar_month_rounded,
-                color: _gold,
-              ),
-            ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                constraints.maxWidth < 260 ||
+                MediaQuery.textScalerOf(context).scale(13) >= 19.5;
 
-            const SizedBox(width: 12),
+            final first = _buildMetricTile(
+              label: AppLocalizations.of(context).dailyPuzzle,
+              value: _formatNumber(context, summary.dailySolved),
+              icon: Icons.calendar_month_rounded,
+              color: _gold,
+            );
+            final second = _buildMetricTile(
+              label: AppLocalizations.of(context).bonusPuzzle,
+              value: _formatNumber(context, summary.bonusSolved),
+              icon: Icons.bolt_rounded,
+              color: _purple,
+            );
 
-            Expanded(
-              child: _buildMetricTile(
-                label: AppLocalizations.of(context).bonusPuzzle,
-                value: _formatNumber(context, summary.bonusSolved),
-                icon: Icons.bolt_rounded,
-                color: _purple,
-              ),
-            ),
-          ],
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [first, const SizedBox(height: 12), second],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: first),
+                const SizedBox(width: 12),
+                Expanded(child: second),
+              ],
+            );
+          },
         ),
 
         const SizedBox(height: 18),
@@ -193,7 +217,7 @@ class ProfileStatisticsCard extends StatelessWidget {
             return Semantics(
               label: AppLocalizations.of(context).puzzleDistribution,
               value:
-              "${AppLocalizations.of(context).dailyPercentage(AppFormatters.percentValue(dailyPercentage, Localizations.localeOf(context)))}, ${AppLocalizations.of(context).bonusPercentage(AppFormatters.percentValue(bonusPercentage, Localizations.localeOf(context)))}",
+                  "${AppLocalizations.of(context).dailyPercentage(AppFormatters.percentValue(dailyPercentage, Localizations.localeOf(context)))}, ${AppLocalizations.of(context).bonusPercentage(AppFormatters.percentValue(bonusPercentage, Localizations.localeOf(context)))}",
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LayoutBuilder(
@@ -379,7 +403,7 @@ class ProfileStatisticsCard extends StatelessWidget {
 
             Text(
               '${_formatNumber(context, value)} / '
-                  '${_formatNumber(context, total)}',
+              '${_formatNumber(context, total)}',
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 12,
@@ -448,38 +472,50 @@ class ProfileStatisticsCard extends StatelessWidget {
 
     final wrongMoves = hasSolutions
         ? AppFormatters.decimal(
-      summary.averageWrongMoves,
-      Localizations.localeOf(context),
-      decimalDigits: 1,
-    )
+            summary.averageWrongMoves,
+            Localizations.localeOf(context),
+            decimalDigits: 1,
+          )
         : '—';
 
     return _buildSection(
       title: AppLocalizations.of(context).solutionPerformance,
       icon: Icons.speed_rounded,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricTile(
-                label: AppLocalizations.of(context).averageSolutionTime,
-                value: duration,
-                icon: Icons.timer_outlined,
-                color: _gold,
-              ),
-            ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                constraints.maxWidth < 260 ||
+                MediaQuery.textScalerOf(context).scale(13) >= 19.5;
 
-            const SizedBox(width: 12),
+            final first = _buildMetricTile(
+              label: AppLocalizations.of(context).averageSolutionTime,
+              value: duration,
+              icon: Icons.timer_outlined,
+              color: _gold,
+            );
+            final second = _buildMetricTile(
+              label: AppLocalizations.of(context).averageWrongMoves,
+              value: wrongMoves,
+              icon: Icons.cancel_outlined,
+              color: _red,
+            );
 
-            Expanded(
-              child: _buildMetricTile(
-                label: AppLocalizations.of(context).averageWrongMoves,
-                value: wrongMoves,
-                icon: Icons.cancel_outlined,
-                color: _red,
-              ),
-            ),
-          ],
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [first, const SizedBox(height: 12), second],
+              );
+            }
+
+            return Row(
+              children: [
+                Expanded(child: first),
+                const SizedBox(width: 12),
+                Expanded(child: second),
+              ],
+            );
+          },
         ),
 
         if (!hasSolutions) ...[
@@ -542,16 +578,12 @@ class ProfileStatisticsCard extends StatelessWidget {
 
           SizedBox(
             width: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
+            child: Text(
+              value,
+              style: TextStyle(
+                color: color,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),

@@ -1,4 +1,4 @@
-﻿
+
 using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Services;
 using DailyChessPuzzleApi.Settings;
@@ -26,7 +26,8 @@ namespace DailyChessPuzzleApi.Tests
             int compensatedOpponentMoves = 0,
             long serverCompensationMilliseconds = 0,
             bool isCompleted = true,
-            bool isBonus = false)
+            bool isBonus = false,
+            int hintCount = 0)
         {
             return new ScoringInput
             {
@@ -34,6 +35,7 @@ namespace DailyChessPuzzleApi.Tests
                 RequiredPlayerMoves = requiredMoves,
                 WrongMoves = wrongMoves,
                 UsedHint = usedHint,
+                HintCount = hintCount,
                 TotalElapsedMilliseconds = elapsedMilliseconds,
                 CompensatedOpponentMoves = compensatedOpponentMoves,
                 ServerCompensationMilliseconds =
@@ -54,17 +56,20 @@ namespace DailyChessPuzzleApi.Tests
         }
 
         [Fact]
-        public void Calculate_MaximumPenalties_ReturnsMinimumScore()
+        public void Calculate_ExcessivePenalties_ReturnsZero()
         {
             var result = _service.Calculate(CreateInput(
                 wrongMoves: 100,
                 usedHint: true,
                 elapsedMilliseconds: 600000));
 
-            Assert.Equal(300m, result.TimePenalty);
-            Assert.Equal(400m, result.WrongMovePenalty);
-            Assert.Equal(200m, result.HintPenalty);
-            Assert.Equal(100m, result.Score);
+            Assert.Equal(4500m, result.TimePenalty);
+            Assert.Equal(500000m, result.WrongMovePenalty);
+            Assert.Equal(575m, result.HintPenalty);
+            Assert.Equal(0m, result.Score);
+            Assert.Equal(0m, result.RemainingScore);
+            Assert.True(result.IsScoreDepleted);
+            Assert.False(result.IsSuccessful);
         }
 
         [Fact]
@@ -143,8 +148,10 @@ namespace DailyChessPuzzleApi.Tests
         [InlineData(20000, 150)]
         [InlineData(30000, 225)]
         [InlineData(40000, 300)]
-        [InlineData(60000, 300)]
-        public void Calculate_TimePenalty_IsLinearAndCapped(
+        [InlineData(60000, 450)]
+        [InlineData(120000, 900)]
+        [InlineData(200000, 1500)]
+        public void Calculate_TimePenalty_IsLinearAndUncapped(
             long elapsedMilliseconds,
             int expectedPenalty)
         {
@@ -162,9 +169,9 @@ namespace DailyChessPuzzleApi.Tests
         [InlineData(2, 100)]
         [InlineData(3, 225)]
         [InlineData(4, 400)]
-        [InlineData(5, 400)]
-        [InlineData(10, 400)]
-        public void Calculate_WrongMovePenalty_IsQuadraticAndCapped(
+        [InlineData(5, 625)]
+        [InlineData(10, 2500)]
+        public void Calculate_WrongMovePenalty_IsQuadraticAndUncapped(
             int wrongMoves,
             int expectedPenalty)
         {
@@ -179,7 +186,7 @@ namespace DailyChessPuzzleApi.Tests
 
         [Theory]
         [InlineData(false, 0)]
-        [InlineData(true, 200)]
+        [InlineData(true, 575)]
         public void Calculate_HintPenalty_IsCorrect(
             bool usedHint,
             int expectedPenalty)
@@ -303,6 +310,8 @@ namespace DailyChessPuzzleApi.Tests
             bool expectedExpired)
         {
             var result = _service.Calculate(CreateInput(
+                rating: 3200,
+                requiredMoves: 4,
                 elapsedMilliseconds: elapsedMilliseconds,
                 serverCompensationMilliseconds: 2000,
                 isBonus: true));
@@ -316,7 +325,7 @@ namespace DailyChessPuzzleApi.Tests
             }
             else
             {
-                Assert.True(result.Score >= 100m);
+                Assert.True(result.Score > 0m);
             }
         }
 
@@ -327,8 +336,9 @@ namespace DailyChessPuzzleApi.Tests
                 elapsedMilliseconds: 600000));
 
             Assert.False(result.IsExpired);
-            Assert.True(result.IsSuccessful);
-            Assert.Equal(700m, result.Score);
+            Assert.False(result.IsSuccessful);
+            Assert.True(result.IsScoreDepleted);
+            Assert.Equal(0m, result.Score);
         }
 
         [Fact]
@@ -384,6 +394,224 @@ namespace DailyChessPuzzleApi.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => _service.Calculate(CreateInput(
                     serverCompensationMilliseconds: -1)));
+        }
+
+        [Theory]
+        [InlineData(0, 0, 0, 0)]
+        [InlineData(1, 37.5, 31.25, 68.75)]
+        [InlineData(2, 150, 125, 275)]
+        [InlineData(3, 337.5, 281.25, 618.75)]
+        [InlineData(4, 600, 500, 1100)]
+        public void Calculate_MultipleHints_UsesBothPenalties(
+            int hintCount,
+            double expectedCountPenalty,
+            double expectedRatioPenalty,
+            double expectedTotalPenalty)
+        {
+            var result = _service.Calculate(CreateInput(
+                requiredMoves: 4,
+                hintCount: hintCount));
+
+            Assert.Equal(hintCount, result.HintCount);
+            Assert.Equal(
+                (decimal)expectedCountPenalty,
+                result.HintCountPenalty);
+            Assert.Equal(
+                (decimal)expectedRatioPenalty,
+                result.HintRatioPenalty);
+            Assert.Equal(
+                (decimal)expectedTotalPenalty,
+                result.HintPenalty);
+        }
+
+        [Fact]
+        public void Calculate_SingleMoveHint_Returns425()
+        {
+            var result = _service.Calculate(CreateInput(
+                requiredMoves: 1,
+                hintCount: 1));
+
+            Assert.Equal(75m, result.HintCountPenalty);
+            Assert.Equal(500m, result.HintRatioPenalty);
+            Assert.Equal(575m, result.HintPenalty);
+            Assert.Equal(425m, result.Score);
+            Assert.True(result.IsSuccessful);
+        }
+
+        [Fact]
+        public void Calculate_IncompletePuzzle_ReturnsRemainingScore()
+        {
+            var result = _service.Calculate(CreateInput(
+                wrongMoves: 1,
+                elapsedMilliseconds: 20000,
+                isCompleted: false));
+
+            Assert.Equal(0m, result.Score);
+            Assert.Equal(800m, result.RemainingScore);
+            Assert.False(result.IsSuccessful);
+            Assert.False(result.IsScoreDepleted);
+        }
+
+        [Fact]
+        public void Calculate_IncompletePuzzle_CanDepleteScore()
+        {
+            var result = _service.Calculate(CreateInput(
+                wrongMoves: 5,
+                isCompleted: false));
+
+            Assert.Equal(0m, result.Score);
+            Assert.Equal(0m, result.RemainingScore);
+            Assert.True(result.IsScoreDepleted);
+            Assert.False(result.IsSuccessful);
+        }
+
+        [Fact]
+        public void Calculate_ExactZeroScore_IsDepleted()
+        {
+            var result = _service.Calculate(CreateInput(
+                wrongMoves: 4,
+                elapsedMilliseconds: 40000,
+                rating: 1600));
+
+            Assert.Equal(0m, result.Score);
+            Assert.Equal(0m, result.RemainingScore);
+            Assert.True(result.IsScoreDepleted);
+            Assert.False(result.IsSuccessful);
+        }
+
+        [Fact]
+        public void Calculate_PositiveScoreBelowOldMinimum_IsPreserved()
+        {
+            var result = _service.Calculate(CreateInput(
+                wrongMoves: 4,
+                elapsedMilliseconds: 20000));
+
+            Assert.Equal(50m, result.Score);
+            Assert.Equal(50m, result.RemainingScore);
+            Assert.True(result.IsSuccessful);
+            Assert.False(result.IsScoreDepleted);
+        }
+
+        [Fact]
+        public void Calculate_LegacyUsedHint_CountsAsOneHint()
+        {
+            var result = _service.Calculate(CreateInput(
+                usedHint: true));
+
+            Assert.Equal(1, result.HintCount);
+            Assert.Equal(575m, result.HintPenalty);
+        }
+
+        [Fact]
+        public void Calculate_UsedHintAndHintCount_AreNotDoubleCounted()
+        {
+            var result = _service.Calculate(CreateInput(
+                requiredMoves: 4,
+                usedHint: true,
+                hintCount: 2));
+
+            Assert.Equal(2, result.HintCount);
+            Assert.Equal(275m, result.HintPenalty);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(5)]
+        public void Calculate_InvalidHintCount_ThrowsException(
+            int hintCount)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => _service.Calculate(CreateInput(
+                    requiredMoves: 4,
+                    hintCount: hintCount)));
+        }
+
+        [Fact]
+        public void Calculate_AllHintsCanDepleteScore()
+        {
+            var result = _service.Calculate(CreateInput(
+                requiredMoves: 4,
+                hintCount: 4));
+
+            Assert.Equal(1100m, result.HintPenalty);
+            Assert.Equal(0m, result.Score);
+            Assert.True(result.IsScoreDepleted);
+        }
+
+        [Fact]
+        public void Calculate_DifferentElapsedTimes_ReturnDifferentScores()
+        {
+            var faster = _service.Calculate(CreateInput(
+                requiredMoves: 2,
+                wrongMoves: 1,
+                elapsedMilliseconds: 79000));
+
+            var slower = _service.Calculate(CreateInput(
+                requiredMoves: 2,
+                wrongMoves: 1,
+                elapsedMilliseconds: 83000));
+
+            Assert.True(faster.Score > slower.Score);
+            Assert.True(slower.Score > 0m);
+        }
+
+        [Fact]
+        public void Calculate_AllPenaltyTypes_AreCombined()
+        {
+            var result = _service.Calculate(CreateInput(
+                requiredMoves: 4,
+                wrongMoves: 2,
+                hintCount: 2,
+                elapsedMilliseconds: 40000));
+
+            Assert.Equal(150m, result.TimePenalty);
+            Assert.Equal(100m, result.WrongMovePenalty);
+            Assert.Equal(150m, result.HintCountPenalty);
+            Assert.Equal(125m, result.HintRatioPenalty);
+
+            Assert.Equal(475m, result.Score);
+            Assert.Equal(475m, result.RemainingScore);
+            Assert.True(result.IsSuccessful);
+        }
+
+        [Theory]
+        [InlineData(133333, false, 0.0025)]
+        [InlineData(133334, true, 0)]
+        public void Calculate_TimeDepletionBoundary_IsCorrect(
+            long elapsedMilliseconds,
+            bool expectedDepleted,
+            double expectedRemainingScore)
+        {
+            var result = _service.Calculate(CreateInput(
+                elapsedMilliseconds: elapsedMilliseconds,
+                isCompleted: false));
+
+            Assert.Equal(
+                (decimal)expectedRemainingScore,
+                result.RemainingScore);
+
+            Assert.Equal(
+                expectedDepleted,
+                result.IsScoreDepleted);
+
+            Assert.Equal(0m, result.Score);
+            Assert.False(result.IsSuccessful);
+        }
+
+        [Fact]
+        public void Calculate_BonusExpiration_IsNotScoreDepletion()
+        {
+            var result = _service.Calculate(CreateInput(
+                rating: 3200,
+                requiredMoves: 4,
+                elapsedMilliseconds: 300000,
+                isBonus: true));
+
+            Assert.True(result.IsExpired);
+            Assert.False(result.IsScoreDepleted);
+            Assert.False(result.IsSuccessful);
+            Assert.True(result.RemainingScore > 0m);
+            Assert.Equal(0m, result.Score);
         }
     }
 }

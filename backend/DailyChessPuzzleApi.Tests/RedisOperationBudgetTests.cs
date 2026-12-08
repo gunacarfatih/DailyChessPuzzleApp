@@ -21,6 +21,8 @@ public sealed class RedisOperationBudgetTests
         Assert.True(await store.CreateAsync(game));
         var hint = new GameSessionOperation { Type = GameSessionOperationType.Hint, OperationId = Guid.NewGuid() };
         game.UsedHint = true;
+        game.HintCount = 1;
+        game.LastHintMoveIndex = game.CurrentMoveIndex;
         var oversized = await store.TryApplyOperationAsync(game, 0, hint, "12345");
         Assert.Equal(GameSessionUpdateResult.OperationResponseTooLarge, oversized.Result);
         Assert.False((await store.GetAsync(game.Type, game.Id))!.UsedHint);

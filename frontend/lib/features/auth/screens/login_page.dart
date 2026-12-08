@@ -230,8 +230,8 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
 
-                  SizedBox(
-                    height: 52,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
                     child: ElevatedButton(
                       onPressed: isLoading ? null : _login,
                       child: isLoading
@@ -265,8 +265,8 @@ class _LoginPageState extends State<LoginPage> {
 
                   const SizedBox(height: 20),
 
-                  SizedBox(
-                    height: 52,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
                     child: OutlinedButton.icon(
                       onPressed: isLoading ? null : _loginWithGoogle,
                       icon: const Icon(Icons.g_mobiledata, size: 30),
@@ -279,8 +279,11 @@ class _LoginPageState extends State<LoginPage> {
 
                   const SizedBox(height: 20),
 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    runSpacing: 4,
                     children: [
                       Text(AppLocalizations.of(context).noAccountYet),
                       TextButton(

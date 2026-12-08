@@ -16,6 +16,12 @@ namespace DailyChessPuzzleApi.Services.Interfaces
             CancellationToken cancellationToken = default,
             bool requireCleanPractice = false);
 
+        Task<PuzzleSessionResponse> GetSessionStatusAsync(
+            int sessionId,
+            int? userId,
+            string? clientId,
+            CancellationToken cancellationToken = default);
+
         Task ResetDailyAsync(int sessionId, int? userId, string? clientId, CancellationToken cancellationToken = default);
 
         Task<PuzzleSessionResponse> SubmitMoveAsync(
@@ -28,7 +34,8 @@ namespace DailyChessPuzzleApi.Services.Interfaces
             int? userId,
             string? clientId,
             CancellationToken cancellationToken = default,
-            Guid? operationId = null);
+            Guid? operationId = null,
+            int? expectedMoveIndex = null);
 
         Task<BonusPuzzleResponse> GetBonusAsync(
             int userId,
@@ -46,7 +53,8 @@ namespace DailyChessPuzzleApi.Services.Interfaces
         Task<PuzzleSessionResponse> UseBonusHintAsync(
             int userId,
             CancellationToken cancellationToken = default,
-            Guid? operationId = null);
+            Guid? operationId = null,
+            int? expectedMoveIndex = null);
 
         Task<BonusPuzzleSubmitResponse> SubmitBonusAsync(
             int userId,

@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.DTOs
 {
     public class BonusPuzzleSubmitResponse
@@ -8,6 +8,8 @@ namespace DailyChessPuzzleApi.DTOs
         public int Seconds { get; set; }
 
         public bool IsCompleted { get; set; }
+
+        public bool IsScoreDepleted { get; set; }
 
         public string Message { get; set; } = string.Empty;
     }

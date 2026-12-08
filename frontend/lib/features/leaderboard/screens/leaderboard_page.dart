@@ -1,4 +1,3 @@
-
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/localization/api_error_localizer.dart';
 import '../../../core/localization/app_formatters.dart';

@@ -1,4 +1,4 @@
-﻿namespace DailyChessPuzzleApi.Models
+namespace DailyChessPuzzleApi.Models
 {
     public class PuzzleGameSession
     {
@@ -24,6 +24,12 @@
         public int WrongMoves { get; set; }
 
         public bool UsedHint { get; set; }
+
+        public int HintCount { get; set; }
+
+        public bool IsScoreDepleted { get; set; }
+
+        public int? LastHintMoveIndex { get; set; }
 
         public DateTime StartedAtUtc { get; set; }
 

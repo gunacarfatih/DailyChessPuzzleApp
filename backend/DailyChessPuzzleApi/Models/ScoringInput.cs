@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.Models
 {
     public sealed class ScoringInput
@@ -10,6 +10,8 @@ namespace DailyChessPuzzleApi.Models
         public int WrongMoves { get; init; }
 
         public bool UsedHint { get; init; }
+
+        public int HintCount { get; init; }
 
         public long TotalElapsedMilliseconds { get; init; }
 

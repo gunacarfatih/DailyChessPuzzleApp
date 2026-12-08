@@ -75,30 +75,32 @@ extension _LeaderboardCurrentUser on LeaderboardPageState {
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '#${AppFormatters.integer(entry.rank, Localizations.localeOf(context))}',
-                style: const TextStyle(
-                  color: Color(0xFFD6B46A),
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '#${AppFormatters.integer(entry.rank, Localizations.localeOf(context))}',
+                  style: const TextStyle(
+                    color: Color(0xFFD6B46A),
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              Text(
-                AppFormatters.formatNumbersInText(
-                  AppLocalizations.of(context)
-                      .pointsValue(entry.totalScore.round()),
-                  [entry.totalScore.round()],
-                  Localizations.localeOf(context),
+                Text(
+                  AppFormatters.formatNumbersInText(
+                    AppLocalizations.of(context)
+                        .pointsValue(entry.totalScore.round()),
+                    [entry.totalScore.round()],
+                    Localizations.localeOf(context),
+                  ),
+                  style: const TextStyle(
+                    color: Color(0xFFB7D7A8),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                style: const TextStyle(
-                  color: Color(0xFFB7D7A8),
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

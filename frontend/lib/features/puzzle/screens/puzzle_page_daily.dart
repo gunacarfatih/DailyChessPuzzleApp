@@ -29,6 +29,10 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       _hasSubmitted = false;
       _isReplay = false;
       _usedHint = false;
+      _hintCount = 0;
+      _serverCanUseHint = false;
+      _isScoreDepleted = false;
+      _hintToSquare = null;
       _hasStarted = false;
       _isAuthenticated = false;
       _showCompletionAnimation = false;
@@ -46,6 +50,10 @@ mixin _PuzzleDaily on _PuzzlePageBase {
 
       _bonusPuzzle = null;
       _bonusHintUsed = false;
+      _bonusHintCount = 0;
+      _serverCanUseBonusHint = false;
+      _isBonusScoreDepleted = false;
+      _bonusHintToSquare = null;
       _bonusError = null;
       _bonusHintSquare = null;
       _bonusScore = null;
@@ -61,6 +69,7 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       _errorMessage = null;
       _submissionError = null;
       _hintSquare = null;
+      _hintToSquare = null;
 
       _feedbackKind = _PuzzleFeedbackKind.info;
       _feedback = (l10n) => l10n.puzzleLoading;
@@ -118,8 +127,13 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       if (!_isCurrentGeneration(generation)) return;
 
       final previous = puzzle.resettableSessionId;
-      if (resetExisting && previous != null && (!isAuthenticated || puzzle.isSolved)) {
-        await _puzzleApiService.resetDailySession(sessionId: previous, clientId: clientId);
+      if (resetExisting &&
+          previous != null &&
+          (!isAuthenticated || puzzle.hasRecordedAttempt)) {
+        await _puzzleApiService.resetDailySession(
+          sessionId: previous,
+          clientId: clientId,
+        );
         if (!_isCurrentGeneration(generation)) return;
       }
 
@@ -132,18 +146,19 @@ mixin _PuzzleDaily on _PuzzlePageBase {
         _isLoading = false;
         _isAuthenticated = isAuthenticated;
 
-        _hasSubmitted = puzzle.isSolved;
-        _isReplay = puzzle.isSolved;
+        _hasSubmitted = puzzle.hasRecordedAttempt;
+        _isReplay = puzzle.hasRecordedAttempt;
         _isSolved = false;
 
         _acceptedScore = isAuthenticated ? puzzle.previousScore : null;
 
         _feedbackKind = _PuzzleFeedbackKind.info;
-        _feedback = (l10n) =>
-        puzzle.isSolved ? l10n.puzzlePreviouslyCompleted : l10n.puzzleReady;
+        _feedback = (l10n) => puzzle.hasRecordedAttempt
+            ? l10n.puzzlePreviouslyCompleted
+            : l10n.puzzleReady;
       });
 
-      if (isAuthenticated && puzzle.isSolved) {
+      if (isAuthenticated && puzzle.hasRecordedAttempt) {
         await _loadBonusStatus();
       }
     } catch (error, stackTrace) {
@@ -190,7 +205,12 @@ mixin _PuzzleDaily on _PuzzlePageBase {
         ..reset();
       _wrongMoves = 0;
       _usedHint = false;
+      _hintCount = 0;
+      _serverCanUseHint = false;
+      _isScoreDepleted = false;
+      _hintToSquare = null;
       _hintSquare = null;
+      _hintToSquare = null;
       _lastMove = null;
       _nextMoveIndex = 0;
 
@@ -206,7 +226,10 @@ mixin _PuzzleDaily on _PuzzlePageBase {
 
       final previous = _resettableSessionId;
       if (_canResetDaily && previous != null) {
-        await _puzzleApiService.resetDailySession(sessionId: previous, clientId: clientId);
+        await _puzzleApiService.resetDailySession(
+          sessionId: previous,
+          clientId: clientId,
+        );
         if (!_isCurrentGeneration(generation)) return;
       }
 
@@ -262,21 +285,30 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       _dailyElapsedAtSync = startedAtUtc == null
           ? 0
           : responseTimeUtc
-          .difference(startedAtUtc)
-          .inSeconds
-          .clamp(0, 86400)
-          .toInt();
+                .difference(startedAtUtc)
+                .inSeconds
+                .clamp(0, 86400)
+                .toInt();
       _elapsedSeconds = _dailyElapsedAtSync;
 
       _wrongMoves = data.wrongMoves;
       _usedHint = data.usedHint;
-      _hintSquare = data.hintSquare;
+      _hintCount = data.hintCount;
+      _serverCanUseHint = data.canUseHint;
+      _isScoreDepleted = data.isScoreDepleted;
+      _hintSquare = data.hintFromSquare;
+      _hintToSquare = data.hintToSquare;
 
       _controller?.dispose();
 
       _controller = ChessboardController(game: _buildGame(currentPosition));
 
       if (!_isCurrentGeneration(generation)) return;
+
+      if (data.isScoreDepleted) {
+        _applyDailyScoreDepletion();
+        return;
+      }
 
       if (serverCompleted) {
         final sessionScore = data.score;
@@ -333,8 +365,13 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       return;
     }
 
+    if (_isDailyStatusChecking) {
+      _restoreBoard();
+      return;
+    }
+
     if (_isSubmitting) return;
-    if (!_hasStarted || _isSolved || _isLoading) {
+    if (!_hasStarted || _isSolved || _isScoreDepleted || _isLoading) {
       _restoreBoard();
       return;
     }
@@ -354,7 +391,11 @@ mixin _PuzzleDaily on _PuzzlePageBase {
   Future<void> _submitDailyMove(Position position, Move move) async {
     final sessionId = _sessionId;
 
-    if (_isSubmitting || !_hasStarted || _isSolved || sessionId == null) {
+    if (_isSubmitting ||
+        !_hasStarted ||
+        _isSolved ||
+        _isScoreDepleted ||
+        sessionId == null) {
       return;
     }
 
@@ -378,7 +419,7 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       final response = await _sendOperation(
         'daily:$generation:$sessionId:move:$expectedMoveIndex:${move.uci}',
         generation,
-            (operationId) => _puzzleApiService.submitPuzzleMove(
+        (operationId) => _puzzleApiService.submitPuzzleMove(
           sessionId: sessionId,
           uci: move.uci,
           clientId: clientId,
@@ -427,7 +468,20 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       final serverMoveIndex = data.currentMoveIndex ?? playedMoves.length;
       final serverWrongMoves = data.wrongMoves ?? _wrongMoves;
       final serverUsedHint = data.usedHint;
+
+      _hintCount = data.hintCount;
+      _serverCanUseHint = data.canUseHint;
+      _isScoreDepleted = data.isScoreDepleted;
       final serverCompleted = data.isCompleted || data.isSolved;
+
+      if (data.isScoreDepleted) {
+        _wrongMoves = serverWrongMoves;
+        _usedHint = serverUsedHint;
+
+        _restoreBoard();
+        _applyDailyScoreDepletion();
+        return;
+      }
 
       final oldMoveCount = _nextMoveIndex;
 
@@ -443,8 +497,11 @@ mixin _PuzzleDaily on _PuzzlePageBase {
         setState(() {
           _wrongMoves = serverWrongMoves;
           _usedHint = serverUsedHint;
-          _feedbackKind = wrong ? _PuzzleFeedbackKind.wrong : _PuzzleFeedbackKind.info;
-          _feedback = (l10n) => wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
+          _feedbackKind = wrong
+              ? _PuzzleFeedbackKind.wrong
+              : _PuzzleFeedbackKind.info;
+          _feedback = (l10n) =>
+              wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
         });
 
         if (wrong) {
@@ -481,10 +538,16 @@ mixin _PuzzleDaily on _PuzzlePageBase {
         await Future.delayed(_opponentReplyDelay);
         if (!_isCurrentGeneration(generation)) return;
         final replyPosition = _buildPositionFromPlayedMoves(
-            playerPosition.fen, playedMoves.skip(oldMoveCount + 1).toList());
+          playerPosition.fen,
+          playedMoves.skip(oldMoveCount + 1).toList(),
+        );
         _position = replyPosition;
         _lastMove = _lastPlayedMove(playedMoves);
-        _controller?.updatePosition(_buildGame(replyPosition), animate: true, resetPremove: true);
+        _controller?.updatePosition(
+          _buildGame(replyPosition),
+          animate: true,
+          resetPremove: true,
+        );
         await Future.delayed(_opponentAnimationDelay);
         if (!_isCurrentGeneration(generation)) return;
         _playingReply = false;
@@ -492,9 +555,11 @@ mixin _PuzzleDaily on _PuzzlePageBase {
         await arrival;
         if (!_isCurrentGeneration(generation)) return;
       }
-      _nextMoveIndex = serverMoveIndex > 0 ? serverMoveIndex : playedMoves.length;
-      _hintSquare = data.hintSquare;
-
+      _nextMoveIndex = serverMoveIndex > 0
+          ? serverMoveIndex
+          : playedMoves.length;
+      _hintSquare = data.hintFromSquare;
+      _hintToSquare = data.hintToSquare;
 
       if (serverCompleted) {
         await _finishPuzzle(data, generation: generation);
@@ -508,6 +573,7 @@ mixin _PuzzleDaily on _PuzzlePageBase {
         _feedbackKind = _PuzzleFeedbackKind.success;
         _feedback = (l10n) => l10n.correctMoveYourTurn;
         _hintSquare = null;
+        _hintToSquare = null;
       });
     } catch (error, stackTrace) {
       _debugLog('Günlük hamle gönderme hatası: $error');
@@ -522,6 +588,45 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       });
 
       _restoreBoard();
+    }
+  }
+
+  @override
+  void _applyDailyScoreDepletion() {
+    _stopTimer();
+    _clearWrongMoveHighlight();
+
+    setState(() {
+      _isScoreDepleted = true;
+      _isSolved = false;
+      _hasSubmitted = true;
+      _hasStarted = false;
+      _isSubmitting = false;
+      _playingReply = false;
+
+      _sessionScore = 0.0;
+
+      if (_isAuthenticated && !_isReplay) {
+        _acceptedScore = 0.0;
+      }
+
+      _serverCanUseHint = false;
+      _hintSquare = null;
+      _hintToSquare = null;
+
+      _showCompletionAnimation = false;
+      _submissionError = null;
+
+      _feedbackKind = _PuzzleFeedbackKind.info;
+      _feedback = (l10n) => l10n.scoreDepleted;
+    });
+
+    if (_isAuthenticated && !_isReplay) {
+      final generation = _puzzleGeneration;
+
+      unawaited(_refreshLeaderboardSafely(generation: generation));
+
+      unawaited(_refreshProfileSafely(generation: generation));
     }
   }
 
@@ -561,9 +666,10 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       final response = await _sendOperation(
         'daily:$generation:$sessionId:hint:$_nextMoveIndex',
         generation,
-            (operationId) => _puzzleApiService.usePuzzleHint(
+        (operationId) => _puzzleApiService.usePuzzleHint(
           sessionId: sessionId,
           clientId: clientId,
+          expectedMoveIndex: _nextMoveIndex,
           operationId: operationId,
         ),
       );
@@ -575,18 +681,31 @@ mixin _PuzzleDaily on _PuzzlePageBase {
       }
 
       final data = response.data!;
-      final hintSquare = data.hintSquare;
+      if (data.isScoreDepleted) {
+        _hintCount = data.hintCount;
+        _usedHint = data.hintCount > 0;
 
-      if (hintSquare == null || hintSquare.isEmpty) {
-        throw Exception('Sunucu ipucu karesini döndürmedi.');
+        _applyDailyScoreDepletion();
+        return;
+      }
+
+      final hintSquare = data.hintFromSquare;
+      final hintTarget = data.hintToSquare;
+
+      if (!data.isScoreDepleted && (hintSquare == null || hintTarget == null)) {
+        throw Exception('Sunucudan ipucu hamlesi alınamadı.');
       }
 
       setState(() {
         _isSubmitting = false;
-        _usedHint = true;
+        _usedHint = data.hintCount > 0;
         _hintSquare = hintSquare;
+        _hintToSquare = hintTarget;
+        _hintCount = data.hintCount;
+        _serverCanUseHint = data.canUseHint;
+        _isScoreDepleted = data.isScoreDepleted;
         _feedbackKind = _PuzzleFeedbackKind.info;
-        _feedback = (l10n) => l10n.hintMovePiece(hintSquare);
+        _feedback = (l10n) => l10n.hintUsed;
       });
     } catch (error, stackTrace) {
       _debugLog('Günlük ipucu hatası: $error');
@@ -603,10 +722,15 @@ mixin _PuzzleDaily on _PuzzlePageBase {
   }
 
   Future<void> _finishPuzzle(
-      PuzzleActionResult data, {
-        required int generation,
-      }) async {
+    PuzzleActionResult data, {
+    required int generation,
+  }) async {
     if (!_isCurrentGeneration(generation) || _isSolved) return;
+
+    if (data.isScoreDepleted) {
+      _applyDailyScoreDepletion();
+      return;
+    }
 
     _stopTimer();
 

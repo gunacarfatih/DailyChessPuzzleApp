@@ -1298,11 +1298,17 @@ public sealed class CountryUpdateHttpIntegrationTests
         await using (var context = db.CreateContext())
         {
             var service =
-                CreateCountryPuzzleService(context);
+                CreateCountryPuzzleService(
+                    context,
+                    new DailyChessPuzzleApi.Settings.ScoringSettings
+                    {
+                        TimePenaltyCoefficient = 100
+                    });
 
             var result = await service.SubmitBonusAsync(userId);
 
             Assert.True(result.IsCompleted);
+            Assert.False(result.IsScoreDepleted);
             Assert.Equal(0, result.Score);
             Assert.Equal(300, result.Seconds);
         }
@@ -1335,12 +1341,18 @@ public sealed class CountryUpdateHttpIntegrationTests
         await using (var firstContext = db.CreateContext())
         {
             var service =
-                CreateCountryPuzzleService(firstContext);
+                CreateCountryPuzzleService(
+                    firstContext,
+                    new DailyChessPuzzleApi.Settings.ScoringSettings
+                    {
+                        TimePenaltyCoefficient = 100
+                    });
 
             var firstResult =
                 await service.SubmitBonusAsync(userId);
 
             Assert.True(firstResult.IsCompleted);
+            Assert.False(firstResult.IsScoreDepleted);
             Assert.Equal(0, firstResult.Score);
             Assert.Equal(300, firstResult.Seconds);
         }
@@ -1363,12 +1375,18 @@ public sealed class CountryUpdateHttpIntegrationTests
             await using var context = db.CreateContext();
 
             var service =
-                CreateCountryPuzzleService(context);
+                CreateCountryPuzzleService(
+                    context,
+                    new DailyChessPuzzleApi.Settings.ScoringSettings
+                    {
+                        TimePenaltyCoefficient = 100
+                    });
 
             var result =
                 await service.SubmitBonusAsync(userId);
 
             Assert.True(result.IsCompleted);
+            Assert.False(result.IsScoreDepleted);
             Assert.Equal(0, result.Score);
             Assert.Equal(300, result.Seconds);
         }
@@ -1593,14 +1611,18 @@ public sealed class CountryUpdateHttpIntegrationTests
     }
 
     private static PuzzleService CreateCountryPuzzleService(
-    ApplicationDbContext context)
+        ApplicationDbContext context,
+        DailyChessPuzzleApi.Settings.ScoringSettings? scoringSettings = null)
     {
         return new PuzzleService(
             context,
             NullLogger<PuzzleService>.Instance,
             new NoOpCountryDailyPuzzleService(),
             new MemoryCache(new MemoryCacheOptions()),
-            TestGameSessionStore.Create(context));
+            TestGameSessionStore.Create(context),
+            scoringOptions: scoringSettings == null
+                ? null
+                : Microsoft.Extensions.Options.Options.Create(scoringSettings));
     }
 
     private sealed class NoOpCountryDailyPuzzleService

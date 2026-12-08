@@ -73,7 +73,10 @@ mixin _WatchMoveList on _ProfileWatchBase {
     return Row(
       children: [
         SizedBox(
-          width: 36,
+          width: MediaQuery.textScalerOf(context)
+              .scale(36)
+              .clamp(36.0, 72.0)
+              .toDouble(),
           child: Text(
             _l10n.moveNumberHeader,
             style: const TextStyle(
@@ -207,7 +210,10 @@ mixin _WatchMoveList on _ProfileWatchBase {
           child: Row(
             children: [
               SizedBox(
-                width: 36,
+                width: MediaQuery.textScalerOf(context)
+                    .scale(36)
+                    .clamp(36.0, 72.0)
+                    .toDouble(),
 
                 child: Text(
                   '$rowNumber.',

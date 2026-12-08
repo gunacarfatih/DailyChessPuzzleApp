@@ -8,6 +8,9 @@ class ProfileHistoryItem {
   final int seconds;
   final int wrongMoves;
   final bool usedHint;
+  final int hintCount;
+  final bool isScoreDepleted;
+  final bool isSolved;
 
   final double score;
   final int rating;
@@ -24,6 +27,9 @@ class ProfileHistoryItem {
     required this.seconds,
     required this.wrongMoves,
     required this.usedHint,
+    this.hintCount = 0,
+    this.isScoreDepleted = false,
+    this.isSolved = true,
     required this.score,
     required this.rating,
     required this.themes,
@@ -42,6 +48,12 @@ class ProfileHistoryItem {
       seconds: (json['seconds'] as num).toInt(),
       wrongMoves: (json['wrongMoves'] as num).toInt(),
       usedHint: json['usedHint'] as bool,
+      hintCount:
+          (json['hintCount'] as num?)?.toInt() ??
+          (json['usedHint'] == true ? 1 : 0),
+      isScoreDepleted: json['isScoreDepleted'] == true,
+      isSolved:
+          (json['isSolved'] as bool?) ?? (json['isScoreDepleted'] != true),
 
       score: (json['score'] as num).toDouble(),
       rating: (json['rating'] as num).toInt(),
@@ -56,9 +68,14 @@ class ProfileHistoryItem {
 
   bool get isBonus => kind == 'bonus';
 
-  bool get isPerfect => wrongMoves == 0 && !usedHint;
+  bool get isPerfect =>
+      isSolved &&
+      !isScoreDepleted &&
+      wrongMoves == 0 &&
+      hintCount == 0 &&
+      !usedHint;
 
-  bool get hasEarnedXp => xp > 0;
+  bool get hasEarnedXp => isSolved && !isScoreDepleted && xp > 0;
 
   int get displayScore => score.round();
 

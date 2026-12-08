@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.DTOs
 {
     public class PuzzleSubmitResponse
@@ -10,6 +10,10 @@ namespace DailyChessPuzzleApi.DTOs
         public int WrongMoves { get; set; }
 
         public bool UsedHint { get; set; }
+
+        public int HintCount { get; set; }
+
+        public bool IsScoreDepleted { get; set; }
 
         public string Message { get; set; } = string.Empty;
     }

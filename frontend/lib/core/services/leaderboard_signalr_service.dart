@@ -34,7 +34,7 @@ class LeaderboardUpdateEvent {
 
 class LeaderboardSignalRService {
   LeaderboardSignalRService({HubConnection Function()? connectionFactory})
-      : _createConnection = connectionFactory ?? _buildConnection;
+    : _createConnection = connectionFactory ?? _buildConnection;
 
   final HubConnection Function() _createConnection;
 

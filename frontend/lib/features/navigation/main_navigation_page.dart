@@ -16,11 +16,18 @@ import '../../core/storage/country_preference_storage.dart';
 
 import '../home/screens/home_page.dart';
 import '../puzzle/screens/puzzle_page.dart';
+import '../puzzle/services/puzzle_api_service.dart';
 import '../leaderboard/screens/leaderboard_page.dart';
 import '../profile/screens/profile_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({super.key, this.signalRServiceFactory});
+  const MainNavigationPage({
+    super.key,
+    this.signalRServiceFactory,
+    this.puzzleApiService,
+  });
+
+  final PuzzleApiService? puzzleApiService;
 
   final LeaderboardSignalRService Function()? signalRServiceFactory;
 
@@ -94,7 +101,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
       onOpenPuzzle: () => _navigateTo(1),
       onOpenLeaderboard: () => _navigateTo(2),
     ),
-    PuzzlePage(key: _puzzlePageKey),
+    PuzzlePage(key: _puzzlePageKey, puzzleApiService: widget.puzzleApiService),
     LeaderboardPage(
       key: _leaderboardPageKey,
       onGuestCountryChanged: _handleGuestCountryChanged,
@@ -547,28 +554,44 @@ class _MainNavigationPageState extends State<MainNavigationPage>
         selectedIndex: _selectedIndex,
         onDestinationSelected: _navigateTo,
         destinations: [
-          NavigationDestination(
+          _CenteredNavigationDestination(
             icon: const Icon(Icons.home_outlined),
             selectedIcon: const Icon(Icons.home),
             label: l10n.home,
           ),
-          NavigationDestination(
+          _CenteredNavigationDestination(
             icon: const Icon(Icons.extension_outlined),
             selectedIcon: const Icon(Icons.extension),
             label: l10n.puzzle,
           ),
-          NavigationDestination(
+          _CenteredNavigationDestination(
             icon: const Icon(Icons.leaderboard_outlined),
             selectedIcon: const Icon(Icons.leaderboard),
             label: l10n.leaderboard,
           ),
-          NavigationDestination(
+          _CenteredNavigationDestination(
             icon: const Icon(Icons.person_outline),
             selectedIcon: const Icon(Icons.person),
             label: l10n.profile,
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CenteredNavigationDestination extends NavigationDestination {
+  const _CenteredNavigationDestination({
+    required super.icon,
+    required super.label,
+    super.selectedIcon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTextStyle.merge(
+      textAlign: TextAlign.center,
+      child: super.build(context),
     );
   }
 }

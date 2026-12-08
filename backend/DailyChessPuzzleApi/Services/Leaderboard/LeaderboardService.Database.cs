@@ -36,6 +36,7 @@ namespace DailyChessPuzzleApi.Services
                 {
                     UserId = user.Id,
                     attempt.Score,
+                    attempt.IsScoreDepleted,
                     attempt.CountryCode
                 };
 
@@ -50,7 +51,7 @@ namespace DailyChessPuzzleApi.Services
                 {
                     UserId = group.Key,
                     TotalScore = group.Sum(x => x.Score),
-                    SolvedCount = group.Count()
+                    SolvedCount = group.Count(x => !x.IsScoreDepleted && x.Score > 0m)
                 })
                 .OrderByDescending(x => x.TotalScore)
                 .ThenBy(x => "user:" + x.UserId)
@@ -85,6 +86,7 @@ namespace DailyChessPuzzleApi.Services
                 {
                     UserId = user.Id,
                     attempt.Score,
+                    attempt.IsScoreDepleted,
                     attempt.CountryCode
                 };
 
@@ -98,7 +100,7 @@ namespace DailyChessPuzzleApi.Services
                 .Select(group => new
                 {
                     TotalScore = group.Sum(x => x.Score),
-                    SolvedCount = group.Count()
+                    SolvedCount = group.Count(x => !x.IsScoreDepleted && x.Score > 0m)
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -118,6 +120,7 @@ namespace DailyChessPuzzleApi.Services
                 {
                     UserId = user.Id,
                     attempt.Score,
+                    attempt.IsScoreDepleted,
                     attempt.CountryCode
                 };
 
@@ -132,7 +135,7 @@ namespace DailyChessPuzzleApi.Services
                 .Select(group => new
                 {
                     TotalScore = group.Sum(x => x.Score),
-                    SolvedCount = group.Count()
+                    SolvedCount = group.Count(x => !x.IsScoreDepleted && x.Score > 0m)
                 });
 
             int usersAhead = await groupedEntries.CountAsync(

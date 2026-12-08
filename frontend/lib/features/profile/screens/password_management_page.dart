@@ -259,8 +259,8 @@ class _PasswordManagementPageState extends State<PasswordManagementPage> {
 
             const SizedBox(height: 26),
 
-            SizedBox(
-              height: 52,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: ElevatedButton(
                 onPressed: isLoading ? null : _submit,
                 child: isLoading

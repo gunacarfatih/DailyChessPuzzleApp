@@ -464,4 +464,92 @@ void main() {
 
     await closeDialog(tester, l10n);
   });
+
+  // RESPONSIVE_DELETION_MATRIX
+  for (final (size, scale) in <(Size, double)>[
+    (const Size(320, 640), 1.0),
+    (const Size(360, 800), 1.5),
+    (const Size(390, 844), 2.0),
+    (const Size(844, 390), 1.0),
+    (const Size(800, 1024), 1.0),
+  ]) {
+    for (final passwordAccount in [true, false]) {
+      testWidgets('Deletion responsive ${size.width}x${size.height} '
+          'scale=$scale password=$passwordAccount', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final semantics = tester.ensureSemantics();
+
+        try {
+          account.passwordAccount = passwordAccount;
+
+          final l10n = await openDialog(tester);
+
+          expect(find.byType(AccountDeletionDialog), findsOneWidget);
+
+          expect(
+            tester.widget<AlertDialog>(find.byType(AlertDialog)).scrollable,
+            isTrue,
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(deleteEnabled(tester, l10n), isFalse);
+
+          if (passwordAccount) {
+            final field = find.byType(TextField);
+
+            await tester.ensureVisible(field);
+            await tester.enterText(field, 'test-password');
+            await tester.pump();
+
+            expect(deleteEnabled(tester, l10n), isTrue);
+          } else {
+            final send = find.byType(OutlinedButton);
+
+            await tester.ensureVisible(send);
+            await tester.pump();
+
+            expect(tester.getSize(send).height, greaterThanOrEqualTo(48));
+
+            await sendCode(tester, l10n);
+
+            final field = find.byType(TextField);
+
+            await tester.ensureVisible(field);
+            await tester.enterText(field, '123456');
+            await tester.pump();
+
+            expect(account.codeRequests, 1);
+            expect(deleteEnabled(tester, l10n), isTrue);
+          }
+
+          final cancel = find.widgetWithText(TextButton, l10n.cancel);
+
+          await tester.ensureVisible(cancel);
+          await tester.pump();
+
+          expect(tester.getSize(cancel).height, greaterThanOrEqualTo(48));
+
+          expect(tester.takeException(), isNull);
+
+          await closeDialog(tester, l10n);
+
+          expect(account.deletionRequests, 0);
+          expect(account.isLoggedIn, isTrue);
+
+          expect(find.byType(AccountDeletionDialog), findsNothing);
+
+          expect(tester.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      });
+    }
+  }
 }

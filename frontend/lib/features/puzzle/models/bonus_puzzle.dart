@@ -10,6 +10,12 @@ class BonusPuzzle {
   final int currentMoveIndex;
   final int wrongMoves;
   final bool usedHint;
+  final int hintCount;
+  final bool canUseHint;
+  final bool isScoreDepleted;
+  final double? remainingScore;
+  final String? hintFromSquare;
+  final String? hintToSquare;
   final String? hintSquare;
 
   final DateTime? startedAtUtc;
@@ -27,6 +33,12 @@ class BonusPuzzle {
     this.currentMoveIndex = 0,
     this.wrongMoves = 0,
     this.usedHint = false,
+    this.hintCount = 0,
+    this.canUseHint = false,
+    this.isScoreDepleted = false,
+    this.remainingScore,
+    this.hintFromSquare,
+    this.hintToSquare,
     this.hintSquare,
     this.startedAtUtc,
     this.completedAtUtc,
@@ -63,6 +75,18 @@ class BonusPuzzle {
           parseInt(json['currentMoveIndex'] ?? json['CurrentMoveIndex']) ?? 0,
       wrongMoves: parseInt(json['wrongMoves'] ?? json['WrongMoves']) ?? 0,
       usedHint: (json['usedHint'] ?? json['UsedHint']) == true,
+      hintCount:
+          parseInt(json['hintCount'] ?? json['HintCount']) ??
+          ((json['usedHint'] ?? json['UsedHint']) == true ? 1 : 0),
+      canUseHint: (json['canUseHint'] ?? json['CanUseHint']) == true,
+      isScoreDepleted:
+          (json['isScoreDepleted'] ?? json['IsScoreDepleted']) == true,
+      remainingScore: double.tryParse(
+        '${json['remainingScore'] ?? json['RemainingScore']}',
+      ),
+      hintFromSquare: (json['hintFromSquare'] ?? json['HintFromSquare'])
+          ?.toString(),
+      hintToSquare: (json['hintToSquare'] ?? json['HintToSquare'])?.toString(),
       hintSquare: (json['hintSquare'] ?? json['HintSquare'])?.toString(),
       startedAtUtc: parseDate(json['startedAtUtc'] ?? json['StartedAtUtc']),
       completedAtUtc: parseDate(

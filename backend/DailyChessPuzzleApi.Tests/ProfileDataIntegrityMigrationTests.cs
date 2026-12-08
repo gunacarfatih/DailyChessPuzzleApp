@@ -588,26 +588,15 @@ public sealed class ProfileDataIntegrityMigrationTests
 
         await context.SaveChangesAsync();
 
-        var attempt = new PuzzleAttempt
-        {
-            PuzzleId = puzzle.Id,
-            UserId = userId,
-            ClientId = userId is null
+        return await HistoricalAttemptSeeder.AddAsync(
+            database,
+            puzzle.Id,
+            userId,
+            userId is null
                 ? $"guest-{Guid.NewGuid():N}"
                 : null,
-            PlayedOn = PlayedOn,
-            SubmittedAtUtc = Epoch,
-            Seconds = 10,
-            WrongMoves = 0,
-            UsedHint = false,
-            Score = 500m
-        };
-
-        context.PuzzleAttempts.Add(attempt);
-
-        await context.SaveChangesAsync();
-
-        return attempt.Id;
+            PlayedOn,
+            Epoch);
     }
 
     private static async Task<DatabaseSnapshot> ReadSnapshotAsync(

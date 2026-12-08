@@ -158,6 +158,8 @@ class _SettingsPageState extends State<SettingsPage> {
     final password = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: Text(AppLocalizations.of(context).linkGoogleAccount),
         content: TextField(
           controller: passwordController,
@@ -258,6 +260,11 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           title: Text(AppLocalizations.of(context).logout),
           content: Text(AppLocalizations.of(dialogContext).logoutConfirmation),
           actions: [
@@ -452,8 +459,8 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           if (!emailVerified) ...[
             const SizedBox(height: 16),
-            SizedBox(
-              height: 46,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: ElevatedButton.icon(
                 onPressed: _isLoggingOut || authProvider.isLoading
                     ? null
@@ -486,15 +493,17 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               const Icon(Icons.check_circle, color: Color(0xFFB7D7A8)),
               const SizedBox(width: 10),
-              Text(
-                AppLocalizations.of(context).accountActive,
-                style: const TextStyle(fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context).accountActive,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          SizedBox(
-            height: 46,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
             child: OutlinedButton.icon(
               onPressed: _isLoggingOut ? null : _confirmLogout,
               icon: _isLoggingOut
@@ -574,6 +583,11 @@ class _SettingsPageState extends State<SettingsPage> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           title: Text(AppLocalizations.of(dialogContext).changeAccountCountry),
           content: Column(
             mainAxisSize: MainAxisSize.min,

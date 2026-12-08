@@ -34,15 +34,19 @@ mixin _PuzzleBonus on _PuzzlePageBase {
       setState(() {
         _bonusPuzzle = bonus;
         _bonusHintUsed = bonus.usedHint;
+        _bonusHintCount = bonus.hintCount;
+        _serverCanUseBonusHint = bonus.canUseHint;
+        _isBonusScoreDepleted = bonus.isScoreDepleted;
         _isBonusEligible = bonus.isEligible;
-        _isBonusCompleted = bonus.isCompleted;
+        _isBonusCompleted = bonus.isCompleted || bonus.isScoreDepleted;
         _isBonusExpired = bonus.isExpired;
         _isBonusStarted = bonus.startedAtUtc != null;
         _bonusRemainingSeconds =
             bonus.remainingSeconds ?? _bonusDurationSeconds;
-        _bonusScore = bonus.score;
+        _bonusScore = bonus.isScoreDepleted ? 0.0 : bonus.score;
         _bonusWrongMoves = bonus.wrongMoves;
-        _bonusHintSquare = bonus.hintSquare;
+        _bonusHintSquare = bonus.hintFromSquare;
+        _bonusHintToSquare = bonus.hintToSquare;
         _isBonusLoading = false;
         _bonusError = null;
       });
@@ -94,13 +98,16 @@ mixin _PuzzleBonus on _PuzzlePageBase {
 
       final bonus = response.data!;
 
-      if (bonus.isExpired || bonus.isCompleted) {
+      if (bonus.isExpired || bonus.isCompleted || bonus.isScoreDepleted) {
         setState(() {
           _bonusPuzzle = bonus;
           _bonusHintUsed = bonus.usedHint;
+          _bonusHintCount = bonus.hintCount;
+          _serverCanUseBonusHint = bonus.canUseHint;
+          _isBonusScoreDepleted = bonus.isScoreDepleted;
           _isBonusExpired = bonus.isExpired;
-          _isBonusCompleted = bonus.isCompleted;
-          _bonusScore = bonus.score;
+          _isBonusCompleted = bonus.isCompleted || bonus.isScoreDepleted;
+          _bonusScore = bonus.isScoreDepleted ? 0.0 : bonus.score;
           _bonusRemainingSeconds = bonus.remainingSeconds ?? 0;
           _isBonusLoading = false;
         });
@@ -118,6 +125,9 @@ mixin _PuzzleBonus on _PuzzlePageBase {
       if (!isStarted) {
         _bonusPuzzle = bonus;
         _bonusHintUsed = bonus.usedHint;
+        _bonusHintCount = bonus.hintCount;
+        _serverCanUseBonusHint = bonus.canUseHint;
+        _isBonusScoreDepleted = bonus.isScoreDepleted;
         _bonusPosition = null;
         _bonusStartingPosition = null;
         _bonusLastMove = null;
@@ -125,8 +135,9 @@ mixin _PuzzleBonus on _PuzzlePageBase {
         _bonusWrongMoves = bonus.wrongMoves;
         _bonusRemainingSeconds =
             bonus.remainingSeconds ?? _bonusDurationSeconds;
-        _bonusScore = bonus.score;
-        _bonusHintSquare = bonus.hintSquare;
+        _bonusScore = bonus.isScoreDepleted ? 0.0 : bonus.score;
+        _bonusHintSquare = bonus.hintFromSquare;
+        _bonusHintToSquare = bonus.hintToSquare;
 
         setState(() {
           _isBonusMode = true;
@@ -161,14 +172,18 @@ mixin _PuzzleBonus on _PuzzlePageBase {
 
       _bonusPuzzle = bonus;
       _bonusHintUsed = bonus.usedHint;
+      _bonusHintCount = bonus.hintCount;
+      _serverCanUseBonusHint = bonus.canUseHint;
+      _isBonusScoreDepleted = bonus.isScoreDepleted;
       _bonusPosition = currentPosition;
       _bonusStartingPosition = startingPosition;
       _bonusLastMove = _lastPlayedMove(playedMoves);
       _bonusNextMoveIndex = playedMoves.length;
       _bonusWrongMoves = bonus.wrongMoves;
       _bonusRemainingSeconds = bonus.remainingSeconds ?? _bonusDurationSeconds;
-      _bonusScore = bonus.score;
-      _bonusHintSquare = bonus.hintSquare;
+      _bonusScore = bonus.isScoreDepleted ? 0.0 : bonus.score;
+      _bonusHintSquare = bonus.hintFromSquare;
+      _bonusHintToSquare = bonus.hintToSquare;
 
       _controller = ChessboardController(
         game: _buildBonusGame(currentPosition),
@@ -231,13 +246,16 @@ mixin _PuzzleBonus on _PuzzlePageBase {
 
       final bonus = response.data!;
 
-      if (bonus.isExpired || bonus.isCompleted) {
+      if (bonus.isExpired || bonus.isCompleted || bonus.isScoreDepleted) {
         setState(() {
           _bonusPuzzle = bonus;
           _bonusHintUsed = bonus.usedHint;
+          _bonusHintCount = bonus.hintCount;
+          _serverCanUseBonusHint = bonus.canUseHint;
+          _isBonusScoreDepleted = bonus.isScoreDepleted;
           _isBonusExpired = bonus.isExpired;
-          _isBonusCompleted = bonus.isCompleted;
-          _bonusScore = bonus.score;
+          _isBonusCompleted = bonus.isCompleted || bonus.isScoreDepleted;
+          _bonusScore = bonus.isScoreDepleted ? 0.0 : bonus.score;
           _bonusRemainingSeconds = 0;
           _isBonusLoading = false;
         });
@@ -268,13 +286,17 @@ mixin _PuzzleBonus on _PuzzlePageBase {
 
       _bonusPuzzle = bonus;
       _bonusHintUsed = bonus.usedHint;
+      _bonusHintCount = bonus.hintCount;
+      _serverCanUseBonusHint = bonus.canUseHint;
+      _isBonusScoreDepleted = bonus.isScoreDepleted;
       _bonusPosition = currentPosition;
       _bonusStartingPosition = startingPosition;
       _bonusLastMove = _lastPlayedMove(playedMoves);
       _bonusNextMoveIndex = playedMoves.length;
       _bonusWrongMoves = bonus.wrongMoves;
-      _bonusHintSquare = bonus.hintSquare;
-      _bonusScore = bonus.score;
+      _bonusHintSquare = bonus.hintFromSquare;
+      _bonusHintToSquare = bonus.hintToSquare;
+      _bonusScore = bonus.isScoreDepleted ? 0.0 : bonus.score;
 
       _controller?.dispose();
 
@@ -311,7 +333,14 @@ mixin _PuzzleBonus on _PuzzlePageBase {
 
   @override
   Future<void> _onBonusMove(Move move) async {
-    if (_isBonusLoading || _isBonusSubmitting) return;
+    if (_isBonusStatusChecking) {
+      _restoreBonusBoard();
+      return;
+    }
+
+    if (_isBonusLoading || _isBonusSubmitting || _isBonusScoreDepleted) {
+      return;
+    }
     if (!_isAuthenticated ||
         !_isBonusMode ||
         !_isBonusStarted ||
@@ -348,7 +377,7 @@ mixin _PuzzleBonus on _PuzzlePageBase {
       final response = await _sendOperation(
         'bonus:$generation:move:$expectedMoveIndex:${move.uci}',
         generation,
-            (operationId) => _puzzleApiService.submitBonusMove(
+        (operationId) => _puzzleApiService.submitBonusMove(
           uci: move.uci,
           expectedMoveIndex: expectedMoveIndex,
           operationId: operationId,
@@ -402,14 +431,28 @@ mixin _PuzzleBonus on _PuzzlePageBase {
       final playedMoves = data.playedMoves;
       final serverWrongMoves = data.wrongMoves ?? _bonusWrongMoves;
       final serverMoveIndex = data.currentMoveIndex ?? playedMoves.length;
-      final serverCompleted = data.isCompleted || data.isSolved;
+      final serverCompleted =
+          data.isCompleted || data.isSolved || data.isScoreDepleted;
+
+      _bonusHintCount = data.hintCount;
+      _bonusHintUsed = data.hintCount > 0;
+      _serverCanUseBonusHint = data.canUseHint;
+      _isBonusScoreDepleted = data.isScoreDepleted;
       final serverExpired = data.isExpired;
 
       if (serverCompleted || serverExpired) _stopBonusTimer();
 
+      if (data.isScoreDepleted) {
+        _bonusWrongMoves = serverWrongMoves;
+        _restoreBonusBoard();
+        _applyBonusScoreDepletion();
+        return;
+      }
+
       final oldMoveCount = _bonusNextMoveIndex;
 
-      if (serverExpired || (serverCompleted && playedMoves.length <= oldMoveCount)) {
+      if (serverExpired ||
+          (serverCompleted && playedMoves.length <= oldMoveCount)) {
         _restoreBonusBoard();
         setState(() {
           _isBonusLoading = false;
@@ -417,15 +460,20 @@ mixin _PuzzleBonus on _PuzzlePageBase {
           _isBonusCompleted = serverCompleted;
           _bonusWrongMoves = serverWrongMoves;
         });
-        if (serverCompleted && !serverExpired) await _finishBonusPuzzle(generation: generation);
+        if (serverCompleted && !serverExpired) {
+          await _finishBonusPuzzle(generation: generation);
+        }
         return;
       }
       if (playedMoves.length <= oldMoveCount) {
         final wrong = serverWrongMoves > _bonusWrongMoves;
         setState(() {
           _bonusWrongMoves = serverWrongMoves;
-          _bonusFeedbackKind = wrong ? _PuzzleFeedbackKind.wrong : _PuzzleFeedbackKind.info;
-          _bonusFeedback = (l10n) => wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
+          _bonusFeedbackKind = wrong
+              ? _PuzzleFeedbackKind.wrong
+              : _PuzzleFeedbackKind.info;
+          _bonusFeedback = (l10n) =>
+              wrong ? l10n.wrongMoveRetry : l10n.yourTurnFindMove;
         });
 
         if (wrong && _bonusRemainingSeconds > 0) {
@@ -461,10 +509,16 @@ mixin _PuzzleBonus on _PuzzlePageBase {
         await Future.delayed(_opponentReplyDelay);
         if (!_isCurrentGeneration(generation)) return;
         final replyPosition = _buildPositionFromPlayedMoves(
-            playerPosition.fen, playedMoves.skip(oldMoveCount + 1).toList());
+          playerPosition.fen,
+          playedMoves.skip(oldMoveCount + 1).toList(),
+        );
         _bonusPosition = replyPosition;
         _bonusLastMove = _lastPlayedMove(playedMoves);
-        _controller?.updatePosition(_buildBonusGame(replyPosition), animate: true, resetPremove: true);
+        _controller?.updatePosition(
+          _buildBonusGame(replyPosition),
+          animate: true,
+          resetPremove: true,
+        );
         await Future.delayed(_opponentAnimationDelay);
         if (!_isCurrentGeneration(generation)) return;
         _playingReply = false;
@@ -472,9 +526,11 @@ mixin _PuzzleBonus on _PuzzlePageBase {
         await arrival;
         if (!_isCurrentGeneration(generation)) return;
       }
-      _bonusNextMoveIndex = serverMoveIndex > 0 ? serverMoveIndex : playedMoves.length;
+      _bonusNextMoveIndex = serverMoveIndex > 0
+          ? serverMoveIndex
+          : playedMoves.length;
       _bonusHintSquare = null;
-
+      _bonusHintToSquare = null;
 
       setState(() {
         _isBonusLoading = false;
@@ -508,6 +564,161 @@ mixin _PuzzleBonus on _PuzzlePageBase {
     }
   }
 
+  @override
+  Future<void> _checkBonusSessionStatus(int generation) async {
+    if (!_isCurrentGeneration(generation) ||
+        !_isAuthenticated ||
+        !_isBonusMode ||
+        !_isBonusStarted ||
+        _isBonusCompleted ||
+        _isBonusExpired ||
+        _isBonusScoreDepleted ||
+        _isBonusLoading ||
+        _isBonusSubmitting ||
+        _playingReply ||
+        _isBonusStatusChecking) {
+      return;
+    }
+
+    final puzzleId = _bonusPuzzle?.puzzleId;
+    final moveIndex = _bonusNextMoveIndex;
+    final wrongMoves = _bonusWrongMoves;
+    final hintCount = _bonusHintCount;
+
+    _isBonusStatusChecking = true;
+
+    try {
+      final response = await _puzzleApiService.getBonusPuzzle();
+
+      if (!_isCurrentGeneration(generation) ||
+          !_isBonusMode ||
+          !_isBonusStarted ||
+          _isBonusLoading ||
+          _isBonusSubmitting ||
+          _playingReply ||
+          _isBonusCompleted ||
+          _isBonusExpired ||
+          _isBonusScoreDepleted ||
+          _bonusPuzzle?.puzzleId != puzzleId ||
+          _bonusNextMoveIndex != moveIndex ||
+          _bonusWrongMoves != wrongMoves ||
+          _bonusHintCount != hintCount) {
+        return;
+      }
+
+      if (!response.success || response.data == null) return;
+
+      final bonus = response.data!;
+
+      if (bonus.puzzleId != puzzleId ||
+          bonus.startedAtUtc != _bonusPuzzle?.startedAtUtc ||
+          bonus.currentMoveIndex < moveIndex ||
+          bonus.wrongMoves < wrongMoves ||
+          bonus.hintCount < hintCount) {
+        return;
+      }
+
+      if (bonus.currentMoveIndex != moveIndex) {
+        final fen = bonus.fen ?? _bonusPuzzle?.fen;
+
+        if (fen == null || fen.isEmpty) return;
+
+        final position = _buildPositionFromPlayedMoves(fen, bonus.playedMoves);
+
+        _bonusPosition = position;
+        _bonusStartingPosition = _positionAfterFirstMove(
+          fen,
+          bonus.playedMoves,
+        );
+        _bonusLastMove = _lastPlayedMove(bonus.playedMoves);
+
+        _controller?.updatePosition(
+          _buildBonusGame(position),
+          animate: false,
+          resetPremove: true,
+        );
+      }
+
+      setState(() {
+        _bonusPuzzle = bonus;
+        _bonusNextMoveIndex = bonus.currentMoveIndex;
+        _bonusWrongMoves = bonus.wrongMoves;
+        _bonusHintCount = bonus.hintCount;
+        _bonusHintUsed = bonus.usedHint;
+        _serverCanUseBonusHint = bonus.canUseHint;
+        _bonusHintSquare = bonus.hintFromSquare;
+        _bonusHintToSquare = bonus.hintToSquare;
+
+        if (bonus.remainingSeconds != null) {
+          _bonusRemainingSeconds = bonus.remainingSeconds!;
+        }
+      });
+
+      if (bonus.isScoreDepleted) {
+        _applyBonusScoreDepletion();
+        return;
+      }
+
+      if (bonus.isExpired || bonus.isCompleted) {
+        _stopBonusTimer();
+
+        setState(() {
+          _isBonusExpired = bonus.isExpired;
+          _isBonusCompleted = bonus.isCompleted;
+          _bonusRemainingSeconds = 0;
+          _bonusScore = bonus.score;
+          _serverCanUseBonusHint = false;
+          _bonusHintSquare = null;
+          _bonusHintToSquare = null;
+          _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+          _bonusFeedback = (l10n) => bonus.isExpired
+              ? l10n.bonusTimeExpired
+              : l10n.bonusAlreadyCompleted;
+        });
+
+        unawaited(_refreshLeaderboardSafely(generation: generation));
+
+        unawaited(_refreshProfileSafely(generation: generation));
+      }
+    } catch (error) {
+      _debugLog('Bonus session status error: $error');
+    } finally {
+      _isBonusStatusChecking = false;
+    }
+  }
+
+  void _applyBonusScoreDepletion() {
+    _stopBonusTimer();
+
+    setState(() {
+      _isBonusScoreDepleted = true;
+      _isBonusCompleted = true;
+      _isBonusExpired = false;
+      _isBonusLoading = false;
+      _isBonusSubmitting = false;
+      _bonusSaveFailed = false;
+      _playingReply = false;
+
+      _bonusScore = 0.0;
+      _bonusRemainingSeconds = 0;
+
+      _serverCanUseBonusHint = false;
+      _bonusHintSquare = null;
+      _bonusHintToSquare = null;
+
+      _showBonusCompletionAnimation = false;
+
+      _bonusFeedbackKind = _PuzzleFeedbackKind.info;
+      _bonusFeedback = (l10n) => l10n.scoreDepleted;
+    });
+
+    final generation = _puzzleGeneration;
+
+    unawaited(_refreshLeaderboardSafely(generation: generation));
+
+    unawaited(_refreshProfileSafely(generation: generation));
+  }
+
   void _restoreBonusBoard() {
     final position = _bonusPosition;
 
@@ -537,7 +748,8 @@ mixin _PuzzleBonus on _PuzzlePageBase {
       final response = await _sendOperation(
         'bonus:$generation:hint:$_bonusNextMoveIndex',
         generation,
-            (operationId) => _puzzleApiService.useBonusHint(
+        (operationId) => _puzzleApiService.useBonusHint(
+          expectedMoveIndex: _bonusNextMoveIndex,
           operationId: operationId,
         ),
       );
@@ -549,18 +761,31 @@ mixin _PuzzleBonus on _PuzzlePageBase {
       }
 
       final data = response.data!;
-      final hintSquare = data.hintSquare;
+      if (data.isScoreDepleted) {
+        _bonusHintCount = data.hintCount;
+        _bonusHintUsed = data.hintCount > 0;
 
-      if (hintSquare == null || hintSquare.isEmpty) {
-        throw Exception('Sunucu ipucu karesini döndürmedi.');
+        _applyBonusScoreDepletion();
+        return;
+      }
+
+      final hintSquare = data.hintFromSquare;
+      final hintTarget = data.hintToSquare;
+
+      if (!data.isScoreDepleted && (hintSquare == null || hintTarget == null)) {
+        throw Exception('Sunucudan ipucu hamlesi alınamadı.');
       }
 
       setState(() {
         _isBonusLoading = false;
         _bonusHintSquare = hintSquare;
-        _bonusHintUsed = true;
+        _bonusHintToSquare = hintTarget;
+        _bonusHintCount = data.hintCount;
+        _serverCanUseBonusHint = data.canUseHint;
+        _isBonusScoreDepleted = data.isScoreDepleted;
+        _bonusHintUsed = data.hintCount > 0;
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
-        _bonusFeedback = (l10n) => l10n.hintMovePiece(hintSquare);
+        _bonusFeedback = (l10n) => l10n.hintUsed;
       });
     } catch (error, stackTrace) {
       _debugLog('Bonus ipucu hatası: $error');
@@ -579,6 +804,7 @@ mixin _PuzzleBonus on _PuzzlePageBase {
 
   @override
   Future<void> _finishBonusPuzzle({required int generation}) async {
+    if (_isBonusScoreDepleted) return;
     if (!_isCurrentGeneration(generation) ||
         !_isAuthenticated ||
         _isBonusSubmitting) {
@@ -605,6 +831,11 @@ mixin _PuzzleBonus on _PuzzlePageBase {
 
       final score = response.data?.score;
 
+      if (response.data?.isScoreDepleted == true) {
+        _applyBonusScoreDepletion();
+        return;
+      }
+
       setState(() {
         _bonusScore = score;
         _isBonusCompleted = true;
@@ -614,9 +845,9 @@ mixin _PuzzleBonus on _PuzzlePageBase {
         _bonusRemainingSeconds = 0;
         _bonusFeedbackKind = _PuzzleFeedbackKind.info;
         _bonusFeedback = (l10n) =>
-        score != null ? l10n.bonusScoreSaved : l10n.bonusPuzzleCompleted;
+            score != null ? l10n.bonusScoreSaved : l10n.bonusPuzzleCompleted;
 
-        _showBonusCompletionAnimation = true;
+        _showBonusCompletionAnimation = score != null && score > 0;
       });
 
       unawaited(_refreshLeaderboardSafely(generation: generation));
@@ -658,7 +889,9 @@ mixin _PuzzleBonus on _PuzzlePageBase {
     _isBonusLoading = false;
     _controller?.dispose();
 
-    _controller = position == null ? null : ChessboardController(game: _buildGame(position));
+    _controller = position == null
+        ? null
+        : ChessboardController(game: _buildGame(position));
 
     setState(() {
       _isBonusMode = false;

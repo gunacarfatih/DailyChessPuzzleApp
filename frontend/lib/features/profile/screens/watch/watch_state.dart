@@ -1,4 +1,3 @@
-
 part of '../profile_watch_page.dart';
 
 abstract class _ProfileWatchBase extends State<ProfileWatchPage>
@@ -75,16 +74,13 @@ abstract class _ProfileWatchBase extends State<ProfileWatchPage>
   // ---------------------------------------------------------
 
   ({List<Position> positions, List<String> sanMoves}) _buildPositions(
-      String fen,
-      List<String> moves,
-      );
+    String fen,
+    List<String> moves,
+  );
 
   void _syncBoard({bool animate = false});
 
-  void _goToMove(
-      int target, {
-        bool animate = true,
-      });
+  void _goToMove(int target, {bool animate = true});
 
   void _goToFirstMove();
 

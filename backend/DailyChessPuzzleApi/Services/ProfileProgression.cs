@@ -238,6 +238,9 @@ public static class ProfileProgression
                 nameof(kind));
         }
 
+        if (attempt.IsScoreDepleted || attempt.Score <= 0m)
+            return;
+
         var alreadyAwarded = await db.ProfileProgress
             .AsNoTracking()
             .AnyAsync(

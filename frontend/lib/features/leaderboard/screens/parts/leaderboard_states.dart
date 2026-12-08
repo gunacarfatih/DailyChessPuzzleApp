@@ -23,6 +23,7 @@ extension _LeaderboardStates on LeaderboardPageState {
             ),
             const SizedBox(height: 16),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => _loadLeaderboard(forceRefresh: true),
               child: Text(AppLocalizations.of(context).retry),
             ),

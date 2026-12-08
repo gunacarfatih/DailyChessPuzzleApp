@@ -109,7 +109,7 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
             wrong.GetProperty("currentMoveIndex").GetInt32());
 
         var hint = await PostAsync(
-            client, user, $"hint?sessionId={sessionId}");
+            client, user, $"hint?sessionId={sessionId}&expectedMoveIndex=1");
 
         Assert.True(
             hint.GetProperty("usedHint").GetBoolean());
@@ -174,7 +174,7 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
         Assert.Equal(1, counter.QueryCount);
 
         await PostAsync(
-            client, user, $"hint?sessionId={sessionId}");
+            client, user, $"hint?sessionId={sessionId}&expectedMoveIndex=1");
 
         Assert.Equal(1, counter.QueryCount);
     }
@@ -279,7 +279,7 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
             wrong.GetProperty("currentMoveIndex").GetInt32());
 
         var hint = await PostAsync(
-            client, user, "bonus/hint");
+            client, user, "bonus/hint?expectedMoveIndex=1");
 
         Assert.True(
             hint.GetProperty("usedHint").GetBoolean());
@@ -345,7 +345,7 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
         Assert.Equal(1, counter.QueryCount);
 
         await PostAsync(
-            client, user, "bonus/hint");
+            client, user, "bonus/hint?expectedMoveIndex=1");
 
         Assert.Equal(1, counter.QueryCount);
     }
@@ -585,8 +585,8 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
         Assert.Equal(1, replay.GetProperty("wrongMoves").GetInt32());
 
         var hintId = Guid.NewGuid();
-        var hint = await PostAsync(client, owner, $"hint?sessionId={sessionId}&operationId={hintId}");
-        var replayedHint = await PostAsync(client, owner, $"hint?sessionId={sessionId}&operationId={hintId}");
+        var hint = await PostAsync(client, owner, $"hint?sessionId={sessionId}&operationId={hintId}&expectedMoveIndex=1");
+        var replayedHint = await PostAsync(client, owner, $"hint?sessionId={sessionId}&operationId={hintId}&expectedMoveIndex=1");
         Assert.Equal(hint.GetRawText(), replayedHint.GetRawText());
 
         using var conflict = await SendMoveAsync(
@@ -650,7 +650,7 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", owner.AccessToken);
         var first = await PostAsync(client, owner, "session/start");
         var id = first.GetProperty("sessionId").GetInt32();
-        await PostAsync(client, owner, $"hint?sessionId={id}");
+        await PostAsync(client, owner, $"hint?sessionId={id}&expectedMoveIndex=1");
         using var denied = await client.PostAsync($"/api/puzzle/session/{id}/reset?isReplay=true", null);
         Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         var resumed = await PostAsync(client, owner, "session/start?requireCleanPractice=true&clientId=another-device");
@@ -801,7 +801,7 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
     }
 
     [PostgresRedisFact]
-    public async Task Warm_daily_and_bonus_actions_measure_redis_and_do_not_write_postgres()
+    public async Task Warm_daily_and_bonus_operation_replays_measure_redis_and_do_not_write_postgres()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync();
         await using var redis = await RedisTestDatabase.CreateAsync();
@@ -828,9 +828,22 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
         {
             var label = bonus ? "bonus" : "daily";
             var movePath = bonus ? "bonus/move" : "move";
-            var hintPath = bonus ? "bonus/hint" : $"hint?sessionId={sessionId}";
-            var delimiter = bonus ? "?" : "&";
-            await PostAsync(client, owner, hintPath);
+            var hintPath = bonus ? "bonus/hint?expectedMoveIndex=1" : $"hint?sessionId={sessionId}&expectedMoveIndex=1";
+            var delimiter = "&";
+            var hintOperationId = Guid.NewGuid();
+            var moveOperationId = Guid.NewGuid();
+
+            await PostAsync(client, owner,
+                $"{hintPath}{delimiter}operationId={hintOperationId:D}");
+
+            await PostAsync(client, owner, movePath,
+                new
+                {
+                    sessionId,
+                    uci = "a7a6",
+                    expectedMoveIndex = 1,
+                    operationId = moveOperationId
+                });
 
             counter.Reset();
             var timings = new List<double>();
@@ -844,11 +857,11 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
                     if (i % 2 == 0)
                     {
                         await PostAsync(client, owner, movePath,
-                            new { sessionId, uci = "a7a6", expectedMoveIndex = 1, operationId = Guid.NewGuid() });
+                            new { sessionId, uci = "a7a6", expectedMoveIndex = 1, operationId = moveOperationId });
                     }
                     else
                     {
-                        await PostAsync(client, owner, $"{hintPath}{delimiter}operationId={Guid.NewGuid():D}");
+                        await PostAsync(client, owner, $"{hintPath}{delimiter}operationId={hintOperationId:D}");
                     }
                     timings.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
                 }
@@ -865,7 +878,7 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
             Assert.Equal(0, counter.QueryCount);
             Assert.Equal(0, counter.BonusAssignmentQueryCount);
             output.WriteLine(
-                $"{label}: {timings.Count} HTTP actions, SQL commands={counter.CommandCount}, " +
+                $"{label}: {timings.Count} HTTP operation replays, SQL commands={counter.CommandCount}, " +
                 $"SQL writes={counter.WriteCommandCount}, exclusive SQL locks={counter.ExclusiveLockCount}, " +
                 $"HTTP p50={Percentile(timings, 0.50):F3} ms, p95={Percentile(timings, 0.95):F3} ms, " +
                 $"Redis commands={redisTimes.Length}, Redis p50={Percentile(redisTimes, 0.50):F3} ms, " +

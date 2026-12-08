@@ -6,6 +6,12 @@ class PuzzleSession {
   final int currentMoveIndex;
   final int wrongMoves;
   final bool usedHint;
+  final int hintCount;
+  final bool canUseHint;
+  final bool isScoreDepleted;
+  final double? remainingScore;
+  final String? hintFromSquare;
+  final String? hintToSquare;
   final bool isSolved;
   final bool isCompleted;
   final DateTime? startedAtUtc;
@@ -20,6 +26,12 @@ class PuzzleSession {
     required this.currentMoveIndex,
     required this.wrongMoves,
     required this.usedHint,
+    this.hintCount = 0,
+    this.canUseHint = false,
+    this.isScoreDepleted = false,
+    this.remainingScore,
+    this.hintFromSquare,
+    this.hintToSquare,
     required this.isSolved,
     required this.isCompleted,
     required this.startedAtUtc,
@@ -47,6 +59,14 @@ class PuzzleSession {
       currentMoveIndex: asInt('currentMoveIndex'),
       wrongMoves: asInt('wrongMoves'),
       usedHint: read('usedHint') == true,
+      hintCount:
+          int.tryParse('${read('hintCount')}') ??
+          (read('usedHint') == true ? 1 : 0),
+      canUseHint: read('canUseHint') == true,
+      isScoreDepleted: read('isScoreDepleted') == true,
+      remainingScore: double.tryParse('${read('remainingScore')}'),
+      hintFromSquare: read('hintFromSquare')?.toString(),
+      hintToSquare: read('hintToSquare')?.toString(),
       isSolved: read('isSolved') == true,
       isCompleted: read('isCompleted') == true,
       startedAtUtc: started == null

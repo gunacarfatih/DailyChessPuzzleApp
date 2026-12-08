@@ -1,4 +1,4 @@
-﻿
+
 namespace DailyChessPuzzleApi.DTOs
 {
     public class PuzzleSessionResponse
@@ -18,6 +18,18 @@ namespace DailyChessPuzzleApi.DTOs
         public int WrongMoves { get; set; }
 
         public bool UsedHint { get; set; }
+
+        public int HintCount { get; set; }
+
+        public bool IsScoreDepleted { get; set; }
+
+        public bool CanUseHint { get; set; }
+
+        public string? HintFromSquare { get; set; }
+
+        public string? HintToSquare { get; set; }
+
+        public decimal? RemainingScore { get; set; }
 
         public bool IsSolved { get; set; }
 

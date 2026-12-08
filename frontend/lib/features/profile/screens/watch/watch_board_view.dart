@@ -70,14 +70,16 @@ mixin _WatchBoardView on _ProfileWatchBase {
 
         const SizedBox(width: AppTheme.spacingSm),
 
-        Text(
-          isWhite ? _l10n.whiteSide : _l10n.blackSide,
+        Flexible(
+          child: Text(
+            isWhite ? _l10n.whiteSide : _l10n.blackSide,
 
-          style: TextStyle(
-            color: isCurrentTurn ? _gold : AppTheme.textSecondaryColor,
+            style: TextStyle(
+              color: isCurrentTurn ? _gold : AppTheme.textSecondaryColor,
 
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
 

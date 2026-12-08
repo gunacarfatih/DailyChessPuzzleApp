@@ -26,12 +26,14 @@ mixin _WatchThemes on _ProfileWatchBase {
             children: [
               const Icon(Icons.sell_outlined, color: _gold, size: 18),
               const SizedBox(width: AppTheme.spacingSm),
-              Text(
-                _l10n.puzzleThemes,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  _l10n.puzzleThemes,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],

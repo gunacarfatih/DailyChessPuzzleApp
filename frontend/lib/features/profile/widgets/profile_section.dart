@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/theme/app_theme.dart';
 
 class ProfileSection extends StatelessWidget {
-  const ProfileSection({super.key, required this.title, required this.icon,
-    required this.children, this.initiallyExpanded = false,
-    this.onExpansionChanged});
+  const ProfileSection({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.children,
+    this.initiallyExpanded = false,
+    this.onExpansionChanged,
+  });
   final Widget title;
   final IconData icon;
   final List<Widget> children;
@@ -14,7 +20,9 @@ class ProfileSection extends StatelessWidget {
   static BoxDecoration get decoration => BoxDecoration(
     color: AppTheme.profileSurfaceColor,
     borderRadius: BorderRadius.circular(20),
-    border: Border.all(color: AppTheme.profileGoldColor.withValues(alpha: 0.35)),
+    border: Border.all(
+      color: AppTheme.profileGoldColor.withValues(alpha: 0.35),
+    ),
   );
 
   @override
@@ -31,7 +39,9 @@ class ProfileSection extends StatelessWidget {
       collapsedIconColor: AppTheme.profileGoldColor,
       leading: Icon(icon, color: AppTheme.profileGoldColor, size: 22),
       title: DefaultTextStyle.merge(
-          style: const TextStyle(fontWeight: FontWeight.w700), child: title),
+        style: const TextStyle(fontWeight: FontWeight.w700),
+        child: title,
+      ),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: children,
     ),

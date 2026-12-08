@@ -40,7 +40,7 @@ namespace DailyChessPuzzleApi.Services
             }
 
             return await ReadBonusAsync(assignment,
-                await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken));
+                await GetCachedPuzzleAsync(assignment.PuzzleId, cancellationToken), cancellationToken);
         }
 
         public async Task<BonusPuzzleResponse> StartBonusAsync(
@@ -117,7 +117,7 @@ namespace DailyChessPuzzleApi.Services
                 }
 
                 await transaction.CommitAsync(cancellationToken);
-                return await ReadBonusAsync(assignment, cachedPuzzle);
+                return await ReadBonusAsync(assignment, cachedPuzzle, cancellationToken);
             }
             catch
             {
@@ -143,11 +143,12 @@ namespace DailyChessPuzzleApi.Services
         public async Task<PuzzleSessionResponse> UseBonusHintAsync(
             int userId,
             CancellationToken cancellationToken = default,
-            Guid? operationId = null)
+            Guid? operationId = null,
+            int? expectedMoveIndex = null)
         {
             var game = await FindBonusGameAsync(userId, cancellationToken);
             return await PlayAsync(GameSessionType.Bonus, game.Id, userId, null,
-                MakeHint(operationId), cancellationToken, firstSnapshot: game);
+                MakeHint(operationId, expectedMoveIndex), cancellationToken, firstSnapshot: game);
         }
 
         public async Task<BonusPuzzleSubmitResponse> SubmitBonusAsync(
@@ -161,11 +162,38 @@ namespace DailyChessPuzzleApi.Services
 
             for (var retry = 0; game.Status == GameSessionStatus.Active && retry < 8; retry++)
             {
-                if (DateTime.UtcNow < game.DeadlineUtc)
-                    throw new AppException(409, "BONUS_NOT_SOLVED");
+                var now = DateTime.UtcNow;
 
-                if (await ExpireBonusAsync(game))
-                    break;
+                var puzzle = await GetCachedPuzzleAsync(
+                    game.PuzzleId, cancellationToken);
+
+                if (ApplyScoreDepletion(
+                    game, puzzle,
+                    GetScoreEvaluationTime(game, now)))
+                {
+                    var update = await _sessions.TryUpdateAsync(
+                        game, game.Version);
+
+                    if (update == GameSessionUpdateResult.Success)
+                        break;
+
+                    if (update is not (
+                        GameSessionUpdateResult.VersionConflict or
+                        GameSessionUpdateResult.InvalidStatus))
+                    {
+                        throw new AppException(
+                            503, "GAME_SESSION_UNAVAILABLE");
+                    }
+                }
+                else
+                {
+                    if (now < game.DeadlineUtc)
+                        throw new AppException(
+                            409, "BONUS_NOT_SOLVED");
+
+                    if (await ExpireBonusAsync(game))
+                        break;
+                }
 
                 game = await _sessions.GetAsync(GameSessionType.Bonus, game.Id)
                     ?? throw new AppException(409, "SESSION_NOT_FOUND");
@@ -229,13 +257,26 @@ namespace DailyChessPuzzleApi.Services
                 0,
                 moves.Length);
 
-            var isExpired = assignment.StartedAtUtc.HasValue &&
+            var isExpired = !assignment.IsScoreDepleted && assignment.StartedAtUtc.HasValue &&
                             assignment.PuzzleAttempt == null &&
                             IsBonusTimeExpired(assignment);
+
+            var hintMove = GetActiveHintMove(
+                cachedPuzzle,
+                assignment.CurrentMoveIndex,
+                assignment.LastHintMoveIndex,
+                !assignment.StartedAtUtc.HasValue ||
+                assignment.IsCompleted ||
+                assignment.IsScoreDepleted ||
+                assignment.CompletedAtUtc.HasValue ||
+                isExpired);
 
             return new BonusPuzzleResponse
             {
                 IsEligible = true,
+                HintSquare = hintMove?[..2],
+                HintFromSquare = hintMove?[..2],
+                HintToSquare = hintMove?.Substring(2, 2),
                 IsCompleted = assignment.IsCompleted,
                 IsExpired = isExpired,
                 PuzzleId = assignment.PuzzleId,
@@ -246,10 +287,22 @@ namespace DailyChessPuzzleApi.Services
                 CurrentMoveIndex = assignment.CurrentMoveIndex,
                 WrongMoves = assignment.WrongMoves,
                 UsedHint = assignment.UsedHint,
+                HintCount = Math.Max(assignment.HintCount, assignment.UsedHint ? 1 : 0),
+                IsScoreDepleted = assignment.IsScoreDepleted,
+                CanUseHint = assignment.StartedAtUtc.HasValue &&
+                    !assignment.IsCompleted &&
+                    !assignment.IsScoreDepleted &&
+                    !assignment.CompletedAtUtc.HasValue &&
+                    !isExpired &&
+                    assignment.CurrentMoveIndex < moves.Length &&
+                    assignment.LastHintMoveIndex != assignment.CurrentMoveIndex,
                 StartedAtUtc = assignment.StartedAtUtc,
                 CompletedAtUtc = assignment.CompletedAtUtc,
                 RemainingSeconds = GetBonusRemainingSeconds(assignment),
-                Score = assignment.PuzzleAttempt?.Score
+                RemainingScore = assignment.IsScoreDepleted || isExpired
+                    ? 0m
+                    : assignment.PuzzleAttempt?.Score,
+                Score = assignment.IsScoreDepleted ? 0m : assignment.PuzzleAttempt?.Score
             };
         }
 

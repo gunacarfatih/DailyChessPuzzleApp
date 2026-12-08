@@ -1,4 +1,4 @@
-﻿namespace DailyChessPuzzleApi.Models
+namespace DailyChessPuzzleApi.Models
 {
     public class BonusPuzzleAssignment
     {
@@ -22,6 +22,12 @@
         public int WrongMoves { get; set; }
 
         public bool UsedHint { get; set; }
+
+        public int HintCount { get; set; }
+
+        public bool IsScoreDepleted { get; set; }
+
+        public int? LastHintMoveIndex { get; set; }
 
         // Bonus bulmacanın sunucu tarafındaki başlangıç zamanı.
         public DateTime? StartedAtUtc { get; set; }

@@ -54,10 +54,23 @@ namespace DailyChessPuzzleApi.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
+                    b.Property<int>("HintCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsCompleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<bool>("IsScoreDepleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("LastHintMoveIndex")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("NextMoveAllowedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -438,6 +451,16 @@ namespace DailyChessPuzzleApi.Migrations
                     b.Property<string>("CountryCode")
                         .HasColumnType("text");
 
+                    b.Property<int>("HintCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<bool>("IsScoreDepleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<DateOnly>("PlayedOn")
                         .HasColumnType("date");
 
@@ -526,10 +549,23 @@ namespace DailyChessPuzzleApi.Migrations
                         .HasColumnType("integer")
                         .HasDefaultValue(1);
 
+                    b.Property<int>("HintCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<bool>("IsCompleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<bool>("IsScoreDepleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("LastHintMoveIndex")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("NextMoveAllowedAtUtc")
                         .HasColumnType("timestamp with time zone");
