@@ -24,11 +24,15 @@ RUN dotnet publish DailyChessPuzzleApi/DailyChessPuzzleApi.csproj \
 # 2. Aşama: Yalnızca çalışma zamanı
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY --from=build /app/publish .
 
-ENV ASPNETCORE_URLS=http://+:8080
+ENV ASPNETCORE_HTTP_PORTS=8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 
 EXPOSE 8080
