@@ -1,0 +1,28 @@
+<div class="google-section">
+  <div class="separator">
+    <span>{{ 'or' | transloco }}</span>
+  </div>
+
+  @if (!ready()) {
+    <button
+      type="button"
+      class="button button-outline"
+      [disabled]="loading() || disabled()"
+      (click)="initialize()"
+    >
+      {{ loading()
+        ? 'Google yükleniyor...'
+        : 'Google ile giriş yap' }}
+    </button>
+  }
+
+  <div
+    #googleButton
+    class="google-button"
+    [attr.inert]="disabled() ? '' : null"
+  ></div>
+
+  @if (error()) {
+    <p class="google-error" role="alert">{{ 'webGoogleLoadFailed' | transloco }}</p>
+  }
+</div>

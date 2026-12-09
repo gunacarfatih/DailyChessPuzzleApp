@@ -1,0 +1,14 @@
+<div class="board-shell">
+  <div
+    #container
+    class="board-container"
+    [attr.aria-label]="
+      (interactive() ? 'webChessboardInteractive' : 'webChessboardPreview') | transloco
+    "
+    (pointerdown)="onBoardTouched()"
+  ></div>
+</div>
+
+@if (invalidPosition()) {
+  <p class="board-error" role="alert">{{ 'webInvalidChessPosition' | transloco }}</p>
+}

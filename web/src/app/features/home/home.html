@@ -1,0 +1,104 @@
+<section class="welcome">
+  <p class="eyebrow">{{ 'webHomeEyebrow' | transloco }}</p>
+
+  <h1>{{ 'webHomeWelcome' | transloco }}</h1>
+
+  <p class="description">{{ 'webHomeDescription' | transloco }}</p>
+</section>
+
+<div class="dashboard">
+  <section class="card daily-card">
+    <div class="card-heading">
+      <span class="eyebrow">{{ 'webDailyPuzzleTitle' | transloco }}</span>
+      <span class="preview-label">{{ 'webPreview' | transloco }}</span>
+    </div>
+
+    <div class="board-wrapper">
+      <app-chessboard />
+    </div>
+
+    <div class="daily-description">
+      <h2>{{ 'webBestMove' | transloco }}</h2>
+
+      <p>{{ 'webDailyDescription' | transloco }}</p>
+    </div>
+
+    <a
+      class="button button-primary"
+      routerLink="/puzzle/daily"
+    >{{ 'webSolvePuzzle' | transloco }}<span aria-hidden="true">→</span>
+    </a>
+  </section>
+
+  <aside class="information">
+    <section class="statistics">
+      <h2>{{ 'yourStatistics' | transloco }}</h2>
+
+      @for (statistic of statistics; track statistic.label) {
+        <div class="card statistic-card">
+          <span class="statistic-icon" aria-hidden="true">
+            {{ statistic.icon }}
+          </span>
+
+          <div>
+            <p class="statistic-label">
+              {{ statistic.label | transloco }}
+            </p>
+
+            <strong>{{ statistic.value }}</strong>
+          </div>
+        </div>
+      }
+
+      <p class="muted account-notice">{{ 'webStatsLogin' | transloco }}<a routerLink="/login">{{ 'webStatsLoginLink' | transloco }}</a>
+      </p>
+    </section>
+
+    <section
+      class="card bonus-card"
+      [class.bonus-available]="bonus.canPlay()"
+    >
+      <h2>♛ {{ 'webBonusPuzzle' | transloco }}</h2>
+
+      <span class="bonus-status" aria-live="polite">
+        {{ bonus.title() }}
+      </span>
+
+      <p>{{ bonus.description() }}</p>
+
+      @if (bonus.status() === 'error') {
+        <button
+          class="button button-outline"
+          type="button"
+          (click)="refreshBonus()"
+        >{{ 'retry' | transloco }}</button>
+      } @else if (
+        bonus.status() !== 'loading' &&
+        bonus.status() !== 'idle'
+      ) {
+        <a
+          class="button"
+          [class.button-primary]="bonus.canPlay()"
+          [class.button-outline]="!bonus.canPlay()"
+          [routerLink]="bonus.targetRoute()"
+          [queryParams]="bonus.status() === 'guest'
+            ? { returnUrl: '/puzzle/bonus' }
+            : {}"
+        >
+          {{ bonus.buttonText() }}
+        </a>
+      }
+    </section>
+
+    <section class="card leaderboard-card">
+      <h2>☆ {{ 'leaderboard' | transloco }}</h2>
+
+      <p>{{ 'webLeaderboardDescription' | transloco }}</p>
+
+      <a
+        class="button button-outline"
+        routerLink="/leaderboard"
+      >{{ 'webViewLeaderboard' | transloco }}</a>
+    </section>
+  </aside>
+</div>

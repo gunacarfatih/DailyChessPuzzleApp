@@ -1,0 +1,352 @@
+@if (selectedAttempt(); as attemptId) {
+  <app-profile-watch
+    [attemptId]="attemptId"
+    (closed)="closeWatch()"
+  />
+} @else {
+<section class="profile-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">CHECKRIX</span>
+      <h1>{{ 'myProfile' | transloco }}</h1>
+      <p class="muted">{{ 'webProfileDescription' | transloco }}</p>
+    </div>
+
+    @if (auth.isAuthenticated()) {
+      <button
+        type="button"
+        class="button button-outline"
+        [disabled]="store.summaryLoading()"
+        (click)="refresh()"
+      >{{ 'refresh' | transloco }}</button>
+    }
+  </header>
+
+  @if (!auth.isAuthenticated()) {
+    <article class="card guest-card">
+      <div class="avatar" aria-hidden="true">?</div>
+      <h2>{{ 'guestPlayer' | transloco }}</h2>
+      <p class="muted">{{ 'webProfileGuestDescription' | transloco }}</p>
+      <a
+        class="button button-primary"
+        routerLink="/login"
+        [queryParams]="{ returnUrl: '/profile' }"
+      >{{ 'webSignInLower' | transloco }}</a>
+    </article>
+  } @else {
+    <article class="card identity-card">
+      <div class="avatar" aria-hidden="true">
+        {{ initials() }}
+      </div>
+
+      <div class="identity">
+        <h2>{{ displayName() }}</h2>
+
+        @if (store.summary(); as profile) {
+          <span
+            class="rank"
+            [class]="'rank ' + rankClass(profile.rank)"
+          >
+            {{ rankLabel(profile.rank) | localizedText }}
+          </span>
+        }
+
+        <p class="muted">
+          {{ auth.email() }}
+        </p>
+      </div>
+
+      <a
+        class="button button-outline"
+        routerLink="/settings"
+      >{{ 'webAccountSettings' | transloco }}</a>
+    </article>
+
+    @if (summaryError()) {
+      <article class="card error-card" role="alert">
+        <p>{{ summaryError() | localizedText }}</p>
+        <button
+          type="button"
+          class="button button-outline"
+          [disabled]="store.summaryLoading()"
+          (click)="retrySummary()"
+        >{{ 'retry' | transloco }}</button>
+      </article>
+    }
+
+    @if (store.summaryLoading() && !store.summary()) {
+      <article class="card loading-card" role="status">{{ 'webProfileLoading' | transloco }}</article>
+    }
+
+    @if (store.summary(); as profile) {
+      <article class="card progress-card">
+        <div class="section-heading">
+          <div>
+            <span class="muted">Mevcut seviye</span>
+            <h2>Seviye {{ profile.level }}</h2>
+          </div>
+
+          <div class="xp">
+            {{ formatNumber(profile.xp) }} XP
+          </div>
+        </div>
+
+        <progress
+          class="xp-progress"
+          [attr.aria-label]="'levelProgress' | transloco"
+          [value]="profile.levelProgress"
+          max="1"
+        ></progress>
+
+        <div class="progress-label muted">
+          <span>Sonraki seviye</span>
+          <span>
+            %{{ formatNumber(profile.levelProgress * 100) }}
+          </span>
+        </div>
+      </article>
+
+      <div class="overview-grid">
+        <article class="card metric">
+          <span class="metric-icon" aria-hidden="true">♞</span>
+          <strong>{{ formatNumber(profile.solved) }}</strong>
+          <span class="muted">{{ 'webSolvedPuzzle' | transloco }}</span>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" aria-hidden="true">♨</span>
+          <strong>{{ (profile.currentStreak === 1 ? 'webStreakOneDay' : 'webStreakDays') | transloco: { count: profile.currentStreak } }}</strong>
+          <span class="muted">Mevcut seri</span>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" aria-hidden="true">♛</span>
+          <strong>{{ (profile.bestStreak === 1 ? 'webStreakOneDay' : 'webStreakDays') | transloco: { count: profile.bestStreak } }}</strong>
+          <span class="muted">En uzun seri</span>
+        </article>
+
+        <article class="card metric">
+          <span class="metric-icon" aria-hidden="true">★</span>
+          <strong>
+            {{ store.unlockedAchievementCount() }}/{{ profile.achievementCount }}
+          </strong>
+          <span class="muted">{{ 'webAchievement' | transloco }}</span>
+        </article>
+      </div>
+
+      <article class="card section-card">
+        <button
+          class="section-toggle"
+          type="button"
+          [attr.aria-expanded]="sections().statistics"
+          aria-controls="profile-statistics"
+          (click)="toggleSection('statistics')"
+        >
+          <span>{{ 'statistics' | transloco }}</span>
+          <span aria-hidden="true">
+            {{ sections().statistics ? '−' : '+' }}
+          </span>
+        </button>
+
+        <div
+          id="profile-statistics"
+          [hidden]="!sections().statistics"
+          class="section-content"
+        >
+          <div class="statistics-grid">
+            @for (stat of statistics(); track stat.label) {
+              <div class="statistic">
+                <span class="muted">{{ stat.label | localizedText }}</span>
+                <strong>{{ stat.value }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+      </article>
+
+      <article class="card section-card">
+        <button
+          class="section-toggle"
+          type="button"
+          [attr.aria-expanded]="sections().achievements"
+          aria-controls="profile-achievements"
+          (click)="toggleSection('achievements')"
+        >
+          <span>{{ 'achievements' | transloco }}<small class="muted">
+              {{ store.unlockedAchievementCount() }}/{{ profile.achievementCount }}
+            </small>
+          </span>
+          <span aria-hidden="true">
+            {{ sections().achievements ? '−' : '+' }}
+          </span>
+        </button>
+
+        <div
+          id="profile-achievements"
+          [hidden]="!sections().achievements"
+          class="section-content"
+        >
+          <progress
+            class="xp-progress"
+            [attr.aria-label]="'totalAchievementProgress' | transloco"
+            [value]="store.achievementProgress()"
+            max="1"
+          ></progress>
+
+          <div class="filters">
+            @for (filter of filters; track filter.value) {
+              <button
+                type="button"
+                class="filter"
+                [class.active]="achievementFilter() === filter.value"
+                [attr.aria-pressed]="achievementFilter() === filter.value"
+                (click)="selectAchievementFilter(filter.value)"
+              >
+                {{ filter.label | localizedText }}
+              </button>
+            }
+          </div>
+
+          <div class="achievement-grid">
+            @for (
+              achievement of visibleAchievements();
+              track achievement.id
+            ) {
+              <div
+                class="achievement"
+                [class.unlocked]="achievement.unlocked"
+              >
+                <div class="achievement-heading">
+                  <span class="achievement-icon" aria-hidden="true">
+                    {{ achievement.unlocked ? '★' : '☆' }}
+                  </span>
+                  <strong>{{ achievement.id | chessContent: 'achievementTitle': achievement.title }}</strong>
+                </div>
+
+                <p class="muted">
+                  {{ achievement.id | chessContent: 'achievementDescription': achievement.description }}
+                </p>
+
+                <progress
+                  [attr.aria-label]="achievement.id | chessContent: 'achievementTitle': achievement.title"
+                  [value]="achievement.progress"
+                  [max]="achievement.goal"
+                ></progress>
+
+                <div class="progress-label">
+                  <span>
+                    {{ achievement.progress }}/{{ achievement.goal }}
+                  </span>
+
+                  @if (achievement.unlockedAtUtc; as date) {
+                    <span class="earned">
+                      {{ formatDate(date) }}
+                    </span>
+                  } @else {
+                    <span class="muted">{{ 'filterLocked' | transloco }}</span>
+                  }
+                </div>
+              </div>
+            } @empty {
+              <p class="muted">{{ 'webNoAchievements' | transloco }}</p>
+            }
+          </div>
+        </div>
+      </article>
+    }
+
+    <article class="card section-card">
+      <button
+        type="button"
+        class="section-toggle"
+        [attr.aria-expanded]="sections().history"
+        aria-controls="profile-history"
+        (click)="toggleSection('history')"
+      >
+        <span>{{ 'webPuzzleHistory' | transloco }}</span>
+        <span aria-hidden="true">
+          {{ sections().history ? '−' : '+' }}
+        </span>
+      </button>
+
+      <div
+        id="profile-history"
+        [hidden]="!sections().history"
+        class="section-content"
+        [attr.aria-busy]="store.historyLoading()"
+      >
+        @if (historyError()) {
+          <div class="error-card" role="alert">
+            <p>{{ historyError() | localizedText }}</p>
+            <button
+              class="button button-outline"
+              type="button"
+              (click)="retryHistory()"
+            >{{ 'retry' | transloco }}</button>
+          </div>
+        }
+
+        @for (item of store.history(); track item.id) {
+          <div class="history-item">
+            <div>
+              <strong>
+                {{ (item.kind === 'bonus'
+                  ? 'Bonus bulmaca'
+                  : 'Günlük bulmaca') | localizedText }}
+              </strong>
+              <p class="muted">
+                {{ formatDate(item.playedOn) }}
+                · {{ formatDuration(item.seconds) }}
+              </p>
+            </div>
+
+            <div class="history-result">
+              <span
+                [class.earned]="item.isSolved"
+                [class.failed]="!item.isSolved"
+              >
+                {{ (item.isSolved ? 'Çözüldü' : 'Başarısız') | localizedText }}
+              </span>
+              <strong>
+                {{ formatNumber(item.score) }} puan
+              </strong>
+              <small class="muted">+{{ item.xp }} XP</small>
+
+              <button
+                type="button"
+                class="button button-outline watch-button"
+                (click)="openWatch(item.id)"
+              >{{ 'webWatchSolution' | transloco }}</button>
+            </div>
+          </div>
+        }
+
+        @if (store.historyLoading()) {
+          <p class="muted" role="status">{{ 'historyLoading' | transloco }}</p>
+        } @else if (
+          store.historyLoaded()
+          && store.history().length === 0
+          && !historyError()
+        ) {
+          <div class="empty-state">
+            <p class="muted">{{ 'webNoPuzzleHistory' | transloco }}</p>
+            <a
+              class="button button-primary"
+              routerLink="/puzzle/daily"
+            >{{ 'webSolvePuzzleLower' | transloco }}</a>
+          </div>
+        }
+
+        @if (store.hasMoreHistory()) {
+          <button
+            class="button button-outline more-button"
+            type="button"
+            [disabled]="store.historyLoading()"
+            (click)="loadMore()"
+          >{{ 'webShowMore' | transloco }}</button>
+        }
+      </div>
+    </article>
+  }
+</section>
+}

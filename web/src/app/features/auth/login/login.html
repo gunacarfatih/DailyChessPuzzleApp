@@ -1,0 +1,145 @@
+<section class="auth-page">
+  <article class="auth-card card">
+
+    <header class="auth-heading">
+      <img
+        class="brand-mark"
+        src="assets/branding/checkrix_mark.svg"
+        alt="Checkrix"
+        width="64"
+        height="64"
+      />
+
+      <span class="eyebrow">CHECKRIX</span>
+
+      <h1>{{ 'webWelcomeBack' | transloco }}</h1>
+
+      <p>{{ 'webLoginDescription' | transloco }}</p>
+    </header>
+
+    <form
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      [attr.aria-busy]="loading()"
+      novalidate
+    >
+
+      <div class="form-field">
+        <label for="login-email">{{ 'webEmailAddress' | transloco }}</label>
+
+        <input
+          id="login-email"
+          type="email"
+          formControlName="email"
+          [placeholder]="'webEmailPlaceholder' | transloco"
+          autocomplete="email"
+          maxlength="254"
+          required
+          [attr.aria-invalid]="
+            form.controls.email.touched &&
+            form.controls.email.invalid
+          "
+          aria-describedby="email-error"
+        />
+
+        @if (
+          form.controls.email.touched &&
+          form.controls.email.invalid
+        ) {
+          <span id="email-error" class="field-error">
+            @if (form.controls.email.hasError('required')) {
+              E-posta adresinizi girin.
+            } @else {
+              Geçerli bir e-posta adresi girin.
+            }
+          </span>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="login-password">{{ 'password' | transloco }}</label>
+
+        <div class="password-field">
+          <input
+            id="login-password"
+            [type]="passwordVisible() ? 'text' : 'password'"
+            formControlName="password"
+            [placeholder]="'webPasswordPlaceholder' | transloco"
+            autocomplete="current-password"
+            required
+            [attr.aria-invalid]="
+              form.controls.password.touched &&
+              form.controls.password.invalid
+            "
+            aria-describedby="password-error"
+          />
+
+          <button
+            class="password-toggle"
+            type="button"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-pressed]="passwordVisible()"
+            [attr.aria-label]="
+              passwordVisible()
+                ? 'Şifreyi gizle'
+                : 'Şifreyi göster'
+            "
+          >
+            {{ passwordVisible() ? 'Gizle' : 'Göster' }}
+          </button>
+        </div>
+
+        @if (
+          form.controls.password.touched &&
+          form.controls.password.invalid
+        ) {
+          <span id="password-error" class="field-error">{{ 'webPasswordRequired' | transloco }}</span>
+        }
+      </div>
+
+      @if (errorMessage(); as message) {
+        <div class="error-box" role="alert">
+          {{ message }}
+        </div>
+      }
+
+      <button
+        type="submit"
+        class="button button-primary submit-button"
+        [disabled]="loading()"
+      >
+        @if (loading()) {
+          <span class="spinner" aria-hidden="true"></span>
+          Giriş yapılıyor...
+        } @else {
+          Giriş Yap
+        }
+      </button>
+
+    </form>
+
+      <app-google-sign-in
+        [disabled]="loading()"
+        (credential)="loginWithGoogle($event)"
+      />
+
+      <div class="recovery-links">
+        <a routerLink="/password-reset">{{ 'forgotPassword' | transloco }}</a>
+
+        <a routerLink="/legacy-verification">{{ 'webVerifyMyEmail' | transloco }}</a>
+      </div>
+
+
+    <div class="auth-divider">
+      <span>{{ 'or' | transloco }}</span>
+    </div>
+
+    <a
+      routerLink="/register"
+      class="button button-outline register-button"
+    >{{ 'webNewAccount' | transloco }}</a>
+
+    <a routerLink="/" class="guest-link">{{ 'webContinueAsGuest' | transloco }}</a>
+
+  </article>
+</section>

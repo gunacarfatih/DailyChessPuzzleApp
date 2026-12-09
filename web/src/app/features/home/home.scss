@@ -1,0 +1,227 @@
+:host {
+  display: block;
+}
+
+.welcome {
+  margin-bottom: 28px;
+}
+
+.eyebrow {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+h1 {
+  margin: 8px 0;
+  font-size: clamp(26px, 3vw, 38px);
+  line-height: 1.2;
+  letter-spacing: -1px;
+}
+
+.description {
+  color: var(--text-secondary);
+}
+
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  align-items: start;
+  gap: 24px;
+}
+
+.daily-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  background: var(--hero-background);
+}
+
+.card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.preview-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.board-wrapper {
+  width: 100%;
+  max-width: 480px;
+  margin-inline: auto;
+}
+
+.daily-description {
+  text-align: center;
+}
+
+.daily-description h2 {
+  font-size: 25px;
+  margin-bottom: 8px;
+}
+
+.daily-description p,
+.bonus-card p,
+.leaderboard-card p {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.information,
+.statistics {
+  display: grid;
+  gap: 14px;
+}
+
+.information h2 {
+  font-size: 18px;
+}
+
+.statistic-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+}
+
+.statistic-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  background: var(--surface-elevated);
+  color: var(--secondary);
+  border-radius: var(--radius-md);
+  font-size: 26px;
+}
+
+.statistic-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.statistic-card strong {
+  font-size: 26px;
+}
+
+.account-notice {
+  font-size: 12px;
+}
+
+.account-notice a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.bonus-card,
+.leaderboard-card {
+  display: grid;
+  gap: 12px;
+}
+
+.bonus-card h2 {
+  color: var(--bonus);
+}
+
+.leaderboard-card h2 {
+  color: var(--secondary);
+}
+
+@media (max-width: 1150px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .information {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .statistics {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .information {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .daily-card {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .daily-description h2 {
+    font-size: 21px;
+  }
+}
+
+/* BONUS_AVAILABILITY_STYLE */
+
+.bonus-status {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bonus-available {
+  border-color: var(--bonus);
+}
+
+.bonus-available .bonus-status {
+  color: var(--bonus);
+}
+
+.bonus-card .button {
+  width: 100%;
+  text-align: center;
+}
+
+/* RESPONSIVE_V2_START */
+.dashboard > *,
+.information > *,
+.statistics > * {
+  min-width: 0;
+}
+
+.card-heading {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1199px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .welcome {
+    margin-bottom: 16px;
+  }
+
+  .daily-card {
+    gap: 16px;
+  }
+
+  .daily-description h2 {
+    font-size: 21px;
+  }
+
+  .board-wrapper {
+    max-width: 100%;
+  }
+}
+/* RESPONSIVE_V2_END */

@@ -1,0 +1,105 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.verification-panel,
+form {
+  display: grid;
+  gap: 14px;
+}
+
+h2 {
+  color: var(--primary);
+}
+
+label {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+input:focus {
+  border-color: var(--primary);
+}
+
+.otp-input {
+  text-align: center;
+  letter-spacing: 10px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+button {
+  width: 100%;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.verification-error {
+  color: var(--error);
+}
+
+.verification-notice,
+.verification-success {
+  color: var(--success);
+}
+
+.verification-success {
+  display: grid;
+  gap: 16px;
+  text-align: center;
+}
+
+/* RESPONSIVE_V2_START */
+:host {
+  min-width: 0;
+}
+
+.verification-panel,
+.verification-panel > *,
+form > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+input {
+  font-size: 16px;
+}
+
+@media (max-width: 600px) {
+  .verification-panel,
+  form {
+    gap: 12px;
+  }
+
+  .otp-input {
+    font-size: 24px;
+    letter-spacing: 7px;
+  }
+
+  .verification-success .button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .otp-input {
+    font-size: 22px;
+    letter-spacing: 5px;
+  }
+}
+/* RESPONSIVE_V2_END */

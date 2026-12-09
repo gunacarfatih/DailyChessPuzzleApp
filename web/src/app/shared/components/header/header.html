@@ -1,0 +1,58 @@
+<header class="header">
+  <a class="mobile-brand" routerLink="/">
+    <img
+      src="assets/branding/checkrix_mark.svg"
+      alt=""
+      width="32"
+      height="32"
+    />
+    <span>Checkrix</span>
+  </a>
+
+  <span class="tagline">
+    {{ 'webTagline' | transloco }}
+  </span>
+
+  <div class="header-actions">
+
+    @if (session.isAuthenticated()) {
+      <a class="account-status member" routerLink="/profile">
+        <span aria-hidden="true">&#9823;</span>
+        <span>
+          {{ session.username() || ('webMyAccount' | transloco) }}
+        </span>
+      </a>
+    } @else {
+      <span class="account-status guest">
+        <span aria-hidden="true">&#9823;</span>
+        <span>{{ 'webGuest' | transloco }}</span>
+      </span>
+    }
+
+    <app-language-selector />
+
+    <button
+      class="theme-button"
+      type="button"
+      (click)="theme.toggle()"
+      [attr.aria-label]="(
+        theme.mode() === 'dark'
+          ? 'webSwitchLight'
+          : 'webSwitchDark'
+      ) | transloco"
+    >
+      <span aria-hidden="true">
+        {{ theme.mode() === 'dark' ? '☀' : '☾' }}
+      </span>
+
+      <span class="theme-label">
+        {{ (
+          theme.mode() === 'dark'
+            ? 'webLightTheme'
+            : 'webDarkTheme'
+        ) | transloco }}
+      </span>
+    </button>
+
+  </div>
+</header>

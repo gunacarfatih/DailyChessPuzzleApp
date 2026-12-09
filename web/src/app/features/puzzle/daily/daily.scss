@@ -1,0 +1,346 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.daily-page {
+  display: grid;
+  gap: 24px;
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.page-heading,
+.board-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-heading h1 {
+  margin: 6px 0 8px;
+  font-size: clamp(24px, 3vw, 34px);
+}
+
+.page-heading p,
+.board-heading p {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.eyebrow {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.difficulty,
+.turn-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--surface-hover);
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.board-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.board-heading h2,
+.game-sidebar h2 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+
+.board-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(10 20 15 / 88%);
+  color: #fff;
+}
+
+.start-content {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.start-content p {
+  color: #d5ddd7;
+  font-size: 14px;
+}
+
+.chess-symbol {
+  color: #b7d7a8;
+  font-size: clamp(42px, 8vw, 76px);
+  line-height: 1;
+}
+
+.turn-dot {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #999;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.turn-dot.black {
+  background: #181818;
+}
+
+.feedback {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.feedback.wrong {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+
+.feedback.correct,
+.feedback.success {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+
+.board-footer {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.game-sidebar {
+  display: grid;
+  gap: 16px;
+}
+
+.score-card,
+.action-card,
+.error-card,
+.result-card,
+.previous-score {
+  display: grid;
+  gap: 12px;
+}
+
+.score-value {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+}
+
+.score-value span,
+.stat span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.score-value strong {
+  color: var(--primary);
+  font-size: 38px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stat {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.stat strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.action-card button,
+.error-card button {
+  width: 100%;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+.muted,
+.error-card p,
+.result-card p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.error-card {
+  border-color: var(--error);
+}
+
+.error-card h2 {
+  color: var(--error);
+}
+
+.result-card {
+  text-align: center;
+}
+
+.result-icon {
+  color: var(--secondary);
+  font-size: 48px;
+}
+
+.result-score,
+.previous-score strong {
+  color: var(--primary);
+  font-size: 26px;
+}
+
+
+
+@media (max-width: 600px) {
+  .daily-page {
+    gap: 16px;
+  }
+
+  .board-panel {
+    
+    gap: 12px;
+  }
+
+  .board-heading h2 {
+    font-size: 15px;
+  }
+
+  .board-heading p {
+    font-size: 11px;
+  }
+
+  .turn-indicator {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+}
+/* COMPACT_GAME_LAYOUT */
+
+@media (min-width: 1051px) {
+  .daily-page {
+    gap: 16px;
+  }
+
+  .board-panel {
+    gap: 10px;
+  }
+
+  .score-card,
+  .action-card {
+    gap: 10px;
+  }
+
+  .score-value {
+    padding: 12px;
+  }
+
+  .score-value strong {
+    font-size: 32px;
+  }
+
+  .stat {
+    padding: 10px;
+  }
+}
+
+
+
+
+
+
+/* BONUS_RESULT_STYLE */
+
+.bonus-result-card {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+  border: 1px solid var(--bonus);
+}
+
+.bonus-result-card h2,
+.bonus-result-icon {
+  color: var(--bonus);
+}
+
+.bonus-result-icon {
+  font-size: 36px;
+  line-height: 1;
+}
+
+.bonus-result-card p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.bonus-result-card .button {
+  width: 100%;
+  text-align: center;
+}
+
+/* RESPONSIVE_V2_START */
+
+
+
+
+
+.board-cover {
+  overflow-y: auto;
+}
+
+@media (max-width: 600px) {
+  .board-cover {
+    padding: 10px;
+  }
+
+  .start-content h2 {
+    font-size: 18px;
+  }
+
+  .start-content p {
+    font-size: 12px;
+  }
+
+  .chess-symbol {
+    font-size: 32px;
+  }
+}
+/* RESPONSIVE_V2_END */
