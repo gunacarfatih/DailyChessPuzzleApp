@@ -97,10 +97,9 @@ public sealed class AccountDeletionOtpIntegrationTests
             env.Client,
             login.AccessToken);
 
-        await AssertErrorAsync(
-            response,
-            HttpStatusCode.Forbidden,
-            "EMAIL_VERIFICATION_REQUIRED");
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
 
         Assert.Empty(env.EmailSender.Messages);
     }

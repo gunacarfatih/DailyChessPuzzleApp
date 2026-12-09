@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Security;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs.Auth;
 using DailyChessPuzzleApi.Models;
@@ -72,41 +73,85 @@ namespace DailyChessPuzzleApi.Services
                 user,
                 request.Password);
 
-            _context.Users.Add(user);
+            _emailSender.EnsureConfigured();
+
+            await ConsumeRegistrationEmailQuotaAsync(
+                email,
+                cancellationToken);
+
+            var now = DateTime.UtcNow;
+            var code = GenerateEmailVerificationCode();
+
+            var ticket = Convert.ToHexString(
+                RandomNumberGenerator.GetBytes(32));
+
+            var ticketHash = Convert.ToHexString(
+                SHA256.HashData(
+                    Encoding.UTF8.GetBytes(ticket)));
+
+            await _context.PendingRegistrations
+                .Where(x => x.ExpiresAtUtc <= now)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            var pending = new PendingRegistration
+            {
+                Username = user.Username,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = email,
+                PasswordHash = user.PasswordHash!,
+                TicketHash = ticketHash,
+                CreatedAtUtc = now,
+                ExpiresAtUtc = now.AddMinutes(30),
+                CodeExpiresAtUtc = now.AddMinutes(15),
+                LastCodeSentAtUtc = now,
+                FailedAttempts = 0,
+                ResendCount = 0
+            };
+
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(
+                    cancellationToken);
+
+            _context.PendingRegistrations.Add(pending);
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            pending.CodeHash = _otpHashService.Hash(
+                OtpPurpose.Registration,
+                pending.Id,
+                pending.Email,
+                code);
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             try
             {
-                await _context.SaveChangesAsync(
+                await _emailSender.SendVerificationCodeAsync(
+                    email,
+                    code,
                     cancellationToken);
             }
-            catch (DbUpdateException exception)
-                when (
-                    exception.InnerException is PostgresException postgres &&
-                    postgres.SqlState == PostgresErrorCodes.UniqueViolation)
+            catch (OperationCanceledException)
             {
-                _context.Entry(user).State = EntityState.Detached;
+                throw;
+            }
+            catch (Exception)
+            {
+                _logger.LogWarning(
+                    "Registration verification email delivery failed.");
 
-                switch (postgres.ConstraintName)
-                {
-                    case "IX_Users_Email":
-                        throw new AppException(
-                            409,
-                            "EMAIL_ALREADY_EXISTS");
-
-                    case "IX_Users_Username":
-                    case "IX_Users_NormalizedUsername":
-                        throw new AppException(
-                            409,
-                            "USERNAME_ALREADY_EXISTS");
-
-                    default:
-                        throw;
-                }
+                throw new AppException(
+                    503,
+                    "EMAIL_DELIVERY_FAILED");
             }
 
             return new RegistrationResponse
             {
-                Email = email
+                Email = email,
+                EmailVerificationRequired = true,
+                VerificationTicket = ticket
             };
         }
 

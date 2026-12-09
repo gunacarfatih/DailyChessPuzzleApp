@@ -44,6 +44,7 @@ namespace DailyChessPuzzleApi.Services
                     "PASSWORD_ALREADY_SET");
             }
 
+            InvalidatePendingEmailChange(user);
             user.PasswordHash =
                 _passwordHasher.HashPassword(
                     user,
@@ -98,6 +99,7 @@ namespace DailyChessPuzzleApi.Services
             {
                 var now = DateTime.UtcNow;
 
+                InvalidatePendingEmailChange(user);
                 user.PasswordHash = _passwordHasher.HashPassword(
                     user,
                     request.NewPassword);

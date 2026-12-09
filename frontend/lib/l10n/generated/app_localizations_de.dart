@@ -2246,4 +2246,78 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get scoreDepletedDescription =>
       'Deine Sitzung wurde beendet, weil dein Punktestand null erreicht hat.';
+
+  @override
+  String get changeEmail => 'E-Mail-Adresse ändern';
+
+  @override
+  String get emailChangeSuccess =>
+      'E-Mail-Adresse geändert. Bitte melden Sie sich erneut an.';
+
+  @override
+  String get emailVerificationSuccess =>
+      'E-Mail-Adresse bestätigt. Sie können sich jetzt anmelden.';
+
+  @override
+  String get invalidEmailChangeInput =>
+      'Geben Sie eine gültige E-Mail-Adresse und Ihr aktuelles Passwort ein.';
+
+  @override
+  String get mandatoryEmailVerification =>
+      'Bestätigen Sie Ihre E-Mail-Adresse, um die Registrierung abzuschließen.';
+
+  @override
+  String get newEmail => 'Neue E-Mail-Adresse';
+
+  @override
+  String get apiEmailAlreadyVerified =>
+      'Diese E-Mail-Adresse wurde bereits bestätigt.';
+
+  @override
+  String get apiEmailChangeRequestNotFound =>
+      'Es wurde keine ausstehende E-Mail-Änderung gefunden.';
+
+  @override
+  String get apiEmailChangeSendLimitExceeded =>
+      'Das Sendelimit für E-Mail-Änderungscodes wurde erreicht.';
+
+  @override
+  String get apiEmailUnchanged =>
+      'Die neue E-Mail-Adresse muss sich von der aktuellen unterscheiden.';
+
+  @override
+  String get apiEmailVerificationAttemptsExceeded =>
+      'Zu viele falsche Bestätigungsversuche. Fordern Sie einen neuen Code an.';
+
+  @override
+  String get apiEmailVerificationCodeExpired =>
+      'Der Bestätigungscode ist abgelaufen.';
+
+  @override
+  String get apiEmailVerificationResendCooldown =>
+      'Warten Sie mindestens 60 Sekunden, bevor Sie einen neuen Code anfordern.';
+
+  @override
+  String get apiEmailVerificationResendLimit =>
+      'Das Limit für erneute Codeanforderungen wurde erreicht.';
+
+  @override
+  String get apiEmailVerificationSendLimitExceeded =>
+      'Das Sendelimit für Bestätigungscodes wurde erreicht.';
+
+  @override
+  String get apiGoogleEmailChangeNotAllowed =>
+      'Bei mit Google verknüpften Konten kann die E-Mail-Adresse nicht geändert werden.';
+
+  @override
+  String get apiRegistrationEmailRateLimitExceeded =>
+      'Zu viele Anfragen für Registrierungscodes. Versuchen Sie es später erneut.';
+
+  @override
+  String get apiRegistrationTicketInvalidOrExpired =>
+      'Ihre Registrierungsanfrage ist ungültig oder abgelaufen. Registrieren Sie sich erneut.';
+
+  @override
+  String get apiEmailVerificationRequired =>
+      'Bestätigen Sie Ihre E-Mail-Adresse, um fortzufahren.';
 }

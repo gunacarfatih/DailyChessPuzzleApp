@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Services.Interfaces;
@@ -33,6 +34,13 @@ internal sealed class TestWebApplicationFactory
 
     private const string DisabledRedisConnectionString =
         "127.0.0.1:1,abortConnect=false,connectTimeout=500,connectRetry=0,syncTimeout=500,asyncTimeout=500";
+
+    private readonly TestEmailSender _emailSender = new();
+
+    public string GetVerificationCode(string email)
+    {
+        return _emailSender.GetVerificationCode(email);
+    }
 
     private readonly string _connectionString;
     private readonly string _redisConnectionString;
@@ -178,8 +186,7 @@ internal sealed class TestWebApplicationFactory
 
             services.RemoveAll<IEmailSender>();
 
-            services.AddSingleton<IEmailSender>(
-                new TestEmailSender());
+            services.AddSingleton<IEmailSender>(_emailSender);
 
             // -------------------------------------------------
             // EF CORE INTERCEPTORS
@@ -215,6 +222,22 @@ internal sealed class TestWebApplicationFactory
 
     private sealed class TestEmailSender : IEmailSender
     {
+        private readonly ConcurrentDictionary<string, string>
+            _verificationCodes = new(
+                StringComparer.OrdinalIgnoreCase);
+
+        public string GetVerificationCode(string email)
+        {
+            if (_verificationCodes.TryGetValue(
+                    email.Trim(), out var code))
+            {
+                return code;
+            }
+
+            throw new InvalidOperationException(
+                "No verification code was sent for this email.");
+        }
+
         public void EnsureConfigured()
         {
         }
@@ -225,6 +248,8 @@ internal sealed class TestWebApplicationFactory
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            _verificationCodes[email.Trim()] = code;
 
             return Task.CompletedTask;
         }

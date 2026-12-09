@@ -2105,4 +2105,77 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get scoreDepletedDescription =>
       'Puanın sıfıra ulaştığı için bu oturum sona erdi.';
+
+  @override
+  String get changeEmail => 'E-posta değiştir';
+
+  @override
+  String get emailChangeSuccess =>
+      'E-posta adresiniz değiştirildi. Lütfen tekrar giriş yapın.';
+
+  @override
+  String get emailVerificationSuccess =>
+      'E-posta adresiniz doğrulandı. Artık giriş yapabilirsiniz.';
+
+  @override
+  String get invalidEmailChangeInput =>
+      'Geçerli bir e-posta adresi ve mevcut parolanızı girin.';
+
+  @override
+  String get mandatoryEmailVerification =>
+      'Kaydınızı tamamlamak için e-posta adresinizi doğrulayın.';
+
+  @override
+  String get newEmail => 'Yeni e-posta adresi';
+
+  @override
+  String get apiEmailAlreadyVerified => 'Bu e-posta adresi zaten doğrulanmış.';
+
+  @override
+  String get apiEmailChangeRequestNotFound =>
+      'Bekleyen bir e-posta değiştirme isteği bulunamadı.';
+
+  @override
+  String get apiEmailChangeSendLimitExceeded =>
+      'E-posta değiştirme kodu gönderim sınırına ulaşıldı.';
+
+  @override
+  String get apiEmailUnchanged =>
+      'Yeni e-posta adresi mevcut adresinizden farklı olmalıdır.';
+
+  @override
+  String get apiEmailVerificationAttemptsExceeded =>
+      'Çok fazla hatalı doğrulama denemesi yapıldı. Yeni kod isteyin.';
+
+  @override
+  String get apiEmailVerificationCodeExpired =>
+      'Doğrulama kodunun süresi doldu.';
+
+  @override
+  String get apiEmailVerificationResendCooldown =>
+      'Yeni kod istemeden önce en az 60 saniye bekleyin.';
+
+  @override
+  String get apiEmailVerificationResendLimit =>
+      'Doğrulama kodu tekrar gönderim sınırına ulaşıldı.';
+
+  @override
+  String get apiEmailVerificationSendLimitExceeded =>
+      'Doğrulama kodu gönderim sınırına ulaşıldı.';
+
+  @override
+  String get apiGoogleEmailChangeNotAllowed =>
+      'Google hesabı bağlı kullanıcılar e-posta adreslerini değiştiremez.';
+
+  @override
+  String get apiRegistrationEmailRateLimitExceeded =>
+      'Çok fazla kayıt kodu isteği gönderildi. Lütfen daha sonra tekrar deneyin.';
+
+  @override
+  String get apiRegistrationTicketInvalidOrExpired =>
+      'Kayıt isteğiniz geçersiz veya süresi dolmuş. Yeniden kayıt olun.';
+
+  @override
+  String get apiEmailVerificationRequired =>
+      'Devam etmek için e-posta adresinizi doğrulamanız gerekiyor.';
 }

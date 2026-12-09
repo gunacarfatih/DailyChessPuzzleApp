@@ -181,6 +181,23 @@ namespace DailyChessPuzzleApi.Services
                 }
             }
 
+            if (!string.Equals(
+                    user.Email,
+                    email,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new AppException(
+                    403,
+                    "GOOGLE_EMAIL_MISMATCH");
+            }
+
+            if (!user.EmailVerified)
+            {
+                throw new AppException(
+                    403,
+                    "EMAIL_VERIFICATION_REQUIRED");
+            }
+
             var response = await CreateAuthResponseAsync(
                 user,
                 cancellationToken);
@@ -226,6 +243,13 @@ namespace DailyChessPuzzleApi.Services
                 throw new AppException(
                     404,
                     "USER_NOT_FOUND");
+            }
+
+            if (!user.EmailVerified)
+            {
+                throw new AppException(
+                    403,
+                    "EMAIL_VERIFICATION_REQUIRED");
             }
 
             if (string.IsNullOrWhiteSpace(user.PasswordHash))
@@ -296,6 +320,7 @@ namespace DailyChessPuzzleApi.Services
                 return;
             }
 
+            InvalidatePendingEmailChange(user);
             user.GoogleId = payload.Subject;
             user.EmailVerified = true;
 

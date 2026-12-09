@@ -39,7 +39,18 @@ namespace DailyChessPuzzleApi.Services
 
             var user = await GetLockedUserAsync(userId.Value, cancellationToken);
             if (user == null)
-                throw new AppException(401, "INVALID_REFRESH_TOKEN");
+            {
+                throw new AppException(
+                    401,
+                    "INVALID_REFRESH_TOKEN");
+            }
+
+            if (!user.EmailVerified)
+            {
+                throw new AppException(
+                    403,
+                    "EMAIL_VERIFICATION_REQUIRED");
+            }
 
             var refreshToken = await _context.RefreshTokens
                 .FromSqlInterpolated($"""
@@ -115,6 +126,13 @@ namespace DailyChessPuzzleApi.Services
             CancellationToken cancellationToken,
             Guid? refreshTokenFamilyId = null)
         {
+            if (!user.EmailVerified)
+            {
+                throw new AppException(
+                    403,
+                    "EMAIL_VERIFICATION_REQUIRED");
+            }
+
             DateTime expiresAtUtc = DateTime.UtcNow.AddMinutes(
                 _jwtSettings.ExpirationMinutes);
 

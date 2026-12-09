@@ -23,6 +23,74 @@ public class AuthController : ControllerBase
     // REGISTRATION
     // --------------------------------------------------
 
+    [AllowAnonymous]
+    [HttpPost("legacy-verification/request")]
+    [EnableRateLimiting("auth-verification")]
+    public async Task<IActionResult> RequestLegacyVerification(
+        [FromBody] LegacyVerificationRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.RequestLegacyVerificationAsync(
+            request,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Verification code sent successfully.",
+            new { accepted = true }));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("legacy-verification/confirm")]
+    [EnableRateLimiting("auth-verification")]
+    public async Task<IActionResult> ConfirmLegacyVerification(
+        [FromBody] LegacyVerificationConfirmRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.ConfirmLegacyVerificationAsync(
+            request,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Email verified successfully.",
+            new { emailVerified = true }));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("registration/verify")]
+    [EnableRateLimiting("auth-verification")]
+    public async Task<IActionResult> VerifyRegistration(
+        [FromBody] RegistrationVerificationRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.VerifyRegistrationAsync(
+            request,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Registration completed successfully.",
+            new { emailVerified = true }));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("registration/resend")]
+    [EnableRateLimiting("auth-verification")]
+    public async Task<IActionResult> ResendRegistrationVerification(
+        [FromBody] RegistrationResendRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.ResendRegistrationVerificationAsync(
+            request,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Verification code sent successfully.",
+            new { accepted = true }));
+    }
+
     [HttpPost("register")]
     [EnableRateLimiting("auth-register")]
     public async Task<IActionResult> Register(
@@ -34,56 +102,17 @@ public class AuthController : ControllerBase
             cancellationToken);
 
         return StatusCode(
-            StatusCodes.Status201Created,
+            StatusCodes.Status202Accepted,
             ResponseFactory.Success(
                 HttpContext,
-                "Registration completed successfully.",
-                result));
+                "Registration verification required.", result));
     }
 
     // --------------------------------------------------
     // EMAIL VERIFICATION
     // --------------------------------------------------
 
-    [Authorize]
-    [HttpPost("verify-email")]
-    [EnableRateLimiting("auth-verification")]
-    public async Task<IActionResult> VerifyEmail(
-        [FromBody] EmailVerificationRequest request,
-        CancellationToken cancellationToken)
-    {
-        var userId = GetAuthenticatedUserId();
 
-        await _authService.VerifyEmailAsync(
-            userId,
-            request,
-            cancellationToken);
-
-        return Ok(ResponseFactory.Success(
-            HttpContext,
-            "Email address verified successfully.",
-            new { emailVerified = true }));
-    }
-
-    [Authorize]
-    [HttpPost("verification/resend")]
-    [EnableRateLimiting("auth-verification")]
-    public async Task<IActionResult> ResendVerification(
-        [FromBody] ResendVerificationRequest request,
-        CancellationToken cancellationToken)
-    {
-        var userId = GetAuthenticatedUserId();
-
-        await _authService.ResendVerificationAsync(
-            userId,
-            request,
-            cancellationToken);
-
-        return Ok(ResponseFactory.Success(
-            HttpContext,
-            "If the account needs verification, a new code has been sent.",
-            new { accepted = true }));
-    }
 
     // --------------------------------------------------
     // AUTHENTICATION
@@ -200,6 +229,50 @@ public class AuthController : ControllerBase
     // --------------------------------------------------
     // ACCOUNT MANAGEMENT
     // --------------------------------------------------
+
+    [Authorize]
+    [HttpPost("email/change/request")]
+    [EnableRateLimiting("auth-verification")]
+    public async Task<IActionResult> RequestEmailChange(
+        [FromBody] ChangeEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetAuthenticatedUserId();
+
+        await _authService.RequestEmailChangeAsync(
+            userId,
+            request,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Verification code sent successfully.",
+            new { accepted = true }));
+    }
+
+    [Authorize]
+    [HttpPost("email/change/confirm")]
+    [EnableRateLimiting("auth-verification")]
+    public async Task<IActionResult> ConfirmEmailChange(
+        [FromBody] ConfirmEmailChangeRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetAuthenticatedUserId();
+
+        await _authService.ConfirmEmailChangeAsync(
+            userId,
+            request,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Email address changed successfully.",
+            new
+            {
+                emailChanged = true,
+                reauthenticationRequired = true
+            }));
+    }
 
     [Authorize]
     [HttpPost("link-google")]

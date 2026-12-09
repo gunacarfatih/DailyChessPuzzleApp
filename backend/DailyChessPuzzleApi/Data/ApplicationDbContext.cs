@@ -11,6 +11,10 @@
                 }
 
                 public DbSet<User> Users => Set<User>();
+
+                public DbSet<PendingRegistration> PendingRegistrations
+                    => Set<PendingRegistration>();
+                public DbSet<RegistrationEmailQuota> RegistrationEmailQuotas => Set<RegistrationEmailQuota>();
                 public DbSet<Puzzle> Puzzles => Set<Puzzle>();
                 public DbSet<DailyPuzzle> DailyPuzzles => Set<DailyPuzzle>();
                 public DbSet<PuzzleAttempt> PuzzleAttempts => Set<PuzzleAttempt>();
@@ -38,6 +42,15 @@
                 protected override void OnModelCreating(ModelBuilder modelBuilder)
                 {
                     base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<User>()
+            .Property(x => x.PendingEmail)
+            .HasMaxLength(254);
+
+        modelBuilder.Entity<User>()
+            .Property(x => x.EmailChangeCodeHash)
+            .HasMaxLength(64);
+
 
                     modelBuilder.Entity<ProfileProgress>(entity =>
                     {

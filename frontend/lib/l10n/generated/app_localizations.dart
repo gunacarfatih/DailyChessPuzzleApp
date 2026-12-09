@@ -3943,6 +3943,120 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Puanın sıfıra ulaştığı için bu oturum sona erdi.'**
   String get scoreDepletedDescription;
+
+  /// No description provided for @changeEmail.
+  ///
+  /// In tr, this message translates to:
+  /// **'E-posta değiştir'**
+  String get changeEmail;
+
+  /// No description provided for @emailChangeSuccess.
+  ///
+  /// In tr, this message translates to:
+  /// **'E-posta adresiniz değiştirildi. Lütfen tekrar giriş yapın.'**
+  String get emailChangeSuccess;
+
+  /// No description provided for @emailVerificationSuccess.
+  ///
+  /// In tr, this message translates to:
+  /// **'E-posta adresiniz doğrulandı. Artık giriş yapabilirsiniz.'**
+  String get emailVerificationSuccess;
+
+  /// No description provided for @invalidEmailChangeInput.
+  ///
+  /// In tr, this message translates to:
+  /// **'Geçerli bir e-posta adresi ve mevcut parolanızı girin.'**
+  String get invalidEmailChangeInput;
+
+  /// No description provided for @mandatoryEmailVerification.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kaydınızı tamamlamak için e-posta adresinizi doğrulayın.'**
+  String get mandatoryEmailVerification;
+
+  /// No description provided for @newEmail.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni e-posta adresi'**
+  String get newEmail;
+
+  /// No description provided for @apiEmailAlreadyVerified.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu e-posta adresi zaten doğrulanmış.'**
+  String get apiEmailAlreadyVerified;
+
+  /// No description provided for @apiEmailChangeRequestNotFound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen bir e-posta değiştirme isteği bulunamadı.'**
+  String get apiEmailChangeRequestNotFound;
+
+  /// No description provided for @apiEmailChangeSendLimitExceeded.
+  ///
+  /// In tr, this message translates to:
+  /// **'E-posta değiştirme kodu gönderim sınırına ulaşıldı.'**
+  String get apiEmailChangeSendLimitExceeded;
+
+  /// No description provided for @apiEmailUnchanged.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni e-posta adresi mevcut adresinizden farklı olmalıdır.'**
+  String get apiEmailUnchanged;
+
+  /// No description provided for @apiEmailVerificationAttemptsExceeded.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çok fazla hatalı doğrulama denemesi yapıldı. Yeni kod isteyin.'**
+  String get apiEmailVerificationAttemptsExceeded;
+
+  /// No description provided for @apiEmailVerificationCodeExpired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama kodunun süresi doldu.'**
+  String get apiEmailVerificationCodeExpired;
+
+  /// No description provided for @apiEmailVerificationResendCooldown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeni kod istemeden önce en az 60 saniye bekleyin.'**
+  String get apiEmailVerificationResendCooldown;
+
+  /// No description provided for @apiEmailVerificationResendLimit.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama kodu tekrar gönderim sınırına ulaşıldı.'**
+  String get apiEmailVerificationResendLimit;
+
+  /// No description provided for @apiEmailVerificationSendLimitExceeded.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrulama kodu gönderim sınırına ulaşıldı.'**
+  String get apiEmailVerificationSendLimitExceeded;
+
+  /// No description provided for @apiGoogleEmailChangeNotAllowed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Google hesabı bağlı kullanıcılar e-posta adreslerini değiştiremez.'**
+  String get apiGoogleEmailChangeNotAllowed;
+
+  /// No description provided for @apiRegistrationEmailRateLimitExceeded.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çok fazla kayıt kodu isteği gönderildi. Lütfen daha sonra tekrar deneyin.'**
+  String get apiRegistrationEmailRateLimitExceeded;
+
+  /// No description provided for @apiRegistrationTicketInvalidOrExpired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kayıt isteğiniz geçersiz veya süresi dolmuş. Yeniden kayıt olun.'**
+  String get apiRegistrationTicketInvalidOrExpired;
+
+  /// No description provided for @apiEmailVerificationRequired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Devam etmek için e-posta adresinizi doğrulamanız gerekiyor.'**
+  String get apiEmailVerificationRequired;
 }
 
 class _AppLocalizationsDelegate

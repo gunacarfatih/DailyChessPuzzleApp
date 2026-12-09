@@ -334,6 +334,77 @@ namespace DailyChessPuzzleApi.Migrations
                     b.ToTable("LeaderboardScores");
                 });
 
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.PendingRegistration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CodeExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("LastCodeSentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("ResendCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TicketHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("TicketHash")
+                        .IsUnique();
+
+                    b.ToTable("PendingRegistrations");
+                });
+
             modelBuilder.Entity("DailyChessPuzzleApi.Models.ProfileProgress", b =>
                 {
                     b.Property<long>("Id")
@@ -659,6 +730,26 @@ namespace DailyChessPuzzleApi.Migrations
                     b.ToTable("RefreshTokens");
                 });
 
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.RegistrationEmailQuota", b =>
+                {
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("LastSentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SendCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("WindowStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Email");
+
+                    b.ToTable("RegistrationEmailQuotas");
+                });
+
             modelBuilder.Entity("DailyChessPuzzleApi.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -705,6 +796,25 @@ namespace DailyChessPuzzleApi.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<DateTime?>("EmailChangeCodeExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EmailChangeCodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("EmailChangeFailedAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("EmailChangeLastSentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EmailChangeSendCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("EmailChangeWindowStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("EmailVerificationCodeExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -732,6 +842,15 @@ namespace DailyChessPuzzleApi.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<DateTime?>("LegacyVerificationLastSentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("LegacyVerificationSendCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LegacyVerificationWindowStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("NormalizedUsername")
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
@@ -751,6 +870,10 @@ namespace DailyChessPuzzleApi.Migrations
 
                     b.Property<int>("PasswordResetFailedAttempts")
                         .HasColumnType("integer");
+
+                    b.Property<string>("PendingEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
 
                     b.Property<int>("TokenVersion")
                         .ValueGeneratedOnAdd()

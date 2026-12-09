@@ -1,8 +1,11 @@
-﻿namespace DailyChessPuzzleApi.Services.Security;
+namespace DailyChessPuzzleApi.Services.Security;
 
 public enum OtpPurpose
 {
     EmailVerification,
     PasswordReset,
-    AccountDeletion
+    AccountDeletion,
+    Registration,
+    LegacyVerification,
+    EmailChange
 }

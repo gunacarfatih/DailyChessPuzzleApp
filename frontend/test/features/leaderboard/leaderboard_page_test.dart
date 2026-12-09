@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:daily_chess_puzzle/features/leaderboard/models/leaderboard_entry.dart';
 import 'package:daily_chess_puzzle/features/leaderboard/models/leaderboard_period.dart';
 import 'package:daily_chess_puzzle/features/leaderboard/models/leaderboard_response.dart';
@@ -65,8 +67,11 @@ void main() {
           final globalNode = tester.getSemantics(global);
           final globalData = globalNode.getSemanticsData();
 
-          expect(globalData.hasFlag(SemanticsFlag.isSelected), isTrue);
-          expect(globalData.hasFlag(SemanticsFlag.isButton), isTrue);
+          expect(
+            globalData.flagsCollection.isSelected == Tristate.isTrue,
+            isTrue,
+          );
+          expect(globalData.flagsCollection.isButton, isTrue);
           expect(globalData.hasAction(SemanticsAction.tap), isTrue);
 
           final globalTarget = find
@@ -87,8 +92,11 @@ void main() {
           final dailyNode = tester.getSemantics(daily);
           final dailyData = dailyNode.getSemanticsData();
 
-          expect(dailyData.hasFlag(SemanticsFlag.isSelected), isTrue);
-          expect(dailyData.hasFlag(SemanticsFlag.isButton), isTrue);
+          expect(
+            dailyData.flagsCollection.isSelected == Tristate.isTrue,
+            isTrue,
+          );
+          expect(dailyData.flagsCollection.isButton, isTrue);
           expect(dailyData.hasAction(SemanticsAction.tap), isTrue);
 
           final dailyTarget = find
@@ -110,14 +118,20 @@ void main() {
 
           final weeklyData = tester.getSemantics(weekly).getSemanticsData();
 
-          expect(weeklyData.hasFlag(SemanticsFlag.isSelected), isTrue);
+          expect(
+            weeklyData.flagsCollection.isSelected == Tristate.isTrue,
+            isTrue,
+          );
           expect(weeklyData.hasAction(SemanticsAction.tap), isTrue);
 
           final updatedDailyData = tester
               .getSemantics(daily)
               .getSemanticsData();
 
-          expect(updatedDailyData.hasFlag(SemanticsFlag.isSelected), isFalse);
+          expect(
+            updatedDailyData.flagsCollection.isSelected == Tristate.isTrue,
+            isFalse,
+          );
 
           expect(tester.takeException(), isNull);
 

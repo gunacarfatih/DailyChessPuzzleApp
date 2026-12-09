@@ -50,6 +50,48 @@ void main() {
     }
   });
 
+  test('Mandatory verification errors are localized in all languages', () {
+    for (final l10n in localizations) {
+      final expected = <String, String>{
+        'EMAIL_ALREADY_VERIFIED': l10n.apiEmailAlreadyVerified,
+        'EMAIL_CHANGE_REQUEST_NOT_FOUND': l10n.apiEmailChangeRequestNotFound,
+        'EMAIL_CHANGE_SEND_LIMIT_EXCEEDED':
+            l10n.apiEmailChangeSendLimitExceeded,
+        'EMAIL_UNCHANGED': l10n.apiEmailUnchanged,
+        'EMAIL_VERIFICATION_ATTEMPTS_EXCEEDED':
+            l10n.apiEmailVerificationAttemptsExceeded,
+        'EMAIL_VERIFICATION_CODE_EXPIRED': l10n.apiEmailVerificationCodeExpired,
+        'EMAIL_VERIFICATION_RESEND_COOLDOWN':
+            l10n.apiEmailVerificationResendCooldown,
+        'EMAIL_VERIFICATION_RESEND_LIMIT': l10n.apiEmailVerificationResendLimit,
+        'EMAIL_VERIFICATION_SEND_LIMIT_EXCEEDED':
+            l10n.apiEmailVerificationSendLimitExceeded,
+        'GOOGLE_EMAIL_CHANGE_NOT_ALLOWED': l10n.apiGoogleEmailChangeNotAllowed,
+        'REGISTRATION_EMAIL_RATE_LIMIT_EXCEEDED':
+            l10n.apiRegistrationEmailRateLimitExceeded,
+        'REGISTRATION_TICKET_INVALID_OR_EXPIRED':
+            l10n.apiRegistrationTicketInvalidOrExpired,
+        'EMAIL_VERIFICATION_REQUIRED': l10n.apiEmailVerificationRequired,
+      };
+
+      for (final entry in expected.entries) {
+        final message = ApiErrorLocalizer.message(
+          l10n,
+          ApiFailure(
+            kind: ApiFailureKind.api,
+            errorCode: entry.key,
+            message: 'backend-internal detail',
+          ),
+        );
+
+        expect(message, entry.value);
+        expect(message, isNotEmpty);
+        expect(message, isNot(contains(entry.key)));
+        expect(message, isNot(contains('backend-internal detail')));
+      }
+    }
+  });
+
   test('French zero counts are not treated as one', () {
     final fr = AppLocalizationsFr();
 
@@ -85,8 +127,7 @@ void main() {
         'ACCOUNT_DELETION_CODE_COOLDOWN': l10n.accountDeletionCodeCooldown,
         'ACCOUNT_DELETION_CODE_ATTEMPT_LIMIT':
             l10n.accountDeletionCodeAttemptLimit,
-        'EMAIL_VERIFICATION_REQUIRED':
-            l10n.accountDeletionEmailVerificationRequired,
+        'EMAIL_VERIFICATION_REQUIRED': l10n.apiEmailVerificationRequired,
         'ACCOUNT_DELETION_NOT_ALLOWED': l10n.accountDeletionNotAllowed,
       };
 

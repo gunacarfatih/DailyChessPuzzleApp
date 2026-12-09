@@ -173,6 +173,7 @@ namespace DailyChessPuzzleApi.Services
             }
 
             // Yeni şifreyi kaydet.
+            InvalidatePendingEmailChange(user);
             user.PasswordHash = _passwordHasher.HashPassword(
                 user,
                 request.NewPassword);

@@ -35,6 +35,7 @@ public sealed class TokenVersionValidator(TimeProvider clock) : IDisposable
                 ) AS "CacheFenced"
             FROM "Users" AS u
             WHERE u."Id" = {userId}
+              AND u."EmailVerified" = TRUE
             FOR SHARE OF u
             """).ToListAsync(cancellationToken);
 

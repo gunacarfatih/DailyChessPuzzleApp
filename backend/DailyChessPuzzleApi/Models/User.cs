@@ -16,6 +16,18 @@ namespace DailyChessPuzzleApi.Models
 
         public bool EmailVerified { get; set; }
 
+        public string? PendingEmail { get; set; }
+        public string? EmailChangeCodeHash { get; set; }
+        public DateTime? EmailChangeCodeExpiresAtUtc { get; set; }
+        public DateTime? EmailChangeLastSentAtUtc { get; set; }
+        public int EmailChangeFailedAttempts { get; set; }
+        public int EmailChangeSendCount { get; set; }
+
+        public int LegacyVerificationSendCount { get; set; }
+        public DateTime? LegacyVerificationWindowStartedAtUtc { get; set; }
+        public DateTime? LegacyVerificationLastSentAtUtc { get; set; }
+        public DateTime? EmailChangeWindowStartedAtUtc { get; set; }
+
         public string? EmailVerificationCodeHash { get; set; }
 
         public DateTime? EmailVerificationCodeExpiresAtUtc { get; set; }
