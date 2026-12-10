@@ -1,0 +1,237 @@
+<section class="daily-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">CHECKRIX</span>
+      <h1>{{ 'webDailyPuzzle' | transloco }}</h1>
+      <p>{{ 'webDailyGameDescription' | transloco }}</p>
+    </div>
+
+    <span class="difficulty">
+      {{ difficulty() === '—' ? '—' : (difficulty() | transloco) }}
+    </span>
+  </header>
+
+  <div class="game-layout">
+    <main class="board-panel card">
+
+      <div class="board-heading">
+        <div>
+          <h2>{{ 'webChessPuzzle' | transloco }}</h2>
+
+          @if (game.session()) {
+            <p>{{ turnText() | transloco }}</p>
+          } @else {
+            <p>{{ 'webDailyChallenge' | transloco }}</p>
+          }
+        </div>
+
+        @if (game.session()) {
+          <span class="turn-indicator">
+            <span
+              class="turn-dot"
+              [class.black]="game.playerColor() === 'b'"
+            ></span>
+            {{ (game.playerColor() === 'b' ? 'webBlack' : 'webWhite') | transloco }}
+          </span>
+        }
+      </div>
+
+      <div class="board-area">
+        <app-chessboard
+          [fen]="displayedFen()"
+          [flipped]="game.isFlipped()"
+          [interactive]="canInteract()"
+          [disabled]="!canInteract()"
+          [showLegalMoves]="true"
+          [showCheck]="true"
+          [lastMove]="game.lastMove()"
+          [hintMove]="game.hintMove()"
+          (moveRequested)="submitMove($event)"
+          (boardTouched)="clearHint()"
+        />
+
+        @if (!game.session()) {
+          <div class="board-cover">
+            <div class="start-content">
+              <span class="chess-symbol" aria-hidden="true">♞</span>
+
+              @if (game.busy()) {
+                <h2>{{ 'webPuzzleLoading' | transloco }}</h2>
+                <p>{{ 'webPleaseWait' | transloco }}</p>
+              } @else {
+                <h2>{{ 'webReadyQuestion' | transloco }}</h2>
+                <p>{{ 'webStartDailyDescription' | transloco }}</p>
+
+                <button
+                  type="button"
+                  class="button button-primary"
+                  (click)="start()"
+                >{{ 'webStartPuzzle' | transloco }}</button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <div
+        class="feedback"
+        [class.wrong]="game.feedback() === 'wrong'"
+        [class.correct]="game.feedback() === 'correct'"
+        [class.success]="game.feedback() === 'solved'"
+        aria-live="polite"
+      >
+        @if (feedbackText()) {
+          {{ feedbackText() | transloco }}
+        } @else if (game.busy()) {
+          {{ 'webProcessing' | transloco }}
+        } @else if (canInteract()) {
+          En iyi hamleyi bulun.
+        } @else {
+          {{ 'webDailyChallengeShort' | transloco }}
+        }
+      </div>
+
+      <p class="board-footer">{{ 'webScoreAdvice' | transloco }}</p>
+    </main>
+
+    <aside class="game-sidebar">
+      <section class="card score-card">
+        <h2>{{ 'webGameInfo' | transloco }}</h2>
+
+        <div class="score-value">
+          <span>{{ (isFinished() ? 'webResultScore' : 'webRemainingScore') | transloco }}</span>
+          <strong>{{ displayedScore() }}</strong>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat">
+            <span>{{ 'webTime' | transloco }}</span>
+            <strong>{{ elapsedTime() }}</strong>
+          </div>
+
+          <div class="stat">
+            <span>{{ 'webWrongMoves' | transloco }}</span>
+            <strong>{{ game.wrongMoves() }}</strong>
+          </div>
+
+          <div class="stat">
+            <span>{{ 'webHint' | transloco }}</span>
+            <strong>{{ game.hintCount() }}</strong>
+          </div>
+
+          <div class="stat">
+            <span>{{ 'webDifficulty' | transloco }}</span>
+            <strong>{{ difficulty() === '—' ? '—' : (difficulty() | transloco) }}</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="card action-card">
+        <h2>{{ 'webGameControls' | transloco }}</h2>
+
+        <button
+          type="button"
+          class="button button-primary"
+          [disabled]="!canRequestHint()"
+          (click)="useHint()"
+        >{{ 'webUseHint' | transloco }}</button>
+
+        <button
+          type="button"
+          class="button button-outline"
+          [disabled]="!canReset()"
+          (click)="reset()"
+        >
+          {{ (isFinished() ? 'webPlayAgain' : 'webRestart') | transloco }}
+        </button>
+
+        <p class="muted">{{ 'webPenaltyAdvice' | transloco }}</p>
+      </section>
+
+      @if (game.errorMessage()) {
+        <section class="card error-card" role="alert">
+          <h2>{{ 'webGameError' | transloco }}</h2>
+          <p>{{ game.errorMessage() }}</p>
+
+          <button
+            type="button"
+            class="button button-outline"
+            [disabled]="game.busy() || animating()"
+            (click)="retry()"
+          >
+            {{ (game.canRetry() ? 'webRetryOperation' : 'webReconnect') | transloco }}
+          </button>
+        </section>
+      }
+
+      @if (isFinished()) {
+        <section class="card result-card" aria-live="polite">
+          @if (game.phase() === 'solved') {
+            <span class="result-icon">♛</span>
+            <h2>{{ 'webCongratulations' | transloco }}</h2>
+            <p>{{ 'webDailySolvedDescription' | transloco }}</p>
+          } @else if (game.phase() === 'depleted') {
+            <h2>{{ 'webYourScoreDepleted' | transloco }}</h2>
+            <p>{{ 'webPracticeAdvice' | transloco }}</p>
+          } @else {
+            <h2>{{ 'webGameCompleted' | transloco }}</h2>
+          }
+
+          <strong class="result-score">
+            {{ displayedScore() }} {{ 'webPoints' | transloco }}
+          </strong>
+
+          @if (!auth.isAuthenticated()) {
+            <p class="muted">{{ 'webGuestScoreNotice' | transloco }}</p>
+          }
+        </section>
+      }
+
+      <!-- BONUS_RESULT_NAVIGATION -->
+
+      @if (
+        isFinished() &&
+        auth.isAuthenticated() &&
+        !animating()
+      ) {
+        @if (bonus.canPlay() || bonus.isFinished()) {
+          <section class="card bonus-result-card">
+            <span class="bonus-result-icon">♛</span>
+
+            <h2>{{ bonus.title() }}</h2>
+            <p>{{ bonus.description() }}</p>
+
+            <a
+              class="button button-primary"
+              routerLink="/puzzle/bonus"
+            >
+              {{ bonus.buttonText() }}
+            </a>
+          </section>
+        } @else if (bonus.status() === 'loading') {
+          <section class="card bonus-result-card">
+            <p aria-live="polite">{{ 'webBonusCheckingAccess' | transloco }}</p>
+          </section>
+        } @else if (bonus.status() === 'error') {
+          <section class="card bonus-result-card">
+            <p>{{ 'webBonusCheckFailed' | transloco }}</p>
+
+            <button
+              type="button"
+              class="button button-outline"
+              (click)="bonus.refresh()"
+            >{{ 'webRetry' | transloco }}</button>
+          </section>
+        }
+      }
+
+      @if (game.today()?.hasRecordedAttempt && auth.isAuthenticated()) {
+        <section class="card previous-score">
+          <h2>{{ 'webFirstAttemptScore' | transloco }}</h2>
+          <strong>{{ game.today()?.previousScore ?? '—' }}</strong>
+          <p class="muted">{{ 'webPracticeScoreNotice' | transloco }}</p>
+        </section>
+      }
+    </aside>
+  </div>
+</section>

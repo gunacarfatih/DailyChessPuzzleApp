@@ -1,0 +1,184 @@
+<section class="watch-page">
+  <header class="watch-header">
+    <div>
+      <span class="eyebrow">CHECKRIX</span>
+      <h2>{{ 'webWatchPuzzleSolution' | transloco }}</h2>
+    </div>
+
+    <button
+      type="button"
+      class="button button-outline"
+      (click)="close()"
+    >{{ 'webBack' | transloco }}</button>
+  </header>
+
+  @if (store.watchLoading()) {
+    <article class="card state-card" role="status">{{ 'watchPreparing' | transloco }}</article>
+  } @else if (errorMessage()) {
+    <article class="card state-card" role="alert">
+      <p class="error">{{ errorMessage() | localizedText }}</p>
+
+      <button
+        type="button"
+        class="button button-outline"
+        (click)="retry()"
+      >{{ 'retry' | transloco }}</button>
+    </article>
+  } @else if (data(); as puzzle) {
+    @if (prepared() && fen()) {
+      <div class="watch-layout">
+        <article class="card board-card">
+          <div class="board-heading">
+            <div>
+              <strong>{{ difficulty() | localizedText }}</strong>
+              <p class="muted">
+                {{ formatDate(puzzle.playedOn) }}
+              </p>
+            </div>
+
+            <button
+              class="button button-outline"
+              type="button"
+              (click)="flip()"
+            >{{ 'flipBoard' | transloco }}</button>
+          </div>
+
+          <div class="board">
+            <app-chessboard
+              [fen]="fen()"
+              [flipped]="flipped()"
+              [interactive]="false"
+              [showLegalMoves]="false"
+            />
+          </div>
+
+          <div class="move-caption" aria-live="polite">
+            @if (currentMove(); as move) {
+              <strong>{{ move.san }}</strong>
+              <span class="muted">
+                {{ index() }}/{{ moveCount() }} {{ 'webHalfMoves' | transloco }}
+              </span>
+            } @else {
+              <strong>{{ 'initialPosition' | transloco }}</strong>
+            }
+          </div>
+
+          <input
+            type="range"
+            class="seek"
+            aria-label="Hamle konumu"
+            min="0"
+            [max]="moveCount()"
+            [value]="index()"
+            (input)="seek($event)"
+          />
+
+          <div class="controls">
+            <button
+              type="button"
+              [attr.aria-label]="'webGoToStart' | transloco"
+              [disabled]="index() === 0"
+              (click)="first()"
+            >|◀</button>
+
+            <button
+              type="button"
+              [attr.aria-label]="'previousMove' | transloco"
+              [disabled]="index() === 0"
+              (click)="previous()"
+            >◀</button>
+
+            <button
+              type="button"
+              class="play-button"
+              [attr.aria-label]="playing() ? 'Duraklat' : 'Oynat'"
+              (click)="togglePlayback()"
+            >
+              {{ playing() ? 'Ⅱ' : '▶' }}
+            </button>
+
+            <button
+              type="button"
+              [attr.aria-label]="'nextMove' | transloco"
+              [disabled]="finished()"
+              (click)="next()"
+            >▶</button>
+
+            <button
+              type="button"
+              aria-label="Son hamleye git"
+              [disabled]="finished()"
+              (click)="last()"
+            >▶|</button>
+          </div>
+
+          <div class="speeds">
+            <span class="muted">{{ 'playbackSpeed' | transloco }}</span>
+
+            @for (value of speeds; track value) {
+              <button
+                type="button"
+                [class.active]="speed() === value"
+                [attr.aria-pressed]="speed() === value"
+                (click)="setSpeed(value)"
+              >
+                {{ value }}×
+              </button>
+            }
+          </div>
+        </article>
+
+        <aside class="watch-details">
+          <article class="card info-card">
+            <h3>Bulmaca bilgileri</h3>
+
+            <div class="info-row">
+              <span class="muted">{{ 'webDifficulty' | transloco }}</span>
+              <strong>{{ difficulty() | localizedText }}</strong>
+            </div>
+
+            <div class="info-row">
+              <span class="muted">Bulmaca ratingi</span>
+              <strong>{{ puzzle.rating }}</strong>
+            </div>
+
+            <div class="info-row">
+              <span class="muted">{{ 'webMoveCount' | transloco }}</span>
+              <strong>{{ moveCount() }}</strong>
+            </div>
+
+            @if (themes().length > 0) {
+              <div class="themes">
+                @for (theme of themes(); track $index) {
+                  <span>{{ theme | chessContent: 'theme' }}</span>
+                }
+              </div>
+            }
+          </article>
+
+          <article class="card info-card">
+            <h3>{{ 'moveList' | transloco }}</h3>
+
+            <div class="move-list">
+              @for (move of moves(); track move.index) {
+                <button
+                  type="button"
+                  [class.active]="index() === move.index"
+                  [attr.aria-pressed]="index() === move.index"
+                  (click)="goTo(move.index)"
+                >
+                  <span class="muted">{{ move.index }}.</span>
+                  <strong>{{ move.san }}</strong>
+                </button>
+              }
+            </div>
+          </article>
+
+          <article class="card info-card">
+            <p class="muted note">{{ 'webWatchNotice' | transloco }}</p>
+          </article>
+        </aside>
+      </div>
+    }
+  }
+</section>

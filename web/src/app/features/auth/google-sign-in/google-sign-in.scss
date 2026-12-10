@@ -1,0 +1,44 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.google-section {
+  display: grid;
+  gap: 14px;
+}
+
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.separator::before,
+.separator::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+
+.google-button {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.google-button:empty {
+  display: none;
+}
+
+.google-error {
+  color: var(--error);
+  font-size: 13px;
+}
+
+button {
+  width: 100%;
+}

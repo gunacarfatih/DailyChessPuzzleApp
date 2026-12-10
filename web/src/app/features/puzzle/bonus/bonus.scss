@@ -1,0 +1,303 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.bonus-page {
+  display: grid;
+  gap: 16px;
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-heading h1 {
+  margin: 4px 0;
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.page-heading p,
+.board-footer {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.eyebrow {
+  color: var(--bonus);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.bonus-badge {
+  padding: 8px 14px;
+  border: 1px solid var(--bonus);
+  border-radius: 20px;
+  color: var(--bonus);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.board-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.board-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.active-indicator {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+.board-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 20px;
+  background: rgb(16 26 23 / 91%);
+  color: #fff;
+  text-align: center;
+}
+
+.overlay-symbol {
+  font-size: 48px;
+  line-height: 1;
+  color: var(--bonus);
+}
+
+.board-overlay h2,
+.board-overlay p {
+  margin: 0;
+}
+
+.board-overlay p {
+  max-width: 340px;
+  color: #ddd;
+  font-size: 14px;
+}
+
+.feedback {
+  min-height: 24px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.feedback-wrong {
+  color: var(--error);
+}
+
+.feedback-correct,
+.feedback-success {
+  color: var(--success);
+}
+
+.board-footer {
+  text-align: center;
+}
+
+.game-sidebar {
+  display: grid;
+  gap: 12px;
+}
+
+.score-card,
+.action-card,
+.error-card,
+.result-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+
+.game-sidebar h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.score-value,
+.timer,
+.stat {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-elevated);
+}
+
+.score-value,
+.timer {
+  text-align: center;
+}
+
+.score-value span,
+.timer span,
+.stat span {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.score-value strong {
+  color: var(--bonus);
+  font-size: 34px;
+}
+
+.timer strong {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-warning strong {
+  color: var(--warning);
+}
+
+.timer-critical strong {
+  color: var(--error);
+}
+
+.time-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--border);
+}
+
+.time-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--bonus);
+  transition: width 250ms linear;
+}
+
+.timer-warning .time-fill {
+  background: var(--warning);
+}
+
+.timer-critical .time-fill {
+  background: var(--error);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat strong {
+  font-size: 20px;
+}
+
+.action-card p,
+.error-card p,
+.result-card p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.action-card .button,
+.result-card .button {
+  width: 100%;
+  text-align: center;
+}
+
+.error-card {
+  border: 1px solid var(--error);
+}
+
+.error-card h2 {
+  color: var(--error);
+}
+
+.result-card {
+  text-align: center;
+  border: 1px solid var(--bonus);
+}
+
+.result-score {
+  color: var(--bonus);
+  font-size: 36px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+
+
+@media (max-width: 600px) {
+
+.board-overlay {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .overlay-symbol {
+    font-size: 32px;
+  }
+
+  .board-overlay h2 {
+    font-size: 18px;
+  }
+
+  .board-overlay p {
+    font-size: 12px;
+  }
+}
+
+/* RESPONSIVE_V2_START */
+
+
+
+
+
+.board-overlay {
+  overflow-y: auto;
+}
+
+@media (max-width: 360px) {
+  .board-overlay {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .overlay-symbol {
+    font-size: 24px;
+  }
+
+  .board-overlay h2 {
+    font-size: 16px;
+  }
+
+  .board-overlay .button {
+    font-size: 12px;
+    min-height: 40px;
+  }
+}
+/* RESPONSIVE_V2_END */

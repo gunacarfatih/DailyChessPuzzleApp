@@ -1,0 +1,391 @@
+.profile-page {
+  max-width: 1050px;
+  margin-inline: auto;
+  display: grid;
+  gap: 18px;
+}
+
+
+
+h1 { font-size: 30px; }
+h2 { font-size: 21px; }
+
+.eyebrow {
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+:is(.page-heading, .identity-card, .section-heading, .progress-label, .history-item) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-heading p { margin-top: 6px; }
+
+:is(.identity-card, .progress-card, .guest-card, .error-card, .loading-card) {
+  padding: 22px;
+}
+
+.identity {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.identity p {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.avatar {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-elevated);
+  color: var(--primary);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.rank {
+  display: inline-block;
+  margin-top: 7px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.bronze { color: #c58a60; }
+.silver { color: var(--text-secondary); }
+.gold { color: #b88a2b; }
+.platinum,
+.diamond { color: var(--info); }
+.master { color: var(--bonus); }
+.grandmaster { color: var(--warning); }
+.legend { color: var(--secondary); }
+
+.xp {
+  color: var(--primary);
+  font-size: 21px;
+  font-weight: 800;
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--surface-elevated);
+  color: var(--primary);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--surface-elevated);
+}
+
+progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 10px;
+}
+
+progress::-moz-progress-bar {
+  background: var(--primary);
+}
+
+.xp-progress {
+  height: 10px;
+  margin: 18px 0 10px;
+}
+
+.progress-label {
+  font-size: 12px;
+}
+
+:is(.overview-grid, .statistics-grid, .achievement-grid) {
+  display: grid;
+  gap: 12px;
+}
+
+.overview-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.metric {
+  display: grid;
+  gap: 8px;
+  padding: 18px;
+}
+
+.metric-icon {
+  color: var(--secondary);
+  font-size: 23px;
+}
+
+.metric strong {
+  font-size: 22px;
+}
+
+:is(.metric, .statistic) .muted {
+  font-size: 12px;
+}
+
+.section-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.section-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 20px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.section-toggle:hover {
+  background: var(--surface-hover);
+}
+
+.section-content {
+  padding: 0 20px 20px;
+}
+
+.section-content[hidden] {
+  display: none;
+}
+
+.statistics-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+:is(.statistic, .achievement) {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+
+
+.statistic strong { font-size: 19px; }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.filter {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 13px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.filter.active {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.achievement-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.achievement.unlocked {
+  border-color: var(--secondary);
+}
+
+.achievement-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.achievement-icon {
+  color: var(--secondary);
+  font-size: 24px;
+}
+
+.achievement p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.earned { color: var(--success); }
+.failed, .error-card { color: var(--error); }
+
+.history-item {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.history-item p {
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+.history-result {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+  font-size: 13px;
+}
+
+.more-button {
+  width: 100%;
+  margin-top: 16px;
+}
+
+:is(.guest-card, .empty-state) {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.error-card {
+  display: grid;
+  gap: 12px;
+}
+
+@media (max-width: 750px) {
+  .identity-card {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-heading {
+    align-items: flex-start;
+  }
+
+  .progress-card {
+    padding: 14px;
+  }
+
+  .avatar {
+    width: 54px;
+    height: 54px;
+    font-size: 20px;
+  }
+
+  .section-toggle { padding: 15px; }
+  .section-content { padding: 0 15px 15px; }
+}
+.watch-button {
+  margin-top: 5px;
+  font-size: 12px;
+  min-height: 34px;
+}
+
+/* RESPONSIVE_V2_START */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:is(.profile-page, .overview-grid, .statistics-grid, .achievement-grid, .history-item) > * {
+  min-width: 0;
+}
+
+:is(.page-heading, .section-heading, .progress-label, .achievement-heading) {
+  flex-wrap: wrap;
+}
+
+:is(.metric, .achievement, .history-result) {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  :is(.overview-grid, .statistics-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .profile-page {
+    gap: 12px;
+  }
+
+  h1 {
+    font-size: 25px;
+  }
+
+  h2 {
+    font-size: 18px;
+  }
+
+  .identity-card {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .identity-card > .button {
+    width: 100%;
+  }
+
+  .achievement-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.overview-grid, .statistics-grid) {
+    gap: 8px;
+  }
+
+  .metric {
+    padding: 12px;
+  }
+
+  .history-item {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .history-result {
+    text-align: left;
+  }
+
+  .watch-button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .metric {
+    padding: 10px;
+  }
+
+  .section-toggle {
+    padding: 12px;
+  }
+
+  .section-content {
+    padding: 0 12px 12px;
+  }
+}
+/* RESPONSIVE_V2_END */

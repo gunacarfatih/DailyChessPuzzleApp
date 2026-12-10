@@ -1,0 +1,86 @@
+import { Routes } from '@angular/router';
+
+import { MainLayout } from './layouts/main-layout/main-layout';
+
+import { authGuard } from './core/guards/auth-guard';
+import { guestGuard } from './core/guards/guest-guard';
+
+export const routes: Routes = [
+  {
+    path: '',
+    component: MainLayout,
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/home/home')
+            .then(m => m.Home),
+      },
+      {
+        path: 'puzzle/daily',
+        loadComponent: () =>
+          import('./features/puzzle/daily/daily')
+            .then(m => m.Daily),
+      },
+      {
+        path: 'puzzle/bonus',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/puzzle/bonus/bonus')
+            .then(m => m.Bonus),
+      },
+      {
+        path: 'leaderboard',
+        loadComponent: () =>
+          import('./features/leaderboard/leaderboard')
+            .then(m => m.Leaderboard),
+      },
+      {
+        path: 'profile',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/profile/profile')
+            .then(m => m.Profile),
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./features/settings/settings')
+            .then(m => m.Settings),
+      },
+      {
+        path: 'login',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/login/login')
+            .then(m => m.Login),
+      },
+      {
+        path: 'register',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/register/register')
+            .then(m => m.Register),
+      },
+      {
+        path: 'password-reset',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/password-reset/password-reset')
+            .then(m => m.PasswordReset),
+      },
+      {
+        path: 'legacy-verification',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/legacy-verification/legacy-verification')
+            .then(m => m.LegacyVerification),
+      },
+      {
+        path: '**',
+        redirectTo: '',
+      },
+    ],
+  },
+];

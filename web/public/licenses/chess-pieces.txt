@@ -1,0 +1,12 @@
+Chess piece artwork: Wikimedia standard chess pieces.
+Source:
+https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces/Standard
+
+Distributed as standard.svg by cm-chessboard:
+https://github.com/shaack/cm-chessboard
+
+License declared by cm-chessboard: CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+
+The SVG sprite is distributed without modification by Checkrix.
+Individual artwork attribution must be verified before release.

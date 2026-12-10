@@ -1,0 +1,243 @@
+<section class="auth-page">
+  <article class="auth-card card">
+
+    <header class="auth-heading">
+      <img
+        class="brand-mark"
+        src="assets/branding/checkrix_mark.svg"
+        alt="Checkrix"
+        width="64"
+        height="64"
+      />
+
+      <span class="eyebrow">CHECKRIX</span>
+
+      <h1>{{ 'webCreateAccount' | transloco }}</h1>
+
+      <p>{{ 'webRegisterDescription' | transloco }}</p>
+    </header>
+
+    @if (verificationTicket()) {
+
+      <section class="verification-success" role="status">
+        <span class="success-icon" aria-hidden="true">
+          &#10003;
+        </span>
+
+        <h2>{{ 'webVerificationRequired' | transloco }}</h2>
+
+        <p>
+          {{ registeredEmail() }} adresiniz için
+          kayıt talebi oluşturuldu.
+        </p>
+
+        <p>{{ 'webVerifyAccountDescription' | transloco }}</p>
+
+        <app-verification
+  mode="registration"
+  [ticket]="verificationTicket() ?? ''"
+  [registeredEmail]="registeredEmail()"
+/>
+      </section>
+
+    } @else {
+
+      <form
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        [attr.aria-busy]="loading()"
+        novalidate
+      >
+
+        <div class="form-field">
+          <label for="register-username">{{ 'username' | transloco }}</label>
+
+          <input
+            id="register-username"
+            formControlName="username"
+            autocomplete="username"
+            [placeholder]="'webUsernamePlaceholder' | transloco"
+            required
+          />
+
+          @if (
+            form.controls.username.touched &&
+            form.controls.username.invalid
+          ) {
+            <span class="field-error">{{ 'webUsernameRequired' | transloco }}</span>
+          }
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="register-first-name">{{ 'firstName' | transloco }}</label>
+
+            <input
+              id="register-first-name"
+              formControlName="firstName"
+              autocomplete="given-name"
+              [placeholder]="'webFirstNamePlaceholder' | transloco"
+              required
+            />
+
+            @if (
+              form.controls.firstName.touched &&
+              form.controls.firstName.invalid
+            ) {
+              <span class="field-error">{{ 'webFirstNameRequired' | transloco }}</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="register-last-name">{{ 'lastName' | transloco }}</label>
+
+            <input
+              id="register-last-name"
+              formControlName="lastName"
+              autocomplete="family-name"
+              [placeholder]="'webLastNamePlaceholder' | transloco"
+              required
+            />
+
+            @if (
+              form.controls.lastName.touched &&
+              form.controls.lastName.invalid
+            ) {
+              <span class="field-error">{{ 'webLastNameRequired' | transloco }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="register-email">{{ 'webEmailAddress' | transloco }}</label>
+
+          <input
+            id="register-email"
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            [placeholder]="'webEmailPlaceholder' | transloco"
+            maxlength="254"
+            required
+          />
+
+          @if (
+            form.controls.email.touched &&
+            form.controls.email.invalid
+          ) {
+            <span class="field-error">{{ 'webInvalidEmail' | transloco }}</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="register-country">{{ 'webCountryCode' | transloco }}<span class="optional">{{ 'webOptional' | transloco }}</span>
+          </label>
+
+          <input
+            id="register-country"
+            formControlName="countryCode"
+            autocomplete="country"
+            placeholder="TR"
+            maxlength="2"
+          />
+
+          @if (
+            form.controls.countryCode.touched &&
+            form.controls.countryCode.invalid
+          ) {
+            <span class="field-error">{{ 'webCountryCodeValidation' | transloco }}</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="register-password">{{ 'password' | transloco }}</label>
+
+          <div class="password-field">
+            <input
+              id="register-password"
+              [type]="passwordVisible() ? 'text' : 'password'"
+              formControlName="password"
+              autocomplete="new-password"
+              placeholder="En az 8 karakter"
+              required
+            />
+
+            <button
+              type="button"
+              class="password-toggle"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-pressed]="passwordVisible()"
+              [attr.aria-label]="
+                passwordVisible()
+                  ? 'Şifreleri gizle'
+                  : 'Şifreleri göster'
+              "
+            >
+              {{ passwordVisible() ? 'Gizle' : 'Göster' }}
+            </button>
+          </div>
+
+          @if (
+            form.controls.password.touched &&
+            form.controls.password.invalid
+          ) {
+            <span class="field-error">{{ 'webPasswordMinLength' | transloco }}</span>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="register-confirm-password">{{ 'webConfirmPassword' | transloco }}</label>
+
+          <input
+            id="register-confirm-password"
+            [type]="passwordVisible() ? 'text' : 'password'"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            [placeholder]="'webConfirmPasswordPlaceholder' | transloco"
+            required
+          />
+
+          @if (form.controls.confirmPassword.touched) {
+            @if (form.controls.confirmPassword.hasError('required')) {
+              <span class="field-error">{{ 'webConfirmPasswordRequired' | transloco }}</span>
+            } @else if (form.hasError('passwordMismatch')) {
+              <span class="field-error">{{ 'passwordsDoNotMatch' | transloco }}</span>
+            }
+          }
+        </div>
+
+        @if (errorMessage(); as message) {
+          <div class="error-box" role="alert">
+            {{ message }}
+          </div>
+        }
+
+        <button
+          type="submit"
+          class="button button-primary submit-button"
+          [disabled]="loading()"
+        >
+          @if (loading()) {
+            <span class="spinner" aria-hidden="true"></span>
+            Hesap oluşturuluyor...
+          } @else {
+            Hesap Oluştur
+          }
+        </button>
+
+      </form>
+    }
+
+    <div class="auth-divider">
+      <span>{{ 'webAlreadyHaveAccount' | transloco }}</span>
+    </div>
+
+    <a
+      routerLink="/login"
+      class="button button-outline register-button"
+    >{{ 'login' | transloco }}</a>
+
+    <a routerLink="/" class="guest-link">{{ 'webContinueAsGuest' | transloco }}</a>
+
+  </article>
+</section>

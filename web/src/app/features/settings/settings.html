@@ -1,0 +1,502 @@
+<section class="settings-page">
+  <header class="page-heading">
+    <span class="eyebrow">CHECKRIX</span>
+    <h1>{{ 'settings' | transloco }}</h1>
+    <p class="muted">{{ 'webSettingsDescription' | transloco }}</p>
+  </header>
+
+  @if (errorMessage(); as error) {
+    <div class="message error-message" role="alert">
+      {{ error }}
+    </div>
+  }
+
+  @if (successMessage(); as message) {
+    <div class="message success-message" role="status">
+      {{ message }}
+    </div>
+  }
+
+  <section class="card settings-section">
+    <button
+      type="button"
+      class="section-toggle"
+      [disabled]="busy()"
+      [attr.aria-expanded]="sections().account"
+      aria-controls="account-settings"
+      (click)="toggleSection('account')">
+      <span>
+        <strong>{{ 'webAccountManagement' | transloco }}</strong>
+        <small>{{ 'webAccountMethods' | transloco }}</small>
+      </span>
+      <span aria-hidden="true">
+        {{ sections().account ? '−' : '+' }}
+      </span>
+    </button>
+
+    <div
+      id="account-settings"
+      class="section-content"
+      [hidden]="!sections().account">
+
+      @if (auth.isAuthenticated()) {
+        <div class="identity">
+          <div class="avatar">
+            {{ displayName().slice(0, 2).toUpperCase() }}
+          </div>
+
+          <div class="identity-details">
+            <strong>{{ displayName() }}</strong>
+            <span class="muted">{{ auth.email() }}</span>
+
+            <span
+              class="verification"
+              [class.verified]="auth.emailVerified()">
+              {{ (auth.emailVerified()
+                ? 'E-posta doğrulandı'
+                : 'E-posta doğrulanmadı') | localizedText }}
+            </span>
+          </div>
+
+          <a class="button button-outline" routerLink="/profile">{{ 'myProfile' | transloco }}</a>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong>{{ 'webEmailAddress' | transloco }}</strong>
+            <p class="muted">{{ auth.email() }}</p>
+          </div>
+
+          <button
+            type="button"
+            class="button button-outline"
+            [disabled]="busy() || !auth.hasPassword()"
+            (click)="openForm('email')">{{ 'webChange' | transloco }}</button>
+        </div>
+
+        @if (!auth.hasPassword()) {
+          <p class="muted helper">{{ 'webEmailNeedsPassword' | transloco }}</p>
+        }
+
+        @if (activeForm() === 'email') {
+          <form
+            class="account-form"
+            (ngSubmit)="store.pendingEmail()
+              ? confirmEmail()
+              : requestEmailCode()">
+
+            <h3>{{ 'webChangeEmail' | transloco }}</h3>
+
+            <label for="new-email">{{ 'newEmail' | transloco }}</label>
+            <input
+              id="new-email"
+              name="newEmail"
+              type="email"
+              autocomplete="email"
+              maxlength="254"
+              [disabled]="busy() || !!store.pendingEmail()"
+              [ngModel]="newEmail()"
+              (ngModelChange)="newEmail.set($event)"
+              required>
+
+            <label for="email-password">{{ 'currentPassword' | transloco }}</label>
+            <input
+              id="email-password"
+              name="emailPassword"
+              type="password"
+              autocomplete="current-password"
+              maxlength="128"
+              [disabled]="busy()"
+              [ngModel]="emailPassword()"
+              (ngModelChange)="emailPassword.set($event)"
+              required>
+
+            @if (store.pendingEmail(); as email) {
+              <p class="muted">
+                {{ 'webEnterSentCode' | transloco: { email: email } }}
+              </p>
+
+              <label for="email-code">{{ 'verificationCode' | transloco }}</label>
+              <input
+                id="email-code"
+                name="emailCode"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+                pattern="[0-9]{6}"
+                [disabled]="busy()"
+                [ngModel]="emailCode()"
+                (ngModelChange)="emailCode.set($event)"
+                required>
+            }
+
+            <div class="form-actions">
+              <button
+                type="button"
+                class="button button-outline"
+                [disabled]="busy()"
+                (click)="closeForm()">{{ 'webCancel' | transloco }}</button>
+
+              <button
+                type="submit"
+                class="button button-primary"
+                [disabled]="busy()">
+                {{ (busy()
+                  ? 'İşleniyor...'
+                  : store.pendingEmail()
+                    ? 'Doğrula ve değiştir'
+                    : 'Kod gönder') | localizedText }}
+              </button>
+            </div>
+          </form>
+        }
+
+        <div class="setting-row">
+          <div>
+            <strong>{{ 'password' | transloco }}</strong>
+            <p class="muted">
+              {{ (auth.hasPassword()
+                ? 'Hesabınızın şifresi mevcut.'
+                : 'Hesabınız için şifre oluşturabilirsiniz.') | localizedText }}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="button button-outline"
+            [disabled]="busy()"
+            (click)="openForm('password')">
+            {{ (auth.hasPassword() ? 'Değiştir' : 'Oluştur') | localizedText }}
+          </button>
+        </div>
+
+        @if (activeForm() === 'password') {
+          <form class="account-form" (ngSubmit)="savePassword()">
+            <h3>
+              {{ (auth.hasPassword()
+                ? 'Şifreni değiştir'
+                : 'Şifre oluştur') | localizedText }}
+            </h3>
+
+            @if (auth.hasPassword()) {
+              <label for="current-password">{{ 'currentPassword' | transloco }}</label>
+              <input
+                id="current-password"
+                name="currentPassword"
+                type="password"
+                autocomplete="current-password"
+                maxlength="128"
+                [disabled]="busy()"
+                [ngModel]="currentPassword()"
+                (ngModelChange)="currentPassword.set($event)"
+                required>
+            }
+
+            <label for="new-password">{{ 'newPassword' | transloco }}</label>
+            <input
+              id="new-password"
+              name="newPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="128"
+              [disabled]="busy()"
+              [ngModel]="newPassword()"
+              (ngModelChange)="newPassword.set($event)"
+              required>
+
+            <label for="confirm-password">{{ 'confirmNewPassword' | transloco }}</label>
+            <input
+              id="confirm-password"
+              name="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              maxlength="128"
+              [disabled]="busy()"
+              [ngModel]="confirmPassword()"
+              (ngModelChange)="confirmPassword.set($event)"
+              required>
+
+            <p class="muted helper">{{ 'webPasswordAdvice' | transloco }}</p>
+
+            @if (auth.hasPassword()) {
+              <p class="muted helper">{{ 'webPasswordSessionWarning' | transloco }}</p>
+            }
+
+            <div class="form-actions">
+              <button
+                type="button"
+                class="button button-outline"
+                [disabled]="busy()"
+                (click)="closeForm()">{{ 'webCancel' | transloco }}</button>
+
+              <button
+                type="submit"
+                class="button button-primary"
+                [disabled]="busy()">
+                {{ (busy() ? 'Kaydediliyor...' : 'Kaydet') | localizedText }}
+              </button>
+            </div>
+          </form>
+        }
+
+        <div class="setting-row">
+          <div>
+            <strong>{{ 'webGoogleAccount' | transloco }}</strong>
+            <p class="muted">
+              {{ (auth.hasGoogleAccount()
+                ? 'Google hesabınız bağlı.'
+                : 'Google hesabınızı bağlayabilirsiniz.') | localizedText }}
+            </p>
+          </div>
+
+          @if (auth.hasGoogleAccount()) {
+            <span class="verification verified">{{ 'webLinked' | transloco }}</span>
+          } @else {
+            <button
+              type="button"
+              class="button button-outline"
+              [disabled]="busy() ||
+                !auth.hasPassword() ||
+                !auth.emailVerified()"
+              (click)="openForm('google')">{{ 'webLinkAccount' | transloco }}</button>
+          }
+        </div>
+
+        @if (activeForm() === 'google') {
+          <div class="account-form">
+            <h3>{{ 'linkGoogleAccount' | transloco }}</h3>
+
+            <p class="muted">{{ 'webGoogleSameEmail' | transloco }}</p>
+
+            <label for="google-password">{{ 'currentPassword' | transloco }}</label>
+            <input
+              id="google-password"
+              type="password"
+              autocomplete="current-password"
+              maxlength="128"
+              [disabled]="store.busy()"
+              [ngModel]="googlePassword()"
+              (ngModelChange)="googlePassword.set($event)">
+
+            <div
+              class="google-button"
+              [class.inactive]="!googlePassword().trim() || busy()"
+              [attr.inert]="!googlePassword().trim() || busy()
+                ? '' : null">
+              <div #googleButton></div>
+            </div>
+
+            @if (googleLoading()) {
+              <p class="muted" role="status">{{ 'webGoogleLoading' | transloco }}</p>
+            }
+
+            @if (!googleReady() && !googleLoading()) {
+              <button
+                type="button"
+                class="button button-outline"
+                [disabled]="busy()"
+                (click)="retryGoogle()">{{ 'retry' | transloco }}</button>
+            }
+
+            <button
+              type="button"
+              class="button button-outline"
+              [disabled]="busy()"
+              (click)="closeForm()">{{ 'webCancel' | transloco }}</button>
+          </div>
+        }
+      } @else {
+        <p class="muted">{{ 'webSettingsGuest' | transloco }}</p>
+        <a class="button button-primary" routerLink="/login">{{ 'webSignInLower' | transloco }}</a>
+      }
+    </div>
+  </section>
+
+  <section class="card settings-section">
+    <button
+      type="button"
+      class="section-toggle"
+      [disabled]="busy()"
+      [attr.aria-expanded]="sections().appearance"
+      aria-controls="appearance-settings"
+      (click)="toggleSection('appearance')">
+      <span>
+        <strong>{{ 'webAppearance' | transloco }}</strong>
+        <small>{{ 'webAppTheme' | transloco }}</small>
+      </span>
+      <span aria-hidden="true">
+        {{ sections().appearance ? '−' : '+' }}
+      </span>
+    </button>
+
+    <div
+      id="appearance-settings"
+      class="section-content"
+      [hidden]="!sections().appearance">
+      <div class="theme-options" role="group" aria-label="Tema">
+        <button
+          type="button"
+          class="theme-option"
+          [class.selected]="theme.mode() === 'light'"
+          [attr.aria-pressed]="theme.mode() === 'light'"
+          (click)="theme.setTheme('light')">
+          <span class="theme-preview light-preview"></span>
+          <strong>{{ 'webLightTheme' | transloco }}</strong>
+        </button>
+
+        <button
+          type="button"
+          class="theme-option"
+          [class.selected]="theme.mode() === 'dark'"
+          [attr.aria-pressed]="theme.mode() === 'dark'"
+          (click)="theme.setTheme('dark')">
+          <span class="theme-preview dark-preview"></span>
+          <strong>{{ 'webDarkTheme' | transloco }}</strong>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  @if (auth.isAuthenticated()) {
+    <section class="card settings-section">
+      <button
+        type="button"
+        class="section-toggle"
+        [disabled]="busy()"
+        [attr.aria-expanded]="sections().security"
+        aria-controls="security-settings"
+        (click)="toggleSection('security')">
+        <span>
+          <strong>{{ 'webSecurity' | transloco }}</strong>
+          <small>{{ 'webSecurityDescription' | transloco }}</small>
+        </span>
+        <span aria-hidden="true">
+          {{ sections().security ? '−' : '+' }}
+        </span>
+      </button>
+
+      <div
+        id="security-settings"
+        class="section-content"
+        [hidden]="!sections().security">
+
+        <div class="setting-row">
+          <div>
+            <strong>Oturumu kapat</strong>
+            <p class="muted">{{ 'webLogoutDescription' | transloco }}</p>
+          </div>
+
+          <button
+            type="button"
+            class="button button-outline"
+            [disabled]="busy()"
+            (click)="logout()">{{ 'webLogoutLower' | transloco }}</button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <strong class="danger-text">{{ 'webDeleteAccount' | transloco }}</strong>
+            <p class="muted">{{ 'webDeleteAccountDescription' | transloco }}</p>
+          </div>
+
+          <button
+            type="button"
+            class="button danger-outline"
+            [disabled]="busy()"
+            (click)="openForm('delete')">{{ 'webDeleteAccount' | transloco }}</button>
+        </div>
+
+        @if (activeForm() === 'delete') {
+          <form
+            class="account-form danger-form"
+            (ngSubmit)="deleteAccount()">
+
+            <h3 class="danger-text">{{ 'webPermanentDeletion' | transloco }}</h3>
+
+            <p>{{ 'webDeletionWarning' | transloco }}</p>
+
+            @if (auth.hasPassword()) {
+              <label for="deletion-password">{{ 'currentPassword' | transloco }}</label>
+              <input
+                id="deletion-password"
+                name="deletionPassword"
+                type="password"
+                autocomplete="current-password"
+                maxlength="1024"
+                [disabled]="busy()"
+                [ngModel]="deletionPassword()"
+                (ngModelChange)="deletionPassword.set($event)"
+                required>
+            } @else {
+              <p class="muted">
+                {{ 'webDeletionCodeDestination' | transloco: { email: auth.email() } }}
+              </p>
+
+              <button
+                type="button"
+                class="button button-outline"
+                [disabled]="!store.canRequestDeletionCode()"
+                (click)="requestDeletionCode()">
+                @if (store.deletionCodeResendSeconds() > 0) {
+                  {{ 'webResendCountdown' | transloco: { seconds: store.deletionCodeResendSeconds() } }}
+                } @else {
+                  {{ 'webSendVerificationCode' | transloco }}
+                }
+              </button>
+
+              @if (store.deletionCodeRemainingSeconds() > 0) {
+                <p class="muted">
+                  {{ 'webCodeRemainingLabel' | transloco }}
+                  {{ store.deletionCodeRemainingSeconds() }} saniye
+                </p>
+
+                <label for="deletion-code">{{ 'verificationCode' | transloco }}</label>
+                <input
+                  id="deletion-code"
+                  name="deletionCode"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  pattern="[0-9]{6}"
+                  [disabled]="busy()"
+                  [ngModel]="deletionCode()"
+                  (ngModelChange)="deletionCode.set($event)"
+                  required>
+              }
+            }
+
+            <label class="confirmation">
+              <input
+                name="deletionConfirmed"
+                type="checkbox"
+                [disabled]="busy()"
+                [ngModel]="deletionConfirmed()"
+                (ngModelChange)="deletionConfirmed.set($event)">{{ 'webConfirmDeletion' | transloco }}</label>
+
+            <div class="form-actions">
+              <button
+                type="button"
+                class="button button-outline"
+                [disabled]="busy()"
+                (click)="closeForm()">{{ 'cancel' | transloco }}</button>
+
+              <button
+                type="submit"
+                class="button danger-button"
+                [disabled]="busy() ||
+                  !deletionConfirmed() ||
+                  (!auth.hasPassword() &&
+                    store.deletionCodeRemainingSeconds() === 0)">
+                {{ (busy() ? 'İşleniyor...' : 'Hesabımı kalıcı olarak sil') | localizedText }}
+              </button>
+            </div>
+          </form>
+        }
+      </div>
+    </section>
+  }
+</section>

@@ -1,0 +1,21 @@
+<div class="language-selector">
+  <select
+    [value]="language.active()"
+    [disabled]="language.changing()"
+    [attr.aria-label]="'webSelectLanguage' | transloco"
+    [attr.title]="'webSelectLanguage' | transloco"
+    (change)="change($event)"
+  >
+    @for (item of language.available; track item.id) {
+      <option [value]="item.id">
+        {{ item.label }}
+      </option>
+    }
+  </select>
+
+  @if (failed()) {
+    <small class="language-error" role="alert">
+      {{ 'webLanguageChangeFailed' | transloco }}
+    </small>
+  }
+</div>

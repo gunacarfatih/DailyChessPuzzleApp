@@ -1,0 +1,220 @@
+<section class="leaderboard-page">
+  <header class="page-heading">
+    <div>
+      <span class="eyebrow">CHECKRIX</span>
+      <h1>{{ 'leaderboard' | transloco }}</h1>
+      <p class="muted">{{ 'webCompeteWorldwide' | transloco }}</p>
+    </div>
+
+    <div
+      class="live-status"
+      [class.connected]="live.status() === 'connected'"
+      role="status"
+    >
+      <span class="status-dot"></span>
+      {{ connectionText() | localizedText }}
+    </div>
+  </header>
+
+  <section class="card filter-card">
+    <div class="period-tabs" [attr.aria-label]="'rankingPeriod' | transloco">
+      @for (period of periods; track period.value) {
+        <button
+          type="button"
+          class="period-tab"
+          [class.active]="store.period() === period.value"
+          [attr.aria-pressed]="store.period() === period.value"
+          (click)="selectPeriod(period.value)"
+        >
+          {{ period.label | localizedText }}
+        </button>
+      }
+    </div>
+
+    <div class="filter-row">
+      <label class="country-filter">
+        <span>{{ 'webCountry' | transloco }}</span>
+
+        <select
+          (change)="selectCountry($event)"
+        >
+          <option value="" [selected]="!store.country()">{{ 'webWorldwide' | transloco }}</option>
+          @for (country of countries(); track country.code) {
+            <option [value]="country.code" [selected]="store.country() === country.code">
+              {{ country.name }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <button
+        type="button"
+        class="button button-outline"
+        [disabled]="store.loading()"
+        (click)="refresh()"
+      >
+        {{ (store.loading() ? 'Yükleniyor...' : 'Yenile') | localizedText }}
+      </button>
+    </div>
+  </section>
+
+  @if (store.errorMessage(); as error) {
+    <section class="card error-card" role="alert">
+      <p>{{ error | localizedText }}</p>
+
+      <button
+        type="button"
+        class="button button-outline"
+        (click)="refresh()"
+      >{{ 'retry' | transloco }}</button>
+    </section>
+  }
+
+  <section
+    class="card ranking-card"
+    [attr.aria-busy]="store.loading()"
+  >
+    <div class="ranking-heading">
+      <div>
+        <h2>{{ 'topPlayers' | transloco }}</h2>
+        <p class="muted">{{ dateRange() | localizedText }}</p>
+      </div>
+
+      <span class="ranking-count">{{ 'webTopTen' | transloco }}</span>
+    </div>
+
+    @if (store.loading() && !store.response()) {
+      <div class="empty-state" role="status">
+        <span class="spinner"></span>{{ 'webLoadingRankings' | transloco }}</div>
+    } @else if (store.rankings().length > 0) {
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{{ 'webRankPosition' | transloco }}</th>
+              <th scope="col">{{ 'player' | transloco }}</th>
+              <th scope="col" class="numeric">{{ 'solvedPuzzles' | transloco }}</th>
+              <th scope="col" class="numeric">{{ 'score' | transloco }}</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (entry of store.rankings(); track entry.publicId) {
+              <tr [class.current-user]="isCurrentUser(entry)">
+                <td>
+                  <span
+                    class="rank"
+                    [class.gold]="entry.rank === 1"
+                    [class.silver]="entry.rank === 2"
+                    [class.bronze]="entry.rank === 3"
+                  >
+                    {{ entry.rank }}
+                  </span>
+                </td>
+
+                <td>
+                  <div class="player">
+                    <span class="avatar" aria-hidden="true">
+                      {{ initials(entry.username) }}
+                    </span>
+
+                    <span class="player-name">
+                      {{ entry.username }}
+
+                      @if (isCurrentUser(entry)) {
+                        <small>Sen</small>
+                      }
+                    </span>
+                  </div>
+                </td>
+
+                <td class="numeric">
+                  {{ entry.solvedCount }}
+                </td>
+
+                <td class="numeric score">
+                  {{ formatNumber(entry.totalScore) }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!store.error()) {
+      <div class="empty-state">
+        <h3>{{ 'webNoRankings' | transloco }}</h3>
+        <p class="muted">{{ 'webNoPeriodScores' | transloco }}</p>
+
+        <a
+          routerLink="/puzzle/daily"
+          class="button button-primary"
+        >{{ 'webSolveDaily' | transloco }}</a>
+      </div>
+    }
+
+    @if (lastUpdated()) {
+      <footer class="ranking-footer">
+        {{ 'webLastUpdated' | transloco }}: {{ lastUpdated() }}
+      </footer>
+    }
+  </section>
+
+  @if (auth.isAuthenticated()) {
+    <section class="card personal-card">
+      <h2>{{ 'webYourRank' | transloco }}</h2>
+
+      @if (store.currentUser(); as user) {
+        <div class="personal-stats">
+          <div>
+            <span>{{ 'webRanking' | transloco }}</span>
+            <strong>#{{ user.rank }}</strong>
+          </div>
+
+          <div>
+            <span>{{ 'solvedPuzzles' | transloco }}</span>
+            <strong>{{ user.solvedCount }}</strong>
+          </div>
+
+          <div>
+            <span>Toplam puan</span>
+            <strong>
+              {{ formatNumber(user.totalScore) }}
+            </strong>
+          </div>
+        </div>
+      } @else if (store.response()) {
+        <p class="muted">{{ 'webNoPersonalRank' | transloco }}</p>
+      } @else {
+        <p class="muted">{{ 'webWaitingRankings' | transloco }}</p>
+      }
+    </section>
+  } @else {
+    <section class="card guest-card">
+      <div>
+        <h2>{{ 'webJoinRankings' | transloco }}</h2>
+        <p class="muted">{{ 'webJoinRankingsDescription' | transloco }}</p>
+      </div>
+
+      <a
+        routerLink="/login"
+        [queryParams]="{ returnUrl: '/leaderboard' }"
+        class="button button-primary"
+      >{{ 'login' | transloco }}</a>
+    </section>
+  }
+
+  @if (
+    live.status() === 'error' ||
+    live.status() === 'disconnected'
+  ) {
+    <div class="connection-notice">
+      <span class="muted">{{ 'webOfflineNotice' | transloco }}</span>
+
+      <button
+        type="button"
+        class="button button-outline"
+        (click)="reconnect()"
+      >{{ 'webReconnectLower' | transloco }}</button>
+    </div>
+  }
+</section>

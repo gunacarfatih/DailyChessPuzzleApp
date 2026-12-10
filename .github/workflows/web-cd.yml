@@ -1,0 +1,146 @@
+name: Web CD
+
+on:
+  workflow_run:
+    workflows:
+      - Web CI
+    types:
+      - completed
+    branches:
+      - main
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dailychess-production-deployment
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Web Deployment
+
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    outputs:
+      commit_sha: ${{ steps.verify.outputs.commit_sha }}
+
+    steps:
+      - name: Verify successful Web CI
+        id: verify
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          [[ "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+
+          gh api "repos/$REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$COMMIT_SHA" --arg repo "$REPOSITORY" '
+              .head_sha == $sha and
+              .head_branch == "main" and
+              .event == "push" and
+              .conclusion == "success" and
+              .head_repository.full_name == $repo and
+              .path == ".github/workflows/web-ci.yml"
+            ' > /dev/null
+
+          gh api --paginate \
+            "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" |
+            jq -es '
+              [.[].jobs[]] |
+              any(
+                .name == "Build and Test Angular" and
+                .conclusion == "success"
+              ) and
+              any(
+                .name == "Publish ARM64 Web Image" and
+                .conclusion == "success"
+              )
+            ' > /dev/null
+
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy Angular to Production
+
+    needs: validate
+
+    environment:
+      name: production
+      url: https://checkrix.duckdns.org
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Configure SSH
+        shell: bash
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          printf '%s\n' "$DEPLOY_SSH_KEY" \
+            > "$HOME/.ssh/dailychess_deploy"
+
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" \
+            > "$HOME/.ssh/known_hosts"
+
+          chmod 600 "$HOME/.ssh/dailychess_deploy"
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+      - name: Deploy Web via SSH
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          COMMIT_SHA: ${{ needs.validate.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+
+          [[ "$COMMIT_SHA" =~ ^[a-f0-9]{40}$ ]]
+
+          ssh \
+            -i "$HOME/.ssh/dailychess_deploy" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
+            -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=3 \
+            -T \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "deploy-web $COMMIT_SHA"
+
+      - name: Verify public web health
+        run: |
+          test "$(curl -fsS --retry 5 --max-time 15 \
+            https://checkrix.duckdns.org/healthz)" = "Healthy"
+
+      - name: Cleanup SSH credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$HOME/.ssh/dailychess_deploy"
+          rm -f "$HOME/.ssh/known_hosts"

@@ -1,0 +1,77 @@
+<aside class="sidebar">
+  <a class="brand" routerLink="/">
+    <img
+      src="assets/branding/checkrix_mark.svg"
+      alt=""
+      width="40"
+      height="40"
+    />
+    <span>Checkrix</span>
+  </a>
+
+  <nav [attr.aria-label]="'webMainNavigation' | transloco">
+    @for (item of navigation; track item.path) {
+      <a
+        class="nav-link"
+        [routerLink]="item.path"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+      >
+        <span class="nav-icon" aria-hidden="true">
+          {{ item.icon }}
+        </span>
+        <span>{{ item.label | transloco }}</span>
+      </a>
+    }
+  </nav>
+
+  <div class="account">
+
+    @if (loggingOut()) {
+
+      <button
+        class="button button-outline logout-button"
+        type="button"
+        disabled
+      >
+        {{ 'webLoggingOut' | transloco }}
+      </button>
+
+    } @else if (session.isAuthenticated()) {
+
+      <a
+        class="button button-primary profile-button"
+        routerLink="/profile"
+      >
+        {{ session.username() || ('webMyAccount' | transloco) }}
+      </a>
+
+      <button
+        class="button button-outline logout-button"
+        type="button"
+        (click)="logout()"
+      >
+        {{ 'webLogout' | transloco }}
+      </button>
+
+    } @else {
+
+      <a class="button button-primary" routerLink="/login">
+        {{ 'webLogin' | transloco }}
+      </a>
+
+      <a class="button button-outline" routerLink="/register">
+        {{ 'webRegister' | transloco }}
+      </a>
+
+    }
+
+    @if (logoutWarning(); as warning) {
+      <p class="logout-warning" role="alert">
+        {{ warning | transloco }}
+      </p>
+    }
+
+  </div>
+</aside>
