@@ -421,6 +421,7 @@ export class BonusSessionStore {
 
     const generation = this.beginRequest();
     const timedOut = this.feedback() === 'expired';
+    const solvedHere = this.feedback() === 'solved';
 
     this.patch({
       phase: 'saving',
@@ -474,7 +475,9 @@ export class BonusSessionStore {
           ? 'depleted'
           : timedOut && result.score === 0
             ? 'expired'
-            : 'solved',
+            : solvedHere
+              ? 'solved'
+              : 'none',
       });
     } catch (error) {
       if (!this.isCurrent(generation)) {

@@ -84,6 +84,15 @@ export class Bonus {
     ),
   );
 
+  readonly showSuccess = computed(() =>
+    !this.animating() &&
+    this.game.phase() === 'completed' &&
+    this.game.feedback() === 'solved' &&
+    this.game.result() !== null &&
+    this.game.currentFen() !== null &&
+    this.game.finalScore() !== null,
+  );
+
   readonly turnText = computed(() => {
     const color = this.game.playerColor();
 

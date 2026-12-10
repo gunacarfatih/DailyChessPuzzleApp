@@ -33,6 +33,30 @@
           (boardTouched)="clearHint()"
         />
 
+        @if (showSuccess()) {
+          <div
+            class="puzzle-success-overlay"
+            role="status"
+            [attr.aria-label]="'webCongratulations' | transloco"
+          >
+            <div class="puzzle-success-check">
+              <svg
+                viewBox="0 0 48 48"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M11 24 L20 33 L37 15"
+                  stroke="currentColor"
+                  stroke-width="5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+          </div>
+        }
+
         @if (!game.currentFen()) {
           <div class="board-overlay">
             @switch (game.phase()) {
@@ -116,35 +140,93 @@
         }
       </div>
 
-      <div
-        class="feedback"
-        aria-live="polite"
-        [class.feedback-wrong]="game.feedback() === 'wrong'"
-        [class.feedback-correct]="game.feedback() === 'correct'"
-        [class.feedback-success]="game.feedback() === 'solved'"
-      >
-        @if (feedbackText()) {
-          {{ feedbackText() | transloco }}
-        } @else if (game.phase() === 'saving') {
-          {{ 'webSavingResult' | transloco }}
-        } @else if (game.busy() || animating()) {
-          {{ 'webProcessingMove' | transloco }}
-        } @else if (canInteract()) {
-          En iyi hamleyi bul.
-        } @else {
-          Bonus bulmaca
-        }
-      </div>
+      @if (isFinished() && !animating()) {
+        <section
+          class="result-card board-result"
+          [class.result-success]="showSuccess()"
+          aria-live="polite"
+        >
+          @switch (game.phase()) {
+            @case ('completed') {
+              <h2>{{ 'webCongratulations' | transloco }}</h2>
+              <p>{{ 'webBonusSolvedDescription' | transloco }}</p>
+            }
 
-      <p class="board-footer">{{ 'webScoreAdvice' | transloco }}</p>
+            @case ('expired') {
+              <h2>{{ 'webTimeExpired' | transloco }}</h2>
+              <p>{{ 'webBonusSessionEnded' | transloco }}</p>
+            }
+
+            @case ('depleted') {
+              <h2>{{ 'webScoreDepleted' | transloco }}</h2>
+              <p>{{ 'webBonusSessionEnded' | transloco }}</p>
+            }
+          }
+
+          @if (showSuccess()) {
+            <div class="earned-score">
+              <span>{{ 'webTotalBonusScore' | transloco }}</span>
+              <strong class="result-score">
+                +{{ displayedScore() }}
+              </strong>
+              <span>{{ 'webPoints' | transloco }}</span>
+            </div>
+          } @else {
+            <strong class="result-score">
+              {{ displayedScore() }}
+            </strong>
+
+            <span>{{ 'webTotalBonusScore' | transloco }}</span>
+          }
+
+          <a
+            class="button button-primary"
+            routerLink="/leaderboard"
+          >{{ 'webLeaderboard' | transloco }}</a>
+
+          <a
+            class="button button-outline"
+            routerLink="/"
+          >{{ 'webHome' | transloco }}</a>
+        </section>
+      }
+
+      @if (!isFinished() || animating()) {
+        <div
+          class="feedback"
+          aria-live="polite"
+          [class.feedback-wrong]="game.feedback() === 'wrong'"
+          [class.feedback-correct]="game.feedback() === 'correct'"
+          [class.feedback-success]="game.feedback() === 'solved'"
+        >
+          @if (feedbackText()) {
+            {{ feedbackText() | transloco }}
+          } @else if (game.phase() === 'saving') {
+            {{ 'webSavingResult' | transloco }}
+          } @else if (game.busy() || animating()) {
+            {{ 'webProcessingMove' | transloco }}
+          } @else if (canInteract()) {
+            En iyi hamleyi bul.
+          } @else {
+            Bonus bulmaca
+          }
+        </div>
+
+        <p class="board-footer">{{ 'webScoreAdvice' | transloco }}</p>
+      }
     </article>
 
     <aside class="game-sidebar">
       <section class="card score-card">
         <h2>{{ 'webGameInfo' | transloco }}</h2>
 
-        <div class="score-value">
-          <span>PUAN</span>
+        <div
+          class="score-value"
+          [class.score-earned]="showSuccess()"
+        >
+          <span>
+            {{ (isFinished() ? 'webResultScore' : 'webRemainingScore') | transloco }}
+          </span>
           <strong>{{ displayedScore() }}</strong>
         </div>
 
@@ -212,42 +294,7 @@
         </section>
       }
 
-      @if (isFinished() && !animating()) {
-        <section class="card result-card">
-          @switch (game.phase()) {
-            @case ('completed') {
-              <h2>{{ 'webCongratulations' | transloco }}</h2>
-              <p>{{ 'webBonusSolvedDescription' | transloco }}</p>
-            }
 
-            @case ('expired') {
-              <h2>{{ 'webTimeExpired' | transloco }}</h2>
-              <p>{{ 'webBonusSessionEnded' | transloco }}</p>
-            }
-
-            @case ('depleted') {
-              <h2>{{ 'webScoreDepleted' | transloco }}</h2>
-              <p>{{ 'webBonusSessionEnded' | transloco }}</p>
-            }
-          }
-
-          <strong class="result-score">
-            {{ displayedScore() }}
-          </strong>
-
-          <span>{{ 'webTotalBonusScore' | transloco }}</span>
-
-          <a
-            class="button button-primary"
-            routerLink="/leaderboard"
-          >{{ 'webLeaderboard' | transloco }}</a>
-
-          <a
-            class="button button-outline"
-            routerLink="/"
-          >{{ 'webHome' | transloco }}</a>
-        </section>
-      }
     </aside>
   </div>
 </section>

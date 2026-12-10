@@ -26,6 +26,8 @@ import {
 
 import {
   createLeaderboardResponse,
+  createLeaderboardEntry,
+  createLeaderboardPeriod,
 } from '../../core/testing/leaderboard-fixture';
 
 describe('Leaderboard', () => {
@@ -197,6 +199,77 @@ describe('Leaderboard', () => {
     reconnected.next();
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  async function setRankings(
+    rankings: ReturnType<typeof createLeaderboardEntry>[],
+  ): Promise<void> {
+    getLeaderboard.mockReturnValue(
+      of(createLeaderboardResponse({
+        daily: createLeaderboardPeriod({ rankings }),
+      })),
+    );
+
+    await component.store.refresh();
+    fixture.detectChanges();
+  }
+
+  it('selects the first player of each podium rank', async () => {
+    const entries = [
+      createLeaderboardEntry({ rank: 1, publicId: 'a' }),
+      createLeaderboardEntry({ rank: 2, publicId: 'b' }),
+      createLeaderboardEntry({ rank: 3, publicId: 'c' }),
+      createLeaderboardEntry({ rank: 4, publicId: 'd' }),
+    ];
+
+    await setRankings(entries);
+
+    expect(component.podium().map(e => e.publicId))
+      .toEqual(['a', 'b', 'c']);
+
+    expect(component.remainingRankings().map(e => e.publicId))
+      .toEqual(['d']);
+  });
+
+  it('keeps tied players in the remaining rankings', async () => {
+    const entries = [
+      createLeaderboardEntry({ rank: 1, publicId: 'a' }),
+      createLeaderboardEntry({ rank: 1, publicId: 'b' }),
+      createLeaderboardEntry({ rank: 3, publicId: 'c' }),
+    ];
+
+    await setRankings(entries);
+
+    expect(component.podium().map(e => e.publicId))
+      .toEqual(['a', 'c']);
+
+    expect(component.remainingRankings().map(e => e.publicId))
+      .toEqual(['b']);
+  });
+
+  it('supports a single podium player', async () => {
+    await setRankings([createLeaderboardEntry()]);
+
+    expect(component.podium()).toHaveLength(1);
+    expect(component.remainingRankings()).toHaveLength(0);
+  });
+
+  it('does not create fictional podium players', async () => {
+    await setRankings([]);
+
+    expect(component.podium()).toEqual([]);
+    expect(component.remainingRankings()).toEqual([]);
+  });
+
+  it('renders the first ranked player on the podium', () => {
+    expect(
+      fixture.nativeElement.querySelector('.podium-first'),
+    ).not.toBeNull();
+
+    expect(
+      fixture.nativeElement.querySelector('.podium-name')
+        ?.textContent,
+    ).toContain('TestPlayer');
   });
 
   it('formats player initials', () => {

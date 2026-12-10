@@ -4,6 +4,8 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { Bonus } from './bonus';
+import { WritableSignal } from '@angular/core';
+import { BonusSessionStore } from '../../../core/services/bonus-session-store';
 
 import { BonusApi } from '../../../core/services/bonus-api';
 import { AuthSessionStore } from '../../../core/services/auth-session-store';
@@ -69,6 +71,113 @@ describe('Bonus', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   }
+
+  type BonusTestState = ReturnType<BonusSessionStore['state']>;
+
+  function setBonusState(
+    changes: Partial<BonusTestState>,
+  ): void {
+    const store = component.game as unknown as {
+      internalState: WritableSignal<BonusTestState>;
+    };
+
+    store.internalState.update(state => ({
+      ...state,
+      ...changes,
+    }));
+  }
+
+  function setCompletedBonus(): void {
+    setBonusState({
+      phase: 'completed',
+      feedback: 'solved',
+      puzzle: createActiveBonus({
+        isCompleted: true,
+        score: 850,
+        remainingSeconds: 0,
+      }),
+    });
+
+    vi.spyOn(component.game, 'result').mockReturnValue({
+      isCompleted: true,
+      isScoreDepleted: false,
+      score: 850,
+    } as NonNullable<BonusTestState['result']>);
+  }
+
+  it('hides success for guests', () => {
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('shows success after a saved bonus solution', () => {
+    setCompletedBonus();
+
+    expect(component.showSuccess()).toBe(true);
+  });
+
+  it('does not show success while saving the result', () => {
+    setCompletedBonus();
+    setBonusState({ phase: 'saving' });
+
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('does not replay success for a restored result', () => {
+    setCompletedBonus();
+    setBonusState({ feedback: 'none' });
+
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('does not show success for an expired bonus', () => {
+    setCompletedBonus();
+    setBonusState({
+      phase: 'expired',
+      feedback: 'expired',
+    });
+
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('does not show success for a depleted bonus', () => {
+    setCompletedBonus();
+    setBonusState({
+      phase: 'depleted',
+      feedback: 'depleted',
+    });
+
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('does not show success without a saved result', () => {
+    setCompletedBonus();
+
+    vi.mocked(component.game.result).mockReturnValue(null);
+
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('does not replay success after restoring a pending submission', async () => {
+    api.getStatus.mockReturnValue(of(createActiveBonus({
+      isCompleted: false,
+      completedAtUtc: '2026-12-09T10:00:00Z',
+      remainingSeconds: 0,
+    })));
+
+    api.submit.mockReturnValue(of({
+      isCompleted: true,
+      isScoreDepleted: false,
+      score: 850,
+    }));
+
+    await login();
+
+    expect(api.submit).toHaveBeenCalled();
+    expect(component.game.phase()).toBe('completed');
+    expect(component.game.finalScore()).toBe(850);
+    expect(component.game.feedback()).toBe('none');
+    expect(component.showSuccess()).toBe(false);
+  });
 
   it('creates the component', () => {
     expect(component).toBeTruthy();

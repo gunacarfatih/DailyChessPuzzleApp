@@ -59,6 +59,24 @@ export class Leaderboard {
 
   readonly countries = computed(() => getCountryOptions(this.language.locale()));
 
+  readonly podium = computed(() => {
+    const entries = this.store.rankings();
+
+    return [1, 2, 3]
+      .map(rank => entries.find(entry => entry.rank === rank))
+      .filter((entry): entry is LeaderboardEntry => entry !== undefined);
+  });
+
+  readonly remainingRankings = computed(() => {
+    const podiumIds = new Set(
+      this.podium().map(entry => entry.publicId),
+    );
+
+    return this.store.rankings().filter(
+      entry => !podiumIds.has(entry.publicId),
+    );
+  });
+
   readonly periods: readonly {
     value: LeaderboardPeriod;
     label: string;
