@@ -232,6 +232,21 @@ export class PuzzleSessionStore {
         !this.auth.isAuthenticated() ||
         today.hasRecordedAttempt;
 
+      if (
+        cleanPractice &&
+        today.resettableSessionId !== null
+      ) {
+        await firstValueFrom(
+          this.api.resetSession(today.resettableSessionId).pipe(
+            takeUntilDestroyed(this.destroyRef),
+          ),
+        );
+
+        if (!this.isCurrent(generation)) {
+          return;
+        }
+      }
+
       const session = await firstValueFrom(
         this.api.startSession(cleanPractice).pipe(
           takeUntilDestroyed(this.destroyRef),
