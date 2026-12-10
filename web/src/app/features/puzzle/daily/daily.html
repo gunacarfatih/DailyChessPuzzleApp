@@ -50,6 +50,30 @@
           (boardTouched)="clearHint()"
         />
 
+        @if (showSuccess()) {
+          <div
+            class="puzzle-success-overlay"
+            role="status"
+            [attr.aria-label]="'webCongratulations' | transloco"
+          >
+            <div class="puzzle-success-check">
+              <svg
+                viewBox="0 0 48 48"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M11 24 L20 33 L37 15"
+                  stroke="currentColor"
+                  stroke-width="5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+          </div>
+        }
+
         @if (!game.session()) {
           <div class="board-cover">
             <div class="start-content">
@@ -73,32 +97,73 @@
         }
       </div>
 
-      <div
-        class="feedback"
-        [class.wrong]="game.feedback() === 'wrong'"
-        [class.correct]="game.feedback() === 'correct'"
-        [class.success]="game.feedback() === 'solved'"
-        aria-live="polite"
-      >
-        @if (feedbackText()) {
-          {{ feedbackText() | transloco }}
-        } @else if (game.busy()) {
-          {{ 'webProcessing' | transloco }}
-        } @else if (canInteract()) {
-          En iyi hamleyi bulun.
-        } @else {
-          {{ 'webDailyChallengeShort' | transloco }}
-        }
-      </div>
+      @if (isFinished() && !animating()) {
+        <section
+          class="result-card board-result"
+          [class.result-success]="showSuccess()"
+          aria-live="polite"
+        >
+          @if (game.phase() === 'solved') {
+            @if (!showSuccess()) {
+              <span class="result-icon">♛</span>
+            }
+            <h2>{{ 'webCongratulations' | transloco }}</h2>
+            <p>{{ 'webDailySolvedDescription' | transloco }}</p>
+          } @else if (game.phase() === 'depleted') {
+            <h2>{{ 'webYourScoreDepleted' | transloco }}</h2>
+            <p>{{ 'webPracticeAdvice' | transloco }}</p>
+          } @else {
+            <h2>{{ 'webGameCompleted' | transloco }}</h2>
+          }
 
-      <p class="board-footer">{{ 'webScoreAdvice' | transloco }}</p>
+          @if (showSuccess()) {
+            <div class="earned-score">
+              <span>{{ 'webResultScore' | transloco }}</span>
+              <strong class="result-score">
+                +{{ displayedScore() }}
+              </strong>
+              <span>{{ 'webPoints' | transloco }}</span>
+            </div>
+          } @else {
+            <strong class="result-score">
+              {{ displayedScore() }} {{ 'webPoints' | transloco }}
+            </strong>
+          }
+
+          @if (!auth.isAuthenticated()) {
+            <p class="muted">{{ 'webGuestScoreNotice' | transloco }}</p>
+          }
+        </section>
+      }
+
+      @if (!isFinished() || animating()) {
+        <div
+          class="feedback"
+          [class.wrong]="game.feedback() === 'wrong'"
+          [class.correct]="game.feedback() === 'correct'"
+          [class.success]="game.feedback() === 'solved'"
+          aria-live="polite"
+        >
+          @if (feedbackText()) {
+            {{ feedbackText() | transloco }}
+          } @else if (game.busy()) {
+            {{ 'webProcessing' | transloco }}
+          } @else if (canInteract()) {
+            En iyi hamleyi bulun.
+          } @else {
+            {{ 'webDailyChallengeShort' | transloco }}
+          }
+        </div>
+
+        <p class="board-footer">{{ 'webScoreAdvice' | transloco }}</p>
+      }
     </main>
 
     <aside class="game-sidebar">
       <section class="card score-card">
         <h2>{{ 'webGameInfo' | transloco }}</h2>
 
-        <div class="score-value">
+        <div class="score-value" [class.score-earned]="showSuccess()">
           <span>{{ (isFinished() ? 'webResultScore' : 'webRemainingScore') | transloco }}</span>
           <strong>{{ displayedScore() }}</strong>
         </div>
@@ -164,28 +229,7 @@
         </section>
       }
 
-      @if (isFinished()) {
-        <section class="card result-card" aria-live="polite">
-          @if (game.phase() === 'solved') {
-            <span class="result-icon">♛</span>
-            <h2>{{ 'webCongratulations' | transloco }}</h2>
-            <p>{{ 'webDailySolvedDescription' | transloco }}</p>
-          } @else if (game.phase() === 'depleted') {
-            <h2>{{ 'webYourScoreDepleted' | transloco }}</h2>
-            <p>{{ 'webPracticeAdvice' | transloco }}</p>
-          } @else {
-            <h2>{{ 'webGameCompleted' | transloco }}</h2>
-          }
 
-          <strong class="result-score">
-            {{ displayedScore() }} {{ 'webPoints' | transloco }}
-          </strong>
-
-          @if (!auth.isAuthenticated()) {
-            <p class="muted">{{ 'webGuestScoreNotice' | transloco }}</p>
-          }
-        </section>
-      }
 
       <!-- BONUS_RESULT_NAVIGATION -->
 

@@ -87,6 +87,58 @@
       <div class="empty-state" role="status">
         <span class="spinner"></span>{{ 'webLoadingRankings' | transloco }}</div>
     } @else if (store.rankings().length > 0) {
+      @if (podium().length > 0) {
+        <div class="leaderboard-podium">
+          @for (entry of podium(); track entry.publicId) {
+            <article
+              class="podium-item"
+              [class.podium-first]="entry.rank === 1"
+              [class.podium-second]="entry.rank === 2"
+              [class.podium-third]="entry.rank === 3"
+              [class.podium-current]="isCurrentUser(entry)"
+            >
+              <svg
+                class="podium-trophy"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M8 3h8v7a4 4 0 0 1-8 0V3Z"/>
+                <path d="M8 5H3v2a5 5 0 0 0 5 5M16 5h5v2a5 5 0 0 1-5 5"/>
+                <path d="M12 14v5M8 21h8M9 19h6"/>
+              </svg>
+
+              <div class="podium-avatar" aria-hidden="true">
+                {{ initials(entry.username) }}
+              </div>
+
+              <strong class="podium-name" [title]="entry.username">
+                {{ entry.username }}
+              </strong>
+
+              <span class="podium-solved">
+                {{ 'solvedPuzzles' | transloco }}:
+                {{ formatNumber(entry.solvedCount) }}
+              </span>
+
+              <div class="podium-score">
+                <strong>{{ formatNumber(entry.totalScore) }}</strong>
+                <span>{{ 'score' | transloco }}</span>
+              </div>
+
+              <div class="podium-platform">
+                <span>#{{ entry.rank }}</span>
+              </div>
+            </article>
+          }
+        </div>
+      }
+
+      @if (remainingRankings().length > 0) {
       <div class="table-container">
         <table>
           <thead>
@@ -99,7 +151,7 @@
           </thead>
 
           <tbody>
-            @for (entry of store.rankings(); track entry.publicId) {
+            @for (entry of remainingRankings(); track entry.publicId) {
               <tr [class.current-user]="isCurrentUser(entry)">
                 <td>
                   <span
@@ -140,6 +192,7 @@
           </tbody>
         </table>
       </div>
+      }
     } @else if (!store.error()) {
       <div class="empty-state">
         <h3>{{ 'webNoRankings' | transloco }}</h3>

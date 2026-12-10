@@ -5,6 +5,8 @@ import { of as bonusTestOf } from 'rxjs';
 import { provideMockChessboardRenderer } from '../../../core/testing/mock-chessboard-renderer';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Daily } from './daily';
+import { WritableSignal } from '@angular/core';
+import { PuzzleState } from '../../../core/models/puzzle-state';
 
 describe('Daily', () => {
   let component: Daily;
@@ -25,6 +27,63 @@ describe('Daily', () => {
     fixture = TestBed.createComponent(Daily);
     component = fixture.componentInstance;
     await fixture.whenStable();
+  });
+
+  function setSuccessState(
+    phase: PuzzleState['phase'],
+    feedback: PuzzleState['feedback'],
+    score: number | null,
+  ): void {
+    const store = component.game as unknown as {
+      internalState: WritableSignal<PuzzleState>;
+    };
+
+    store.internalState.update(state => ({
+      ...state,
+      phase,
+      feedback,
+    }));
+
+    vi.spyOn(component.game, 'finalScore')
+      .mockReturnValue(score);
+  }
+
+  it('hides success before starting', () => {
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('shows success after a confirmed solution', () => {
+    setSuccessState('solved', 'solved', 850);
+
+    expect(component.showSuccess()).toBe(true);
+  });
+
+  it('waits for the final move animation', () => {
+    setSuccessState('solved', 'solved', 850);
+
+    component.animating.set(true);
+    expect(component.showSuccess()).toBe(false);
+
+    component.animating.set(false);
+    expect(component.showSuccess()).toBe(true);
+  });
+
+  it('does not replay success for a restored solution', () => {
+    setSuccessState('solved', 'none', 850);
+
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('does not show success when score is depleted', () => {
+    setSuccessState('depleted', 'depleted', 0);
+
+    expect(component.showSuccess()).toBe(false);
+  });
+
+  it('does not show success without a final score', () => {
+    setSuccessState('solved', 'solved', null);
+
+    expect(component.showSuccess()).toBe(false);
   });
 
   it('should create', () => {

@@ -100,6 +100,13 @@ export class Daily {
     ),
   );
 
+  readonly showSuccess = computed(() =>
+    !this.animating() &&
+    this.game.phase() === 'solved' &&
+    this.game.feedback() === 'solved' &&
+    this.game.finalScore() !== null,
+  );
+
   readonly canReset = computed(() => {
     const session = this.game.session();
 
