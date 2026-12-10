@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://dailychesspuzzle.duckdns.org',
+  apiBaseUrl: '',
   apiTimeoutMs: 15000,
 } as const;
