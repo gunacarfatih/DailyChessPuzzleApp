@@ -100,6 +100,177 @@ describe('PuzzleSessionStore', () => {
     expect(api.startSession).toHaveBeenCalledWith(true);
   });
 
+  it('should reset an existing guest session before starting', async () => {
+    api.getToday.mockReturnValue(of(createPuzzleToday({
+      resettableSessionId: 42,
+    })));
+
+    await store.load();
+
+    expect(api.resetSession).toHaveBeenCalledExactlyOnceWith(42);
+    expect(api.startSession).toHaveBeenCalledExactlyOnceWith(true);
+    expect(api.resetSession.mock.invocationCallOrder[0])
+      .toBeLessThan(api.startSession.mock.invocationCallOrder[0]);
+    expect(store.phase()).toBe('ready');
+  });
+
+  it('should reset an existing registered practice session', async () => {
+    auth.startSession(
+      createAuthResponse(),
+      auth.generation(),
+    );
+
+    api.getToday.mockReturnValue(of(createPuzzleToday({
+      hasRecordedAttempt: true,
+      previousScore: 850,
+      resettableSessionId: 42,
+    })));
+
+    await store.load();
+
+    expect(api.resetSession).toHaveBeenCalledExactlyOnceWith(42);
+    expect(api.startSession).toHaveBeenCalledExactlyOnceWith(true);
+    expect(store.phase()).toBe('ready');
+  });
+
+  it('should never reset the first registered attempt during load', async () => {
+    auth.startSession(
+      createAuthResponse(),
+      auth.generation(),
+    );
+
+    api.getToday.mockReturnValue(of(createPuzzleToday({
+      hasRecordedAttempt: false,
+      resettableSessionId: 42,
+    })));
+
+    await store.load();
+
+    expect(api.resetSession).not.toHaveBeenCalled();
+    expect(api.startSession).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('should skip reset when no resettable session exists', async () => {
+    api.getToday.mockReturnValue(of(createPuzzleToday({
+      resettableSessionId: null,
+    })));
+
+    await store.load();
+
+    expect(api.resetSession).not.toHaveBeenCalled();
+    expect(api.startSession).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('should wait for reset and prevent duplicate loading', async () => {
+    const response = new Subject<void>();
+
+    api.getToday.mockReturnValue(of(createPuzzleToday({
+      resettableSessionId: 42,
+    })));
+
+    api.resetSession.mockReturnValue(response);
+
+    const pending = store.load();
+
+    await Promise.resolve();
+
+    expect(api.resetSession).toHaveBeenCalledTimes(1);
+    expect(api.startSession).not.toHaveBeenCalled();
+    expect(store.busy()).toBe(true);
+
+    await store.load();
+
+    expect(api.getToday).toHaveBeenCalledTimes(1);
+    expect(api.resetSession).toHaveBeenCalledTimes(1);
+
+    response.next(undefined);
+    response.complete();
+
+    await pending;
+
+    expect(api.startSession).toHaveBeenCalledTimes(1);
+    expect(store.phase()).toBe('ready');
+  });
+
+  it('should not start a session when reset fails', async () => {
+    api.getToday.mockReturnValue(of(createPuzzleToday({
+      resettableSessionId: 42,
+    })));
+
+    api.resetSession.mockReturnValue(
+      throwError(() => new ApiError(
+        'api',
+        409,
+        'SESSION_VERSION_CONFLICT',
+      )),
+    );
+
+    await store.load();
+
+    expect(api.startSession).not.toHaveBeenCalled();
+    expect(api.resetSession).toHaveBeenCalledTimes(1);
+    expect(store.phase()).toBe('error');
+    expect(store.session()).toBeNull();
+  });
+
+  it('should not start a session after auth changes during reset', async () => {
+    const response = new Subject<void>();
+
+    api.getToday.mockReturnValue(of(createPuzzleToday({
+      resettableSessionId: 42,
+    })));
+
+    api.resetSession.mockReturnValue(response);
+
+    const pending = store.load();
+
+    await Promise.resolve();
+
+    expect(api.resetSession).toHaveBeenCalledTimes(1);
+
+    auth.startSession(
+      createAuthResponse(),
+      auth.generation(),
+    );
+
+    response.next(undefined);
+    response.complete();
+
+    await pending;
+
+    expect(api.startSession).not.toHaveBeenCalled();
+    expect(store.session()).toBeNull();
+    expect(store.phase()).toBe('idle');
+  });
+
+  it('should retry loading with fresh session metadata after conflict', async () => {
+    api.getToday.mockReturnValueOnce(of(createPuzzleToday()));
+
+    api.startSession.mockReturnValueOnce(
+      throwError(() => new ApiError(
+        'api',
+        409,
+        'SESSION_VERSION_CONFLICT',
+      )),
+    );
+
+    await store.load();
+
+    expect(store.phase()).toBe('error');
+    expect(api.startSession).toHaveBeenCalledTimes(1);
+
+    api.getToday.mockReturnValueOnce(of(createPuzzleToday({
+      resettableSessionId: 42,
+    })));
+
+    await store.load();
+
+    expect(api.getToday).toHaveBeenCalledTimes(2);
+    expect(api.resetSession).toHaveBeenCalledExactlyOnceWith(42);
+    expect(api.startSession).toHaveBeenCalledTimes(2);
+    expect(store.phase()).toBe('ready');
+  });
+
   it('should expose the restored FEN', async () => {
     await store.load();
 
