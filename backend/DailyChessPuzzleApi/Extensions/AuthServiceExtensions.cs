@@ -63,6 +63,8 @@ public static class AuthServiceExtensions
             IGoogleTokenValidator,
             GoogleTokenValidator>();
 
+        serviceCollection.AddSingleton<RefreshTokenCookieService>();
+
         return serviceCollection;
     }
 }

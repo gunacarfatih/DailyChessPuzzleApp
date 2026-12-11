@@ -1,71 +1,70 @@
 import { inject, Injectable } from '@angular/core';
 
 import {
-  HttpBackend,
-  HttpClient,
-  HttpErrorResponse,
-} from '@angular/common/http';
-
-import {
   catchError,
   defer,
   map,
   Observable,
   of,
+  shareReplay,
   throwError,
-  timeout,
 } from 'rxjs';
-
-import { environment } from '../../../environments/environment';
 
 import { ApiEndpoints } from '../constants/api-endpoints';
 import { ApiError } from '../models/api-error';
-import { AuthSessionStore } from './auth-session-store';
 
-@Injectable({
-  providedIn: 'root',
-})
+import { AuthSessionStore } from './auth-session-store';
+import { AuthSessionContext } from './auth-session-context';
+import { CookieAuthTransport } from './cookie-auth-transport';
+
+@Injectable({ providedIn: 'root' })
 export class SessionLogout {
   private readonly store = inject(AuthSessionStore);
-
-  private readonly http = new HttpClient(
-    inject(HttpBackend),
-  );
+  private readonly context = inject(AuthSessionContext);
+  private readonly transport = inject(CookieAuthTransport);
 
   logout(): Observable<void> {
     return defer(() => {
-      const generation = this.store.generation();
-      const refreshToken = this.store.refreshToken();
+      const context = this.context.capture();
 
-      // Invalidate the local session before network I/O.
-      this.store.clearSession(generation);
+      const completeLogout = (): void => {
+        if (!this.store.isCurrentGeneration(context.generation)) {
+          return;
+        }
 
-      if (!refreshToken) {
-        return of(undefined);
-      }
+        this.context.ensureCurrent(context);
+        this.store.clearSession(context.generation);
+        this.context.notifyInvalidated();
+      };
 
-      return this.http.post(
-        environment.apiBaseUrl +
-          ApiEndpoints.auth.logout,
-        { refreshToken },
-      ).pipe(
-        timeout(environment.apiTimeoutMs),
+      return this.transport.execute(() =>
+        defer(() => {
+          this.context.ensureCurrent(context);
 
-        map(() => undefined),
+          return this.transport.post(
+            ApiEndpoints.auth.logout,
+            {},
+          ).pipe(
+            map(() => completeLogout()),
 
-        catchError((error: unknown) => {
-          if (
-            error instanceof HttpErrorResponse &&
-            error.status === 401
-          ) {
-            return of(undefined);
-          }
+            catchError((error: unknown) => {
+              const failure = ApiError.fromUnknown(error);
 
-          return throwError(
-            () => ApiError.fromUnknown(error),
+              if (failure.status === 401) {
+                completeLogout();
+                return of(undefined);
+              }
+
+              return throwError(() => failure);
+            }),
           );
         }),
       );
-    });
+    }).pipe(
+      shareReplay({
+        bufferSize: 1,
+        refCount: false,
+      }),
+    );
   }
 }

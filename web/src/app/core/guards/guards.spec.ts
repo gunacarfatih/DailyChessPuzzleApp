@@ -37,7 +37,6 @@ describe('Authentication guards', () => {
     store.startSession({
       userId: 1,
       accessToken: 'access',
-      refreshToken: 'refresh',
     });
   }
 

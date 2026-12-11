@@ -1,3 +1,4 @@
+import { cookieAuthCoordinatorTestProvider } from '../testing/cookie-auth-coordinator-fixture';
 import { createAuthResponse } from '../testing/auth-response-fixture';
 import { TestBed } from '@angular/core/testing';
 
@@ -28,18 +29,17 @@ describe('TokenRefresh', () => {
   const session = createAuthResponse({
     userId: 1,
     accessToken: 'access-1',
-    refreshToken: 'refresh-1'.padEnd(64, 'A'),
   });
 
   const refreshed = createAuthResponse({
     userId: 1,
     accessToken: 'access-2',
-    refreshToken: 'refresh-2'.padEnd(64, 'A'),
   });
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        cookieAuthCoordinatorTestProvider,
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -69,7 +69,6 @@ describe('TokenRefresh', () => {
     expect(request.request.method).toBe('POST');
 
     expect(request.request.body).toEqual({
-      refreshToken: 'refresh-1'.padEnd(64, 'A'),
     });
 
     request.flush({
@@ -78,7 +77,6 @@ describe('TokenRefresh', () => {
     });
 
     expect(token).toBe('access-2');
-    expect(store.refreshToken()).toBe('refresh-2'.padEnd(64, 'A'));
   });
 
   it('should share concurrent refresh operations', () => {
@@ -195,7 +193,6 @@ describe('TokenRefresh', () => {
     store.startSession({
       userId: 2,
       accessToken: 'new-account-access',
-      refreshToken: 'new-account-refresh',
     });
 
     http.expectOne(endpoint).flush({
@@ -250,7 +247,6 @@ describe('TokenRefresh', () => {
 
     expect(store.isAuthenticated()).toBe(false);
     expect(store.accessToken()).toBeNull();
-    expect(store.refreshToken()).toBeNull();
 
     expect(failure?.errorCode)
       .toBe('AUTH_SESSION_EXPIRED');

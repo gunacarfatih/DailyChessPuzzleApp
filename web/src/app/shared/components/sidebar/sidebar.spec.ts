@@ -71,7 +71,6 @@ describe('Sidebar', () => {
     store.startSession({
       userId: 1,
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
     });
 
     fixture.detectChanges();
@@ -235,7 +234,6 @@ describe('Sidebar', () => {
     store.startSession({
       userId: 2,
       accessToken: 'new-access-token',
-      refreshToken: 'new-refresh-token',
     });
 
     pending.next(undefined);

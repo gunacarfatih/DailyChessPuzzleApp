@@ -1,3 +1,4 @@
+import { cookieAuthCoordinatorTestProvider } from '../testing/cookie-auth-coordinator-fixture';
 import { createAuthResponse } from '../testing/auth-response-fixture';
 import { TestBed } from '@angular/core/testing';
 
@@ -38,18 +39,17 @@ describe('Authentication interceptor integration', () => {
   const session = createAuthResponse({
     userId: 1,
     accessToken: 'access-1',
-    refreshToken: 'refresh-1'.padEnd(64, 'A'),
   });
 
   const refreshed = createAuthResponse({
     userId: 1,
     accessToken: 'access-2',
-    refreshToken: 'refresh-2'.padEnd(64, 'A'),
   });
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        cookieAuthCoordinatorTestProvider,
         provideHttpClient(
           withInterceptors([
             errorInterceptor,
@@ -259,7 +259,6 @@ describe('Authentication interceptor integration', () => {
     store.startSession({
       userId: 2,
       accessToken: 'new-access',
-      refreshToken: 'new-refresh',
     });
 
     request.flush({ userId: 1 });

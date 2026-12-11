@@ -3,10 +3,6 @@ import {
   isAuthSession,
 } from './auth-session';
 
-import {
-  isRefreshToken,
-} from '../constants/auth-validation';
-
 export interface AuthResponse extends AuthSession {
   readonly username: string;
   readonly firstName: string;
@@ -46,7 +42,6 @@ export function isAuthResponse(
     typeof value.hasPassword === 'boolean' &&
     typeof value.hasGoogleAccount === 'boolean' &&
 
-    isRefreshToken(value.refreshToken) &&
 
     typeof value.expiresAtUtc === 'string' &&
     typeof value.refreshTokenExpiresAtUtc === 'string' &&

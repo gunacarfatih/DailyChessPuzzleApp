@@ -1,7 +1,6 @@
 import {
   isVerificationTicket,
   isVerificationCode,
-  isRefreshToken,
 } from './auth-validation';
 
 describe('Auth validation', () => {
@@ -47,28 +46,6 @@ describe('Auth validation', () => {
       ' 123456',
     ])('should reject invalid code %s', value => {
       expect(isVerificationCode(value)).toBe(false);
-    });
-  });
-
-  describe('Refresh token', () => {
-    it.each([
-      'A'.repeat(32),
-      'A'.repeat(64),
-      'A'.repeat(128),
-    ])('should accept valid token length', value => {
-      expect(isRefreshToken(value)).toBe(true);
-    });
-
-    it.each([
-      '',
-      null,
-      undefined,
-      'A'.repeat(31),
-      'A'.repeat(129),
-      ' '.repeat(64),
-      ' ' + 'A'.repeat(64),
-    ])('should reject invalid token %s', value => {
-      expect(isRefreshToken(value)).toBe(false);
     });
   });
 

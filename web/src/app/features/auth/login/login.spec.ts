@@ -34,7 +34,6 @@ describe('Login', () => {
   const session: AuthSession = {
     userId: 1,
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
   };
 
   beforeEach(async () => {

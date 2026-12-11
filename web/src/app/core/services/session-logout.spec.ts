@@ -1,8 +1,8 @@
+import { cookieAuthCoordinatorTestProvider } from '../testing/cookie-auth-coordinator-fixture';
+import { createAuthResponse } from '../testing/auth-response-fixture';
 import { TestBed } from '@angular/core/testing';
 
-import {
-  provideHttpClient,
-} from '@angular/common/http';
+import { provideHttpClient } from '@angular/common/http';
 
 import {
   HttpTestingController,
@@ -28,15 +28,15 @@ describe('SessionLogout', () => {
   const refreshUrl =
     environment.apiBaseUrl + ApiEndpoints.auth.refresh;
 
-  const session = {
+  const session = createAuthResponse({
     userId: 1,
     accessToken: 'access-1',
-    refreshToken: 'refresh-1',
-  };
+  });
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        cookieAuthCoordinatorTestProvider,
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
@@ -50,40 +50,51 @@ describe('SessionLogout', () => {
   });
 
   afterEach(() => {
-    http.verify();
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
-  it('should clear the local session immediately', () => {
+  it('should clear the session after successful logout', () => {
     logout.logout().subscribe();
 
-    expect(store.isAuthenticated()).toBe(false);
+    expect(store.isAuthenticated()).toBe(true);
 
     http.expectOne(logoutUrl).flush({});
+
+    expect(store.isAuthenticated()).toBe(false);
+    expect(store.accessToken()).toBeNull();
   });
 
-  it('should send the old refresh token', () => {
+  it('should send credentials without exposing the refresh token', () => {
     logout.logout().subscribe();
 
     const request = http.expectOne(logoutUrl);
 
     expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({});
+    expect(request.request.withCredentials).toBe(true);
 
-    expect(request.request.body).toEqual({
-      refreshToken: 'refresh-1',
-    });
+    expect(
+      request.request.headers.get('X-Checkrix-CSRF'),
+    ).toBe('1');
 
     request.flush({});
   });
 
-  it('should not send a request without a session', () => {
+  it('should clear the cookie even without a local session', () => {
     store.clearSession();
 
     logout.logout().subscribe();
 
-    http.expectNone(logoutUrl);
+    http.expectOne(logoutUrl).flush({});
+
+    expect(store.isAuthenticated()).toBe(false);
   });
 
-  it('should preserve local logout on server failure', () => {
+  it('should report server failure without claiming logout succeeded', () => {
     let failure: ApiError | undefined;
 
     logout.logout().subscribe({
@@ -95,7 +106,7 @@ describe('SessionLogout', () => {
       statusText: 'Service Unavailable',
     });
 
-    expect(store.isAuthenticated()).toBe(false);
+    expect(store.isAuthenticated()).toBe(true);
     expect(failure?.status).toBe(503);
   });
 
@@ -123,7 +134,6 @@ describe('SessionLogout', () => {
     store.startSession({
       userId: 2,
       accessToken: 'new-access',
-      refreshToken: 'new-refresh',
     });
 
     request.flush({});
@@ -132,7 +142,7 @@ describe('SessionLogout', () => {
     expect(store.isAuthenticated()).toBe(true);
   });
 
-  it('should prevent an in-flight refresh restoring logout', () => {
+  it('should prevent a stale refresh result restoring logout', () => {
     const refresh = TestBed.inject(TokenRefresh);
 
     let failure: ApiError | undefined;
@@ -152,11 +162,10 @@ describe('SessionLogout', () => {
 
     pendingRefresh.flush({
       success: true,
-      data: {
+      data: createAuthResponse({
         userId: 1,
         accessToken: 'access-2',
-        refreshToken: 'refresh-2',
-      },
+      }),
     });
 
     expect(store.isAuthenticated()).toBe(false);

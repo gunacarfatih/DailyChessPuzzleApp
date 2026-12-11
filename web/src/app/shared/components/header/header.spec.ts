@@ -63,7 +63,6 @@ describe('Header', () => {
     store.startSession({
       userId: 1,
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
     });
 
     fixture.detectChanges();
@@ -84,7 +83,6 @@ describe('Header', () => {
     store.startSession({
       userId: 1,
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
     });
 
     const fixture = TestBed.createComponent(Header);
@@ -103,7 +101,6 @@ describe('Header', () => {
     store.startSession({
       userId: 1,
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
     });
 
     const fixture = TestBed.createComponent(Header);

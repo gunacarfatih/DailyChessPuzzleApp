@@ -32,7 +32,6 @@ describe('AuthResponse validation', () => {
     expect(isAuthResponse({
       userId: 1,
       accessToken: 'access-token',
-      refreshToken: 'A'.repeat(64),
     })).toBe(false);
   });
 
@@ -60,8 +59,6 @@ describe('AuthResponse validation', () => {
     { email: '' },
     { email: '   ' },
     { email: 'a'.repeat(255) },
-    { refreshToken: 'A'.repeat(31) },
-    { refreshToken: 'A'.repeat(129) },
     { expiresAtUtc: 'invalid-date' },
     { refreshTokenExpiresAtUtc: 'invalid-date' },
     { refreshTokenExpiresAtUtc: '2029-01-01T12:00:00Z' },

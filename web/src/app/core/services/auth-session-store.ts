@@ -93,9 +93,6 @@ export class AuthSessionStore {
     () => this.state()?.accessToken ?? null,
   );
 
-  readonly refreshToken = computed(
-    () => this.state()?.refreshToken ?? null,
-  );
 
   isCurrentGeneration(generation: number): boolean {
     return this.generation() === generation;

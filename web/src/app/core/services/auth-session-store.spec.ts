@@ -8,7 +8,6 @@ describe('AuthSessionStore', () => {
   const session = {
     userId: 1,
     accessToken: 'access-1',
-    refreshToken: 'refresh-1',
   };
 
   beforeEach(() => {
@@ -42,7 +41,6 @@ describe('AuthSessionStore', () => {
     store.clearSession();
 
     expect(store.isAuthenticated()).toBe(false);
-    expect(store.refreshToken()).toBeNull();
   });
 
   it('should reject stale session updates', () => {
@@ -81,11 +79,9 @@ describe('AuthSessionStore', () => {
     store.updateSession({
       ...session,
       accessToken: 'access-2',
-      refreshToken: 'refresh-2',
     }, generation);
 
     expect(store.accessToken()).toBe('access-2');
-    expect(store.refreshToken()).toBe('refresh-2');
     expect(store.generation()).toBe(generation);
   });
 
