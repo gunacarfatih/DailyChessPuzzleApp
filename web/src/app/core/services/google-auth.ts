@@ -1,28 +1,23 @@
-import { isAuthResponse } from '../models/auth-response';
 import { inject, Injectable } from '@angular/core';
-import { defer, map, Observable } from 'rxjs';
+import { defer, Observable } from 'rxjs';
 
-import { Api } from './api';
 import { AuthSessionStore } from './auth-session-store';
+import { AuthSessionContext } from './auth-session-context';
+import { CookieAuthTransport } from './cookie-auth-transport';
+
 import { ApiError } from '../models/api-error';
-
-import {
-  AuthSession,
-} from '../models/auth-session';
-
-import {
-  GoogleAuthConfig,
-} from '../constants/google-auth';
+import { AuthSession } from '../models/auth-session';
+import { isAuthResponse } from '../models/auth-response';
+import { GoogleAuthConfig } from '../constants/google-auth';
 
 @Injectable({ providedIn: 'root' })
 export class GoogleAuth {
-  private readonly api = inject(Api);
   private readonly store = inject(AuthSessionStore);
+  private readonly sessionContext = inject(AuthSessionContext);
+  private readonly transport = inject(CookieAuthTransport);
 
   login(idToken: string): Observable<AuthSession> {
     return defer(() => {
-      const generation = this.store.generation();
-
       if (!idToken.trim()) {
         throw new ApiError(
           'authentication',
@@ -31,12 +26,14 @@ export class GoogleAuth {
         );
       }
 
-      return this.api.post<unknown>(
+      const context = this.sessionContext.capture();
+
+      return this.transport.authenticateAndCommit(
         GoogleAuthConfig.endpoint,
         { idToken },
-      ).pipe(
-        map(response => {
-          this.store.ensureCurrentGeneration(generation);
+        () => this.sessionContext.ensureCurrent(context),
+        response => {
+          this.sessionContext.ensureCurrent(context);
 
           if (!isAuthResponse(response.data)) {
             throw new ApiError(
@@ -46,13 +43,15 @@ export class GoogleAuth {
             );
           }
 
+          this.sessionContext.notifyChanged();
+
           this.store.startSession(
             response.data,
-            generation,
+            context.generation,
           );
 
           return response.data;
-        }),
+        },
       );
     });
   }

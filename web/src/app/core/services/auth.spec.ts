@@ -1,3 +1,4 @@
+import { cookieAuthCoordinatorTestProvider } from '../testing/cookie-auth-coordinator-fixture';
 import { createAuthResponse } from '../testing/auth-response-fixture';
 import { TestBed } from '@angular/core/testing';
 
@@ -41,7 +42,6 @@ describe('Auth service', () => {
   const session = createAuthResponse({
     userId: 1,
     accessToken: 'access-token',
-    refreshToken: 'refresh-token'.padEnd(64, 'A'),
   });
 
   const registration = {
@@ -56,6 +56,7 @@ describe('Auth service', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        cookieAuthCoordinatorTestProvider,
         provideHttpClient(
           withInterceptors([
             errorInterceptor,
@@ -296,10 +297,12 @@ describe('Auth service', () => {
 
     auth.logout().subscribe();
 
-    expect(auth.isAuthenticated()).toBe(false);
+    expect(auth.isAuthenticated()).toBe(true);
 
     http.expectOne(
       url(ApiEndpoints.auth.logout),
     ).flush({});
+
+    expect(auth.isAuthenticated()).toBe(false);
   });
 });

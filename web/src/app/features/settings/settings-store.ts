@@ -1,3 +1,5 @@
+import { AccountSessionInvalidation } from '../../core/services/account-session-invalidation';
+import { AuthSessionContext } from '../../core/services/auth-session-context';
 import {
   computed,
   DestroyRef,
@@ -69,6 +71,8 @@ function initialState(): SettingsState {
 @Injectable()
 export class SettingsStore {
   private readonly api = inject(AccountApi);
+  private readonly invalidation = inject(AccountSessionInvalidation);
+  private readonly sessionContext = inject(AuthSessionContext);
   private readonly auth = inject(AuthSessionStore);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -341,15 +345,39 @@ export class SettingsStore {
     });
 
     try {
+      const context = this.sessionContext.capture();
+
+      this.sessionContext.ensureCurrent(context);
+
       const response = await firstValueFrom(
         request().pipe(takeUntil(this.cancel$)),
       );
+
+      this.sessionContext.ensureCurrent(context);
 
       if (!this.isCurrent(id, generation)) {
         return false;
       }
 
-      onSuccess(response, generation);
+      const invalidatesSession =
+        operation === 'confirmEmailChange' ||
+        operation === 'changePassword' ||
+        operation === 'deleteAccount';
+
+      if (invalidatesSession) {
+        await this.invalidation.invalidate(
+          context,
+          () => {
+            if (!this.isCurrent(id, generation)) {
+              return;
+            }
+
+            onSuccess(response, generation);
+          },
+        );
+      } else {
+        onSuccess(response, generation);
+      }
 
       return true;
     } catch (error: unknown) {

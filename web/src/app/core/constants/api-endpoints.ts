@@ -1,9 +1,9 @@
 export const ApiEndpoints = {
   auth: {
     register: '/api/auth/register',
-    login: '/api/auth/login',
-    refresh: '/api/auth/refresh',
-    logout: '/api/auth/logout',
+    login: '/api/auth/web/login',
+    refresh: '/api/auth/web/refresh',
+    logout: '/api/auth/web/logout',
 
     registrationVerify: '/api/auth/registration/verify',
     registrationResend: '/api/auth/registration/resend',

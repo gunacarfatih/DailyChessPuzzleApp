@@ -23,11 +23,6 @@ export const AuthValidation = {
     maxLength: 128,
   },
 
-  refreshToken: {
-    minLength: 32,
-    maxLength: 128,
-  },
-
   countryCode: {
     pattern: /^[A-Za-z]{2}$/,
   },
@@ -60,16 +55,5 @@ export function isVerificationCode(
     typeof value === 'string' &&
     value.length === AuthValidation.verificationCode.length &&
     AuthValidation.verificationCode.pattern.test(value)
-  );
-}
-
-export function isRefreshToken(
-  value: unknown,
-): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length >= AuthValidation.refreshToken.minLength &&
-    value.length <= AuthValidation.refreshToken.maxLength &&
-    value.trim().length === value.length
   );
 }

@@ -1,3 +1,4 @@
+import { cookieAuthCoordinatorTestProvider } from '../testing/cookie-auth-coordinator-fixture';
 import { createAuthResponse } from '../testing/auth-response-fixture';
 import { TestBed } from '@angular/core/testing';
 
@@ -33,12 +34,12 @@ describe('GoogleAuth', () => {
     hasGoogleAccount: true,
     hasPassword: false,
     accessToken: 'access-token',
-    refreshToken: 'refresh-token'.padEnd(64, 'A'),
   });
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        cookieAuthCoordinatorTestProvider,
         provideHttpClient(),
         provideHttpClientTesting(),
       ],

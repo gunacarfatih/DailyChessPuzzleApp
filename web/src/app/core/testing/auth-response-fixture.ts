@@ -14,7 +14,6 @@ export function createAuthResponse(
     hasPassword: true,
     hasGoogleAccount: false,
     accessToken: 'test-access-token',
-    refreshToken: 'A1'.repeat(32),
     expiresAtUtc: '2030-01-01T12:00:00Z',
     refreshTokenExpiresAtUtc: '2030-02-01T12:00:00Z',
     ...overrides,

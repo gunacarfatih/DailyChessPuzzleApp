@@ -11,7 +11,6 @@ export interface AuthSession {
   readonly hasGoogleAccount?: boolean;
 
   readonly accessToken: string;
-  readonly refreshToken: string;
 
   readonly expiresAtUtc?: string;
   readonly refreshTokenExpiresAtUtc?: string;
@@ -54,9 +53,6 @@ export function isAuthSession(
     session['accessToken'].trim().length > 0 &&
     !/\s/.test(session['accessToken']) &&
 
-    typeof session['refreshToken'] === 'string' &&
-    session['refreshToken'].trim().length > 0 &&
-    !/\s/.test(session['refreshToken']) &&
 
     isOptionalString(session['username']) &&
     isOptionalString(session['firstName']) &&

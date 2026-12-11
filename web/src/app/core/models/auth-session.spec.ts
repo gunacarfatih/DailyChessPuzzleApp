@@ -12,7 +12,6 @@ describe('AuthSession validation', () => {
     hasPassword: true,
     hasGoogleAccount: false,
     accessToken: 'access-token',
-    refreshToken: 'refresh-token',
     expiresAtUtc: '2026-12-09T12:00:00Z',
     refreshTokenExpiresAtUtc: '2027-01-09T12:00:00Z',
   };
@@ -25,7 +24,6 @@ describe('AuthSession validation', () => {
     expect(isAuthSession({
       userId: 1,
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
     })).toBe(true);
   });
 
@@ -46,7 +44,6 @@ describe('AuthSession validation', () => {
     { userId: '1' },
     { accessToken: '' },
     { accessToken: '   ' },
-    { refreshToken: '' },
     { username: 123 },
     { firstName: false },
     { lastName: [] },
@@ -76,9 +73,6 @@ describe('AuthSession validation', () => {
     { accessToken: ' access-token' },
     { accessToken: 'access token' },
     { accessToken: 'access-token\n' },
-    { refreshToken: 'refresh-token ' },
-    { refreshToken: 'refresh token' },
-    { refreshToken: 'refresh-token\n' },
     { countryCode: 'TR\n' },
   ])('should reject malformed session field %j', override => {
     expect(isAuthSession({

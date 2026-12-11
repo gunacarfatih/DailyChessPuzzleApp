@@ -44,7 +44,6 @@ describe('Application routing', () => {
     store.startSession({
       userId: 1,
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
     });
   }
 

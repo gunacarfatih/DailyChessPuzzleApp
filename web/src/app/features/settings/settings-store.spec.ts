@@ -1,3 +1,6 @@
+import { CookieAuthTransport } from '../../core/services/cookie-auth-transport';
+
+import { cookieAuthCoordinatorTestProvider } from '../../core/testing/cookie-auth-coordinator-fixture';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
@@ -35,6 +38,7 @@ describe('SettingsStore', () => {
     deleteAccount: vi.fn(),
   };
 
+  const cookiePost = vi.fn();
   const clearSession = vi.fn();
   const updateAccountFlags = vi.fn();
 
@@ -50,6 +54,8 @@ describe('SettingsStore', () => {
   };
 
   beforeEach(() => {
+    cookiePost.mockReset();
+    cookiePost.mockReturnValue(of(null));
     generation.set(1);
     authenticated.set(true);
     hasPassword.set(true);
@@ -116,8 +122,12 @@ describe('SettingsStore', () => {
     });
 
     TestBed.configureTestingModule({
-      providers: [
+      providers: [ cookieAuthCoordinatorTestProvider,
         SettingsStore,
+        {
+          provide: CookieAuthTransport,
+          useValue: { post: cookiePost },
+        },
         {
           provide: AccountApi,
           useValue: api,

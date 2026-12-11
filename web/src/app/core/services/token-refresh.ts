@@ -1,54 +1,69 @@
 import { inject, Injectable } from '@angular/core';
 
 import {
-  HttpBackend,
-  HttpClient,
-} from '@angular/common/http';
-
-import {
   catchError,
   defer,
   finalize,
+  firstValueFrom,
   map,
   Observable,
   of,
   shareReplay,
   throwError,
-  timeout,
 } from 'rxjs';
-
-import { environment } from '../../../environments/environment';
 
 import { ApiEndpoints } from '../constants/api-endpoints';
 import { ApiError } from '../models/api-error';
-import { isApiResponse } from '../models/api-response';
 import { isAuthResponse } from '../models/auth-response';
-import { AuthSessionStore } from './auth-session-store';
 
-@Injectable({
-  providedIn: 'root',
-})
+import { AuthSessionStore } from './auth-session-store';
+import { AuthSessionContext } from './auth-session-context';
+import { CookieAuthTransport } from './cookie-auth-transport';
+
+@Injectable({ providedIn: 'root' })
 export class TokenRefresh {
   private readonly store = inject(AuthSessionStore);
-
-  // Bypass interceptors to prevent refresh recursion.
-  private readonly http = new HttpClient(
-    inject(HttpBackend),
-  );
+  private readonly context = inject(AuthSessionContext);
+  private readonly transport = inject(CookieAuthTransport);
 
   private readonly operations =
     new Map<number, Observable<string>>();
+
+  async restoreSession(): Promise<void> {
+    if (this.store.isAuthenticated()) {
+      return;
+    }
+
+    try {
+      await firstValueFrom(
+        this.refresh(this.store.generation(), ''),
+      );
+    } catch (error: unknown) {
+      const failure = ApiError.fromUnknown(error);
+
+      if (
+        failure.errorCode !== 'AUTH_SESSION_EXPIRED' &&
+        failure.errorCode !== 'AUTH_SESSION_CHANGED'
+      ) {
+        console.warn(
+          'Authentication restoration failed:',
+          failure.errorCode,
+        );
+      }
+    }
+  }
 
   refresh(
     generation: number,
     rejectedToken: string,
   ): Observable<string> {
     return defer(() => {
+      const context = this.context.capture();
+
       this.store.ensureCurrentGeneration(generation);
 
       const currentToken = this.store.accessToken();
 
-      // A different request may already have refreshed it.
       if (currentToken && currentToken !== rejectedToken) {
         return of(currentToken);
       }
@@ -59,92 +74,86 @@ export class TokenRefresh {
         return existing;
       }
 
-      const refreshToken = this.store.refreshToken();
+      const operation = this.transport.execute(() =>
+        defer(() => {
+          this.context.ensureCurrent(context);
 
-      if (!refreshToken) {
-        this.store.clearSession(generation);
+          const latestToken = this.store.accessToken();
 
-        return throwError(() => new ApiError(
-          'authentication',
-          401,
-          'AUTH_SESSION_EXPIRED',
-        ));
-      }
+          if (latestToken && latestToken !== rejectedToken) {
+            return of(latestToken);
+          }
 
-      const operation = this.http.post<unknown>(
-        environment.apiBaseUrl +
-          ApiEndpoints.auth.refresh,
-        { refreshToken },
-        {
-          headers: {
-            Accept: 'application/json',
-          },
-          observe: 'response',
-        },
+          return this.transport.authenticate(
+            ApiEndpoints.auth.refresh,
+            {},
+          ).pipe(
+            map(response => {
+              this.context.ensureCurrent(context);
+
+              if (!isAuthResponse(response.data)) {
+                throw new ApiError(
+                  'invalidResponse',
+                  response.status ?? null,
+                  'INVALID_AUTH_RESPONSE',
+                );
+              }
+
+              const session = response.data;
+
+              if (this.store.isAuthenticated()) {
+                this.store.updateSession(session, generation);
+              } else {
+                this.store.startSession(session, generation);
+              }
+
+              return session.accessToken;
+            }),
+
+            catchError((error: unknown) => {
+              const failure = ApiError.fromUnknown(error);
+
+              if (failure.errorCode === 'AUTH_SESSION_EXPIRED') {
+                if (this.store.isCurrentGeneration(generation)) {
+                  this.store.clearSession(generation);
+                }
+
+                return throwError(() => failure);
+              }
+
+              if (!this.store.isCurrentGeneration(generation)) {
+                return throwError(() => new ApiError(
+                  'authentication',
+                  null,
+                  'AUTH_SESSION_CHANGED',
+                ));
+              }
+
+              if (failure.status === 401) {
+                this.context.ensureCurrent(context);
+                this.store.clearSession(generation);
+
+                return throwError(() => new ApiError(
+                  'authentication',
+                  401,
+                  'AUTH_SESSION_EXPIRED',
+                ));
+              }
+
+              if (failure.errorCode === 'AUTH_SESSION_CHANGED') {
+                return throwError(() => failure);
+              }
+
+              return throwError(() => new ApiError(
+                'authentication',
+                failure.status,
+                'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE',
+                failure.traceId,
+              ));
+            }),
+          );
+        }),
       ).pipe(
-        timeout(environment.apiTimeoutMs),
-
-        map(response => {
-          this.store.ensureCurrentGeneration(generation);
-
-          if (
-            response.status !== 200 ||
-            !isApiResponse(response.body) ||
-            !response.body.success ||
-            !isAuthResponse(response.body.data)
-          ) {
-            throw new ApiError(
-              'invalidResponse',
-              response.status,
-              'INVALID_AUTH_RESPONSE',
-            );
-          }
-
-          const session = response.body.data;
-
-          this.store.updateSession(session, generation);
-
-          return session.accessToken;
-        }),
-
-        catchError((error: unknown) => {
-          const failure = ApiError.fromUnknown(error);
-
-          if (
-            error instanceof ApiError &&
-            failure.errorCode === 'AUTH_SESSION_EXPIRED' &&
-            !this.store.isCurrentGeneration(generation)
-          ) {
-            return throwError(() => failure);
-          }
-
-          if (!this.store.isCurrentGeneration(generation)) {
-            return throwError(() => new ApiError(
-              'authentication',
-              null,
-              'AUTH_SESSION_CHANGED',
-            ));
-          }
-
-          if (failure.status === 401) {
-            this.store.clearSession(generation);
-
-            return throwError(() => new ApiError(
-              'authentication',
-              401,
-              'AUTH_SESSION_EXPIRED',
-            ));
-          }
-
-          // Preserve the session on transient failures.
-          return throwError(() => new ApiError(
-            'authentication',
-            failure.status,
-            'AUTH_REFRESH_TEMPORARILY_UNAVAILABLE',
-            failure.traceId,
-          ));
-        }),
-
         finalize(() => {
           this.operations.delete(generation);
         }),

@@ -1,3 +1,4 @@
+import { TokenRefresh } from './core/services/token-refresh';
 import {
   ApplicationConfig,
   inject,
@@ -45,6 +46,10 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
 
     provideRouter(routes),
+
+    provideAppInitializer(() =>
+      inject(TokenRefresh).restoreSession(),
+    ),
 
     provideHttpClient(
       withInterceptors([

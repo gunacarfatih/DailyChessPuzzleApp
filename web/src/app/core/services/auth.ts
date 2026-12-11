@@ -1,23 +1,17 @@
-import { isAuthResponse } from '../models/auth-response';
-import { AccountVerification } from './account-verification';
 import { inject, Injectable } from '@angular/core';
-
-import {
-  defer,
-  map,
-  Observable,
-} from 'rxjs';
+import { defer, map, Observable } from 'rxjs';
 
 import { Api } from './api';
+import { AccountVerification } from './account-verification';
 import { AuthSessionStore } from './auth-session-store';
+import { AuthSessionContext } from './auth-session-context';
+import { CookieAuthTransport } from './cookie-auth-transport';
 import { SessionLogout } from './session-logout';
 
 import { ApiEndpoints } from '../constants/api-endpoints';
 import { ApiError } from '../models/api-error';
-
-import {
-  AuthSession,
-} from '../models/auth-session';
+import { AuthSession } from '../models/auth-session';
+import { isAuthResponse } from '../models/auth-response';
 
 import {
   LoginRequest,
@@ -27,14 +21,13 @@ import {
   isRegistrationPending,
 } from '../models/auth-request';
 
-@Injectable({
-  providedIn: 'root',
-})
+@Injectable({ providedIn: 'root' })
 export class Auth {
   private readonly accountVerification = inject(AccountVerification);
   private readonly api = inject(Api);
   private readonly store = inject(AuthSessionStore);
-
+  private readonly sessionContext = inject(AuthSessionContext);
+  private readonly cookieTransport = inject(CookieAuthTransport);
   private readonly sessionLogout = inject(SessionLogout);
 
   readonly isAuthenticated = this.store.isAuthenticated;
@@ -42,17 +35,17 @@ export class Auth {
 
   login(request: LoginRequest): Observable<AuthSession> {
     return defer(() => {
-      const generation = this.store.generation();
+      const context = this.sessionContext.capture();
 
-      return this.api.post<unknown>(
+      return this.cookieTransport.authenticateAndCommit(
         ApiEndpoints.auth.login,
         {
           email: request.email.trim(),
           password: request.password,
         },
-      ).pipe(
-        map(response => {
-          this.store.ensureCurrentGeneration(generation);
+        () => this.sessionContext.ensureCurrent(context),
+        response => {
+          this.sessionContext.ensureCurrent(context);
 
           if (!isAuthResponse(response.data)) {
             throw new ApiError(
@@ -62,13 +55,15 @@ export class Auth {
             );
           }
 
+          this.sessionContext.notifyChanged();
+
           this.store.startSession(
             response.data,
-            generation,
+            context.generation,
           );
 
           return response.data;
-        }),
+        },
       );
     });
   }

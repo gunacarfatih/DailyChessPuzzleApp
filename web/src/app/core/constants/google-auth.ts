@@ -5,5 +5,5 @@ export const GoogleAuthConfig = {
   scriptUrl:
     'https://accounts.google.com/gsi/client',
 
-  endpoint: '/api/auth/google',
+  endpoint: '/api/auth/web/google',
 } as const;
