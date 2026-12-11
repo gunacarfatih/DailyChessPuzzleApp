@@ -5,7 +5,6 @@ import {
   isPositiveInteger,
   isNonNegativeInteger,
   isUciMove,
-  isDailyPuzzleSession,
 } from './puzzle-response';
 
 export const BONUS_DURATION_SECONDS = 300;
@@ -191,12 +190,33 @@ export function isBonusOperationResponse(
     return false;
   }
 
-  // Ortak oyun response alanlarini mevcut validator ile
-  // dogrula. Bonus sessionId null olabilir.
-  return isDailyPuzzleSession({
-    ...value,
-    sessionId: sessionId ?? 1,
-  }) && isRemainingSeconds(value['remainingSeconds']);
+  const fen = value['fen'];
+  const moves = value['playedMoves'];
+
+  return (
+    isPositiveInteger(value['puzzleId']) &&
+    typeof fen === 'string' &&
+    ChessEngine.isValidFen(fen) &&
+    Array.isArray(moves) &&
+    moves.every(isUciMove) &&
+    isNonNegativeInteger(value['currentMoveIndex']) &&
+    moves.length === value['currentMoveIndex'] &&
+    isNonNegativeInteger(value['wrongMoves']) &&
+    isNonNegativeInteger(value['hintCount']) &&
+    typeof value['usedHint'] === 'boolean' &&
+    typeof value['isScoreDepleted'] === 'boolean' &&
+    typeof value['canUseHint'] === 'boolean' &&
+    typeof value['isSolved'] === 'boolean' &&
+    typeof value['isCompleted'] === 'boolean' &&
+    isNullableSquare(value['hintFromSquare']) &&
+    isNullableSquare(value['hintToSquare']) &&
+    isNullableSquare(value['hintSquare']) &&
+    isNullableScore(value['remainingScore']) &&
+    isNullableScore(value['score']) &&
+    isRemainingSeconds(value['remainingSeconds']) &&
+    typeof value['startedAtUtc'] === 'string' &&
+    Number.isFinite(Date.parse(value['startedAtUtc']))
+  );
 }
 
 export function isBonusPuzzleSubmitResponse(

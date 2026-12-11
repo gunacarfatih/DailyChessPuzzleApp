@@ -94,6 +94,73 @@ describe('Bonus response models', () => {
     )).toBe(true);
   });
 
+  it('accepts a bonus wrong move response', () => {
+    const response = createBonusOperation({
+      sessionId: null,
+      wrongMoves: 1,
+      remainingScore: 950,
+      remainingSeconds: 280,
+    });
+
+    expect(isBonusOperationResponse(response)).toBe(true);
+    expect(restoreBonusPosition(response)).not.toBeNull();
+  });
+
+  it('accepts a bonus hint response', () => {
+    const response = createBonusOperation({
+      sessionId: null,
+      usedHint: true,
+      hintCount: 1,
+      canUseHint: false,
+      hintFromSquare: 'e7',
+      hintToSquare: 'e5',
+      hintSquare: 'e7',
+      remainingScore: 925,
+      remainingSeconds: 270,
+    });
+
+    expect(isBonusOperationResponse(response)).toBe(true);
+  });
+
+  it('rejects a bonus operation without FEN', () => {
+    const response = {
+      ...createBonusOperation(),
+      fen: undefined,
+    };
+
+    expect(isBonusOperationResponse(response)).toBe(false);
+  });
+
+  it('rejects an empty bonus operation FEN', () => {
+    expect(isBonusOperationResponse(
+      createBonusOperation({ fen: '' }),
+    )).toBe(false);
+  });
+
+  it('rejects an invalid bonus operation FEN', () => {
+    expect(isBonusOperationResponse(
+      createBonusOperation({ fen: 'invalid' }),
+    )).toBe(false);
+  });
+
+  it('rejects a mismatched bonus operation move index', () => {
+    expect(isBonusOperationResponse(
+      createBonusOperation({ currentMoveIndex: 999 }),
+    )).toBe(false);
+  });
+
+  it('rejects a bonus operation exceeding the time limit', () => {
+    expect(isBonusOperationResponse(
+      createBonusOperation({ remainingSeconds: 301 }),
+    )).toBe(false);
+  });
+
+  it('rejects a bonus operation with a negative score', () => {
+    expect(isBonusOperationResponse(
+      createBonusOperation({ remainingScore: -1 }),
+    )).toBe(false);
+  });
+
   it('rejects a negative session ID', () => {
     expect(isBonusOperationResponse(
       createBonusOperation({ sessionId: -1 }),

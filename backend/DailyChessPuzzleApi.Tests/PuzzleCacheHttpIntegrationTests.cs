@@ -262,6 +262,12 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
 
         Assert.NotNull(await cache.GetAsync(puzzleId));
 
+        var initialFen = bonus.GetProperty("fen").GetString();
+
+        Assert.False(string.IsNullOrWhiteSpace(initialFen));
+
+        var initialMoves = bonus.GetProperty("playedMoves").GetRawText();
+
         counter.Reset();
 
         var wrong = await PostAsync(
@@ -278,6 +284,18 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
         Assert.Equal(1,
             wrong.GetProperty("currentMoveIndex").GetInt32());
 
+        Assert.Equal(initialFen,
+            wrong.GetProperty("fen").GetString());
+
+        Assert.Equal(initialMoves,
+            wrong.GetProperty("playedMoves").GetRawText());
+
+        Assert.Equal(puzzleId,
+            wrong.GetProperty("puzzleId").GetInt32());
+
+        Assert.Equal(System.Text.Json.JsonValueKind.Null,
+            wrong.GetProperty("sessionId").ValueKind);
+
         var hint = await PostAsync(
             client, user, "bonus/hint?expectedMoveIndex=1");
 
@@ -286,6 +304,36 @@ public sealed class PuzzleCacheHttpIntegrationTests(ITestOutputHelper output)
 
         Assert.Equal("e7",
             hint.GetProperty("hintSquare").GetString());
+
+        Assert.Equal(initialFen,
+            hint.GetProperty("fen").GetString());
+
+        Assert.Equal(initialMoves,
+            hint.GetProperty("playedMoves").GetRawText());
+
+        Assert.Equal(puzzleId,
+            hint.GetProperty("puzzleId").GetInt32());
+
+        Assert.Equal(System.Text.Json.JsonValueKind.Null,
+            hint.GetProperty("sessionId").ValueKind);
+
+        Assert.Equal(1,
+            hint.GetProperty("currentMoveIndex").GetInt32());
+
+        Assert.Equal(1,
+            hint.GetProperty("wrongMoves").GetInt32());
+
+        Assert.Equal(1,
+            hint.GetProperty("hintCount").GetInt32());
+
+        Assert.Equal("e7",
+            hint.GetProperty("hintFromSquare").GetString());
+
+        Assert.Equal("e5",
+            hint.GetProperty("hintToSquare").GetString());
+
+        Assert.False(
+            hint.GetProperty("canUseHint").GetBoolean());
 
         Assert.Equal(0, counter.QueryCount);
 
