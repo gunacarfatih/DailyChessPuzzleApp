@@ -127,6 +127,7 @@ namespace DailyChessPuzzleApi.Services
             return new PuzzleSessionResponse
             {
                 PuzzleId = assignment.PuzzleId,
+                Fen = cachedPuzzle.Fen,
                 PlayedMoves = moves.Take(playedMoveCount).ToList(),
                 CurrentMoveIndex = assignment.CurrentMoveIndex,
                 WrongMoves = assignment.WrongMoves,
