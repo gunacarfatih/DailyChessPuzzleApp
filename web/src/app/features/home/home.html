@@ -34,7 +34,7 @@
     <section class="statistics">
       <h2>{{ 'yourStatistics' | transloco }}</h2>
 
-      @for (statistic of statistics; track statistic.label) {
+      @for (statistic of statistics(); track statistic.label) {
         <div class="card statistic-card">
           <span class="statistic-icon" aria-hidden="true">
             {{ statistic.icon }}
@@ -50,8 +50,26 @@
         </div>
       }
 
-      <p class="muted account-notice">{{ 'webStatsLogin' | transloco }}<a routerLink="/login">{{ 'webStatsLoginLink' | transloco }}</a>
-      </p>
+      @if (!auth.isAuthenticated()) {
+        <p class="muted account-notice">
+          {{ 'webStatsLogin' | transloco }}
+          <a routerLink="/login">
+            {{ 'webStatsLoginLink' | transloco }}
+          </a>
+        </p>
+      } @else if (profile.summaryError() || scoreError()) {
+        <div class="account-notice" role="alert">
+          <button
+            type="button"
+            class="button button-outline"
+            (click)="refreshStatistics()"
+          >{{ 'retry' | transloco }}</button>
+        </div>
+      } @else if (!profile.summary() || scoreLoading()) {
+        <p class="muted account-notice" role="status">
+          {{ 'webProfileLoading' | transloco }}
+        </p>
+      }
     </section>
 
     <section
