@@ -110,6 +110,14 @@ public sealed partial class FriendshipService(
                         (DateTime?)now),
                 cancellationToken);
 
+        await DailyChessPuzzleApi.Services.Messaging
+            .MessagingRelationshipCleanup.OnBlockedAsync(
+                context,
+                userId,
+                targetUserId,
+                now,
+                cancellationToken);
+
         await context.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);

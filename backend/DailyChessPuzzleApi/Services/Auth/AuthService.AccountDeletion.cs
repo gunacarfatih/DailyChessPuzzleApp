@@ -511,6 +511,13 @@ namespace DailyChessPuzzleApi.Services
                         (string?)null),
                     cancellationToken);
 
+            await DailyChessPuzzleApi.Services.Messaging
+                .MessagingRelationshipCleanup.OnAccountDeletedAsync(
+                    _context,
+                    user.Id,
+                    DateTime.UtcNow,
+                    cancellationToken);
+
             _context.Users.Remove(user);
 
             await _context.SaveChangesAsync(cancellationToken);

@@ -334,6 +334,287 @@ namespace DailyChessPuzzleApi.Migrations
                     b.ToTable("LeaderboardScores");
                 });
 
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastMessageAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LastMessageSequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("UserAId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("UserBId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserAId", "UpdatedAtUtc");
+
+                    b.HasIndex("UserAId", "UserBId")
+                        .IsUnique()
+                        .HasFilter("\"UserAId\" IS NOT NULL AND \"UserBId\" IS NOT NULL");
+
+                    b.HasIndex("UserBId", "UpdatedAtUtc");
+
+                    b.ToTable("Conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Conversations_DeletedParticipant", "\"Status\" = 4 OR (\"UserAId\" IS NOT NULL AND \"UserBId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Conversations_Sequence", "\"LastMessageSequence\" >= 0");
+
+                            t.HasCheckConstraint("CK_Conversations_Status", "\"Status\" BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_Conversations_UserPair", "\"UserAId\" IS NULL OR \"UserBId\" IS NULL OR \"UserAId\" < \"UserBId\"");
+                        });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.ConversationMember", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("HiddenThroughSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsMuted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("JoinedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LastDeliveredSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("LastReadSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("MutedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ConversationId", "UserId");
+
+                    b.HasIndex("UserId", "UpdatedAtUtc");
+
+                    b.ToTable("ConversationMembers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConversationMembers_ReadDelivered", "\"LastReadSequence\" <= \"LastDeliveredSequence\"");
+
+                            t.HasCheckConstraint("CK_ConversationMembers_Sequences", "\"LastDeliveredSequence\" >= 0 AND \"LastReadSequence\" >= 0 AND \"HiddenThroughSequence\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedForEveryoneAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EditedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OriginalContentFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("SenderId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SystemPayloadJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("SenderId", "CreatedAtUtc");
+
+                    b.HasIndex("ConversationId", "SenderId", "ClientMessageId")
+                        .IsUnique()
+                        .HasFilter("\"SenderId\" IS NOT NULL");
+
+                    b.ToTable("Messages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Messages_Content", "(\"DeletedForEveryoneAtUtc\" IS NOT NULL AND \"Content\" IS NULL AND \"SystemPayloadJson\" IS NULL) OR (\"DeletedForEveryoneAtUtc\" IS NULL AND ((\"Type\" = 1 AND \"Content\" IS NOT NULL AND char_length(btrim(\"Content\")) > 0 AND \"SystemPayloadJson\" IS NULL) OR (\"Type\" IN (2, 3) AND \"Content\" IS NULL AND \"SystemPayloadJson\" IS NOT NULL)))");
+
+                            t.HasCheckConstraint("CK_Messages_DeleteTime", "\"DeletedForEveryoneAtUtc\" IS NULL OR \"DeletedForEveryoneAtUtc\" >= \"CreatedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_Messages_EditTime", "\"EditedAtUtc\" IS NULL OR \"EditedAtUtc\" >= \"CreatedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_Messages_Sequence", "\"Sequence\" > 0");
+
+                            t.HasCheckConstraint("CK_Messages_Type", "\"Type\" BETWEEN 1 AND 3");
+
+                            t.HasCheckConstraint("CK_Messages_Version", "\"Version\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.MessageDeletion", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MessageId", "UserId");
+
+                    b.HasIndex("UserId", "DeletedAtUtc");
+
+                    b.ToTable("MessageDeletions", (string)null);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.MessageReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReportedUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReporterId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportedUserId");
+
+                    b.HasIndex("ReporterId");
+
+                    b.HasIndex("MessageId", "ReporterId")
+                        .IsUnique()
+                        .HasFilter("\"ReporterId\" IS NOT NULL");
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.ToTable("MessageReports", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MessageReports_DifferentUsers", "\"ReporterId\" <> \"ReportedUserId\"");
+
+                            t.HasCheckConstraint("CK_MessageReports_Reason", "\"Reason\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_MessageReports_Status", "\"Status\" BETWEEN 1 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.MessageRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RecipientId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RespondedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SenderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("RecipientId", "Status", "CreatedAtUtc");
+
+                    b.HasIndex("SenderId", "Status", "CreatedAtUtc");
+
+                    b.ToTable("MessageRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MessageRequests_DifferentUsers", "\"SenderId\" <> \"RecipientId\"");
+
+                            t.HasCheckConstraint("CK_MessageRequests_PendingParticipants", "\"Status\" <> 1 OR (\"SenderId\" IS NOT NULL AND \"RecipientId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MessageRequests_Response", "(\"Status\" = 1 AND \"RespondedAtUtc\" IS NULL) OR (\"Status\" <> 1 AND \"RespondedAtUtc\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MessageRequests_Status", "\"Status\" BETWEEN 1 AND 4");
+                        });
+                });
+
             modelBuilder.Entity("DailyChessPuzzleApi.Models.PendingRegistration", b =>
                 {
                     b.Property<int>("Id")
@@ -1370,6 +1651,101 @@ namespace DailyChessPuzzleApi.Migrations
                     b.HasOne("DailyChessPuzzleApi.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.Conversation", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserAId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserBId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.ConversationMember", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.Message", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.MessageDeletion", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Messaging.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.MessageReport", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Messaging.Message", null)
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReportedUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Messaging.MessageRequest", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

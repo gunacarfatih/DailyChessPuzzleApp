@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Models.Messaging;
 using DailyChessPuzzleApi.Models.Social;
         using DailyChessPuzzleApi.Data.Configurations;
 using DailyChessPuzzleApi.Models;
@@ -15,6 +16,24 @@ using DailyChessPuzzleApi.Models.Practice;
                 }
 
                 public DbSet<User> Users => Set<User>();
+
+    public DbSet<Conversation> Conversations
+        => Set<Conversation>();
+
+    public DbSet<ConversationMember> ConversationMembers
+        => Set<ConversationMember>();
+
+    public DbSet<MessageRequest> MessageRequests
+        => Set<MessageRequest>();
+
+    public DbSet<Message> Messages
+        => Set<Message>();
+
+    public DbSet<MessageDeletion> MessageDeletions
+        => Set<MessageDeletion>();
+
+    public DbSet<MessageReport> MessageReports
+        => Set<MessageReport>();
         public DbSet<Friendship> Friendships => Set<Friendship>();
 
         public DbSet<FriendRequest> FriendRequests => Set<FriendRequest>();
@@ -63,6 +82,24 @@ using DailyChessPuzzleApi.Models.Practice;
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ApplyConfiguration(
+            new ConversationConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new ConversationMemberConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MessageRequestConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MessageConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MessageDeletionConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new MessageReportConfiguration());
 
             modelBuilder.ApplyConfiguration(new FriendshipConfiguration());
             modelBuilder.ApplyConfiguration(new FriendRequestConfiguration());

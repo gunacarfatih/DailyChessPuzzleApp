@@ -51,4 +51,11 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="MessagingSettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

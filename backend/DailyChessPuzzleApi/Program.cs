@@ -2,6 +2,17 @@ using DailyChessPuzzleApi.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var messagingDefaults =
+    new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+    {
+        Path = "MessagingSettings.json",
+        Optional = false,
+        ReloadOnChange = false,
+        FileProvider = builder.Environment.ContentRootFileProvider
+    };
+
+builder.Configuration.Sources.Insert(0, messagingDefaults);
+
 var socialDefaults =
     new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
     {
@@ -55,6 +66,8 @@ builder.Services
     .AddApplicationValidation()
     .AddApplicationServices()
     .AddApplicationSocial(builder.Configuration)
+    .AddApplicationMessaging(builder.Configuration)
+    .AddMessagingRateLimits()
     .AddSocialRateLimits()
     .AddSocialAuthentication()
     .AddApplicationScoring(builder.Configuration)
