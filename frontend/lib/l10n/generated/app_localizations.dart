@@ -4057,6 +4057,1656 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Devam etmek için e-posta adresinizi doğrulamanız gerekiyor.'**
   String get apiEmailVerificationRequired;
+
+  /// No description provided for @rushTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca Maratonu'**
+  String get rushTitle;
+
+  /// No description provided for @rushDashboard.
+  ///
+  /// In tr, this message translates to:
+  /// **'Maraton Paneli'**
+  String get rushDashboard;
+
+  /// No description provided for @rushDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Süre dolmadan mümkün olduğunca çok bulmaca çöz.'**
+  String get rushDescription;
+
+  /// No description provided for @rushStart.
+  ///
+  /// In tr, this message translates to:
+  /// **'Başla'**
+  String get rushStart;
+
+  /// No description provided for @rushMistakes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hatalar'**
+  String get rushMistakes;
+
+  /// No description provided for @rushSolved.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca çözüldü!'**
+  String get rushSolved;
+
+  /// No description provided for @rushWaitingResult.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sunucu sonucu bekleniyor...'**
+  String get rushWaitingResult;
+
+  /// No description provided for @rushRetryMove.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hamleyi tekrar gönder'**
+  String get rushRetryMove;
+
+  /// No description provided for @rushRecoverSession.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oturumu kurtar'**
+  String get rushRecoverSession;
+
+  /// No description provided for @rushRecoverPrevious.
+  ///
+  /// In tr, this message translates to:
+  /// **'Önceki oturumu kurtar'**
+  String get rushRecoverPrevious;
+
+  /// No description provided for @rushTimeExpired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Süre doldu!'**
+  String get rushTimeExpired;
+
+  /// No description provided for @rushMistakeLimit.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hata sınırına ulaşıldı'**
+  String get rushMistakeLimit;
+
+  /// No description provided for @rushPoolExhausted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tüm mevcut bulmacalar tamamlandı'**
+  String get rushPoolExhausted;
+
+  /// No description provided for @rushAbandoned.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oturum terk edildi'**
+  String get rushAbandoned;
+
+  /// No description provided for @rushFinalScore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son puan'**
+  String get rushFinalScore;
+
+  /// No description provided for @rushPlayAgain.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tekrar oyna'**
+  String get rushPlayAgain;
+
+  /// No description provided for @rushRankings.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıralamalar'**
+  String get rushRankings;
+
+  /// No description provided for @rushHistory.
+  ///
+  /// In tr, this message translates to:
+  /// **'Geçmiş'**
+  String get rushHistory;
+
+  /// No description provided for @rushLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Maraton verileri yüklenemedi.'**
+  String get rushLoadFailed;
+
+  /// No description provided for @rushNoStatistics.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstatistik bulunamadı.'**
+  String get rushNoStatistics;
+
+  /// No description provided for @rushGamesPlayed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oynanan oyunlar'**
+  String get rushGamesPlayed;
+
+  /// No description provided for @rushBestScore.
+  ///
+  /// In tr, this message translates to:
+  /// **'En iyi puan'**
+  String get rushBestScore;
+
+  /// No description provided for @rushSolvedPuzzles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözülen bulmacalar'**
+  String get rushSolvedPuzzles;
+
+  /// No description provided for @rushWrongMoves.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanlış hamleler'**
+  String get rushWrongMoves;
+
+  /// No description provided for @rushAverageScore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ortalama puan'**
+  String get rushAverageScore;
+
+  /// No description provided for @rushNoHistory.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamamlanmış maraton oyunu yok.'**
+  String get rushNoHistory;
+
+  /// No description provided for @rushOpenFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca Maratonu açılamadı.'**
+  String get rushOpenFailed;
+
+  /// No description provided for @rushMinutes.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} dk'**
+  String rushMinutes(int count);
+
+  /// No description provided for @rushPageNumber.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sayfa {page}'**
+  String rushPageNumber(int page);
+
+  /// No description provided for @rushMistakeValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hatalar: {count}'**
+  String rushMistakeValue(int count);
+
+  /// No description provided for @rushScoreValue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Puan: {score}'**
+  String rushScoreValue(int score);
+
+  /// No description provided for @gameModes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyun Modları'**
+  String get gameModes;
+
+  /// No description provided for @practiceDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Süre sınırı olmadan satranç bulmacaları çöz.'**
+  String get practiceDescription;
+
+  /// No description provided for @practiceTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Antrenman'**
+  String get practiceTitle;
+
+  /// No description provided for @gameModeOpenFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyun modu açılamadı.'**
+  String get gameModeOpenFailed;
+
+  /// No description provided for @practiceStatistics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Antrenman istatistikleri'**
+  String get practiceStatistics;
+
+  /// No description provided for @practiceImprove.
+  ///
+  /// In tr, this message translates to:
+  /// **'Satranç becerilerini geliştir'**
+  String get practiceImprove;
+
+  /// No description provided for @practiceDifficulty.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zorluk'**
+  String get practiceDifficulty;
+
+  /// No description provided for @practiceAny.
+  ///
+  /// In tr, this message translates to:
+  /// **'Fark etmez'**
+  String get practiceAny;
+
+  /// No description provided for @practiceBeginner.
+  ///
+  /// In tr, this message translates to:
+  /// **'Başlangıç'**
+  String get practiceBeginner;
+
+  /// No description provided for @practiceEasy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kolay'**
+  String get practiceEasy;
+
+  /// No description provided for @practiceIntermediate.
+  ///
+  /// In tr, this message translates to:
+  /// **'Orta'**
+  String get practiceIntermediate;
+
+  /// No description provided for @practiceHard.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zor'**
+  String get practiceHard;
+
+  /// No description provided for @practiceExpert.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uzman'**
+  String get practiceExpert;
+
+  /// No description provided for @practiceMaster.
+  ///
+  /// In tr, this message translates to:
+  /// **'Usta'**
+  String get practiceMaster;
+
+  /// No description provided for @practiceStart.
+  ///
+  /// In tr, this message translates to:
+  /// **'Antrenmana başla'**
+  String get practiceStart;
+
+  /// No description provided for @practiceSolved.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözüldü'**
+  String get practiceSolved;
+
+  /// No description provided for @practiceMistakes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hatalar'**
+  String get practiceMistakes;
+
+  /// No description provided for @practiceHints.
+  ///
+  /// In tr, this message translates to:
+  /// **'İpuçları'**
+  String get practiceHints;
+
+  /// No description provided for @practiceWrongMove.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanlış hamle'**
+  String get practiceWrongMove;
+
+  /// No description provided for @practicePuzzleSolved.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca çözüldü!'**
+  String get practicePuzzleSolved;
+
+  /// No description provided for @practicePuzzleSkipped.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca atlandı'**
+  String get practicePuzzleSkipped;
+
+  /// No description provided for @practiceHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'İpucu'**
+  String get practiceHint;
+
+  /// No description provided for @practiceSolution.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözüm'**
+  String get practiceSolution;
+
+  /// No description provided for @practiceSkip.
+  ///
+  /// In tr, this message translates to:
+  /// **'Atla'**
+  String get practiceSkip;
+
+  /// No description provided for @practiceShowSolution.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözümü göster'**
+  String get practiceShowSolution;
+
+  /// No description provided for @practiceNextPuzzle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonraki bulmaca'**
+  String get practiceNextPuzzle;
+
+  /// No description provided for @practiceFinish.
+  ///
+  /// In tr, this message translates to:
+  /// **'Antrenmanı bitir'**
+  String get practiceFinish;
+
+  /// No description provided for @practiceCancel.
+  ///
+  /// In tr, this message translates to:
+  /// **'İptal'**
+  String get practiceCancel;
+
+  /// No description provided for @practiceConfirm.
+  ///
+  /// In tr, this message translates to:
+  /// **'Onayla'**
+  String get practiceConfirm;
+
+  /// No description provided for @practiceSkipQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca atlansın mı?'**
+  String get practiceSkipQuestion;
+
+  /// No description provided for @practiceSkipMessage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu bulmaca atlandı olarak kaydedilecek.'**
+  String get practiceSkipMessage;
+
+  /// No description provided for @practiceRevealQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözüm gösterilsin mi?'**
+  String get practiceRevealQuestion;
+
+  /// No description provided for @practiceRevealMessage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu bulmaca çözümü gösterilmiş olarak kaydedilecek.'**
+  String get practiceRevealMessage;
+
+  /// No description provided for @practiceFinishQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Antrenman bitirilsin mi?'**
+  String get practiceFinishQuestion;
+
+  /// No description provided for @practiceFinishMessage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mevcut antrenman oturumun sona erecek.'**
+  String get practiceFinishMessage;
+
+  /// No description provided for @practiceRequestFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem tamamlanamadı.'**
+  String get practiceRequestFailed;
+
+  /// No description provided for @practiceRecover.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oturumu kurtar'**
+  String get practiceRecover;
+
+  /// No description provided for @practiceChangePreferences.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tercihleri değiştir'**
+  String get practiceChangePreferences;
+
+  /// No description provided for @practiceCompleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Antrenman tamamlandı'**
+  String get practiceCompleted;
+
+  /// No description provided for @practiceTotalAttempts.
+  ///
+  /// In tr, this message translates to:
+  /// **'Toplam deneme'**
+  String get practiceTotalAttempts;
+
+  /// No description provided for @practicePerfectPuzzles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kusursuz çözümler'**
+  String get practicePerfectPuzzles;
+
+  /// No description provided for @practiceSkippedPuzzles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Atlanan bulmacalar'**
+  String get practiceSkippedPuzzles;
+
+  /// No description provided for @practiceRevealedSolutions.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gösterilen çözümler'**
+  String get practiceRevealedSolutions;
+
+  /// No description provided for @practiceCorrectMoves.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğru hamleler'**
+  String get practiceCorrectMoves;
+
+  /// No description provided for @practiceAgain.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tekrar antrenman yap'**
+  String get practiceAgain;
+
+  /// No description provided for @practiceSignIn.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstatistiklerini görmek için giriş yap.'**
+  String get practiceSignIn;
+
+  /// No description provided for @practiceOverview.
+  ///
+  /// In tr, this message translates to:
+  /// **'Genel bakış'**
+  String get practiceOverview;
+
+  /// No description provided for @practiceThemes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Temalar'**
+  String get practiceThemes;
+
+  /// No description provided for @practiceHistory.
+  ///
+  /// In tr, this message translates to:
+  /// **'Geçmiş'**
+  String get practiceHistory;
+
+  /// No description provided for @practiceLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Antrenman verileri yüklenemedi.'**
+  String get practiceLoadFailed;
+
+  /// No description provided for @practiceNoStats.
+  ///
+  /// In tr, this message translates to:
+  /// **'Henüz istatistik bulunmuyor.'**
+  String get practiceNoStats;
+
+  /// No description provided for @practiceSolvedPuzzles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözülen bulmacalar'**
+  String get practiceSolvedPuzzles;
+
+  /// No description provided for @practiceWrongMoves.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanlış hamleler'**
+  String get practiceWrongMoves;
+
+  /// No description provided for @practiceHintsUsed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanılan ipuçları'**
+  String get practiceHintsUsed;
+
+  /// No description provided for @practiceAverageTime.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ortalama çözüm süresi'**
+  String get practiceAverageTime;
+
+  /// No description provided for @practiceTotalTime.
+  ///
+  /// In tr, this message translates to:
+  /// **'Toplam antrenman süresi'**
+  String get practiceTotalTime;
+
+  /// No description provided for @practiceAccuracy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğruluk'**
+  String get practiceAccuracy;
+
+  /// No description provided for @practiceSolveRate.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözüm oranı'**
+  String get practiceSolveRate;
+
+  /// No description provided for @practiceNoThemeStats.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tema istatistikleri bulunmuyor.'**
+  String get practiceNoThemeStats;
+
+  /// No description provided for @practiceStrongest.
+  ///
+  /// In tr, this message translates to:
+  /// **'Güçlü olduğun temalar'**
+  String get practiceStrongest;
+
+  /// No description provided for @practiceWeakest.
+  ///
+  /// In tr, this message translates to:
+  /// **'Geliştirilmesi gereken temalar'**
+  String get practiceWeakest;
+
+  /// No description provided for @practiceMorePuzzles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Analizleri açmak için daha fazla bulmaca çöz.'**
+  String get practiceMorePuzzles;
+
+  /// No description provided for @practiceMinimumAttempts.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tema başına minimum deneme'**
+  String get practiceMinimumAttempts;
+
+  /// No description provided for @practiceAllThemeStats.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tüm tema istatistikleri'**
+  String get practiceAllThemeStats;
+
+  /// No description provided for @practiceAttempts.
+  ///
+  /// In tr, this message translates to:
+  /// **'Denemeler'**
+  String get practiceAttempts;
+
+  /// No description provided for @practicePerfect.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kusursuz'**
+  String get practicePerfect;
+
+  /// No description provided for @practiceAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümü'**
+  String get practiceAll;
+
+  /// No description provided for @practiceSkipped.
+  ///
+  /// In tr, this message translates to:
+  /// **'Atlandı'**
+  String get practiceSkipped;
+
+  /// No description provided for @practiceRevealed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözüm gösterildi'**
+  String get practiceRevealed;
+
+  /// No description provided for @practiceNoHistory.
+  ///
+  /// In tr, this message translates to:
+  /// **'Henüz antrenman geçmişi yok.'**
+  String get practiceNoHistory;
+
+  /// No description provided for @practicePreviousPage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Önceki sayfa'**
+  String get practicePreviousPage;
+
+  /// No description provided for @practiceNextPage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonraki sayfa'**
+  String get practiceNextPage;
+
+  /// No description provided for @practicePage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sayfa'**
+  String get practicePage;
+
+  /// No description provided for @practiceRating.
+  ///
+  /// In tr, this message translates to:
+  /// **'Zorluk puanı'**
+  String get practiceRating;
+
+  /// No description provided for @practicePuzzleThemes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca temaları'**
+  String get practicePuzzleThemes;
+
+  /// No description provided for @practiceAllThemes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tüm temalar'**
+  String get practiceAllThemes;
+
+  /// No description provided for @practiceClearSelection.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seçimleri temizle'**
+  String get practiceClearSelection;
+
+  /// No description provided for @practiceThemesFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca temaları yüklenemedi.'**
+  String get practiceThemesFailed;
+
+  /// No description provided for @practiceSearchThemes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tema ara'**
+  String get practiceSearchThemes;
+
+  /// No description provided for @practiceNoThemes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tema bulunamadı.'**
+  String get practiceNoThemes;
+
+  /// No description provided for @practiceRefresh.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yenile'**
+  String get practiceRefresh;
+
+  /// No description provided for @practiceRetry.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tekrar dene'**
+  String get practiceRetry;
+
+  /// No description provided for @socialFriends.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaşlar'**
+  String get socialFriends;
+
+  /// No description provided for @socialFindFriends.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaş bul'**
+  String get socialFindFriends;
+
+  /// No description provided for @socialRequests.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstekler'**
+  String get socialRequests;
+
+  /// No description provided for @socialRankings.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıralama'**
+  String get socialRankings;
+
+  /// No description provided for @socialSettings.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sosyal ayarlar'**
+  String get socialSettings;
+
+  /// No description provided for @socialBlockedUsers.
+  ///
+  /// In tr, this message translates to:
+  /// **'Engellenen kullanıcılar'**
+  String get socialBlockedUsers;
+
+  /// No description provided for @socialPrivacy.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sosyal gizlilik'**
+  String get socialPrivacy;
+
+  /// No description provided for @socialSignInRequired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sosyal özellikleri kullanmak için giriş yapın.'**
+  String get socialSignInRequired;
+
+  /// No description provided for @socialSessionChanged.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oturum değişti. Lütfen ekranı yeniden açın.'**
+  String get socialSessionChanged;
+
+  /// No description provided for @socialUnblockQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcının engeli kaldırılsın mı?'**
+  String get socialUnblockQuestion;
+
+  /// No description provided for @socialUnblock.
+  ///
+  /// In tr, this message translates to:
+  /// **'Engeli kaldır'**
+  String get socialUnblock;
+
+  /// No description provided for @socialUnblocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcının engeli kaldırıldı.'**
+  String get socialUnblocked;
+
+  /// No description provided for @socialUnblockFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcının engeli kaldırılamadı.'**
+  String get socialUnblockFailed;
+
+  /// No description provided for @socialRefresh.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yenile'**
+  String get socialRefresh;
+
+  /// No description provided for @socialNoBlockedUsers.
+  ///
+  /// In tr, this message translates to:
+  /// **'Engellenen kullanıcı yok.'**
+  String get socialNoBlockedUsers;
+
+  /// No description provided for @socialBlockedLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Engellenen kullanıcılar yüklenemedi.'**
+  String get socialBlockedLoadFailed;
+
+  /// No description provided for @socialLoadMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Daha fazla yükle'**
+  String get socialLoadMore;
+
+  /// No description provided for @socialBlockedOn.
+  ///
+  /// In tr, this message translates to:
+  /// **'Engellenme tarihi: {date}'**
+  String socialBlockedOn(String date);
+
+  /// No description provided for @socialDailyPuzzle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Günlük Bulmaca'**
+  String get socialDailyPuzzle;
+
+  /// No description provided for @socialPuzzleRush.
+  ///
+  /// In tr, this message translates to:
+  /// **'Puzzle Rush'**
+  String get socialPuzzleRush;
+
+  /// No description provided for @socialThreeMinutes.
+  ///
+  /// In tr, this message translates to:
+  /// **'3 dk'**
+  String get socialThreeMinutes;
+
+  /// No description provided for @socialFiveMinutes.
+  ///
+  /// In tr, this message translates to:
+  /// **'5 dk'**
+  String get socialFiveMinutes;
+
+  /// No description provided for @socialPeriod.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dönem'**
+  String get socialPeriod;
+
+  /// No description provided for @socialDaily.
+  ///
+  /// In tr, this message translates to:
+  /// **'Günlük'**
+  String get socialDaily;
+
+  /// No description provided for @socialWeekly.
+  ///
+  /// In tr, this message translates to:
+  /// **'Haftalık'**
+  String get socialWeekly;
+
+  /// No description provided for @socialMonthly.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aylık'**
+  String get socialMonthly;
+
+  /// No description provided for @socialAllTime.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tüm zamanlar'**
+  String get socialAllTime;
+
+  /// No description provided for @socialSolvedCount.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} çözüldü'**
+  String socialSolvedCount(int count);
+
+  /// No description provided for @socialRankingsLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıralama yüklenemedi.'**
+  String get socialRankingsLoadFailed;
+
+  /// No description provided for @socialNoRankings.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sıralama verisi yok.'**
+  String get socialNoRankings;
+
+  /// No description provided for @socialNoFriends.
+  ///
+  /// In tr, this message translates to:
+  /// **'Henüz arkadaşın yok.'**
+  String get socialNoFriends;
+
+  /// No description provided for @socialFriendsLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaşlar yüklenemedi.'**
+  String get socialFriendsLoadFailed;
+
+  /// No description provided for @socialFriendsSince.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaşlık başlangıcı: {date}'**
+  String socialFriendsSince(String date);
+
+  /// No description provided for @socialOperationCompleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem tamamlandı.'**
+  String get socialOperationCompleted;
+
+  /// No description provided for @socialOperationFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem tamamlanamadı.'**
+  String get socialOperationFailed;
+
+  /// No description provided for @socialSentAt.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gönderildi: {date}'**
+  String socialSentAt(String date);
+
+  /// No description provided for @socialExpiresAt.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son geçerlilik: {date}'**
+  String socialExpiresAt(String date);
+
+  /// No description provided for @socialAccept.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kabul et'**
+  String get socialAccept;
+
+  /// No description provided for @socialReject.
+  ///
+  /// In tr, this message translates to:
+  /// **'Reddet'**
+  String get socialReject;
+
+  /// No description provided for @socialRejectQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstek reddedilsin mi?'**
+  String get socialRejectQuestion;
+
+  /// No description provided for @socialCancelRequestQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstek iptal edilsin mi?'**
+  String get socialCancelRequestQuestion;
+
+  /// No description provided for @socialCancelRequest.
+  ///
+  /// In tr, this message translates to:
+  /// **'İsteği iptal et'**
+  String get socialCancelRequest;
+
+  /// No description provided for @socialIncoming.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelen'**
+  String get socialIncoming;
+
+  /// No description provided for @socialOutgoing.
+  ///
+  /// In tr, this message translates to:
+  /// **'Giden'**
+  String get socialOutgoing;
+
+  /// No description provided for @socialRequestsLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstekler yüklenemedi.'**
+  String get socialRequestsLoadFailed;
+
+  /// No description provided for @socialNoIncoming.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelen istek yok.'**
+  String get socialNoIncoming;
+
+  /// No description provided for @socialNoOutgoing.
+  ///
+  /// In tr, this message translates to:
+  /// **'Giden istek yok.'**
+  String get socialNoOutgoing;
+
+  /// No description provided for @socialSearchUsername.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcı adı ara'**
+  String get socialSearchUsername;
+
+  /// No description provided for @socialClearSearch.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aramayı temizle'**
+  String get socialClearSearch;
+
+  /// No description provided for @socialSearchFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcı araması yapılamadı.'**
+  String get socialSearchFailed;
+
+  /// No description provided for @socialSearchPrompt.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bir kullanıcı adı ara.'**
+  String get socialSearchPrompt;
+
+  /// No description provided for @socialNoUsers.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcı bulunamadı.'**
+  String get socialNoUsers;
+
+  /// No description provided for @socialEveryone.
+  ///
+  /// In tr, this message translates to:
+  /// **'Herkes'**
+  String get socialEveryone;
+
+  /// No description provided for @socialFriendsOnly.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sadece arkadaşlar'**
+  String get socialFriendsOnly;
+
+  /// No description provided for @socialNobody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hiç kimse'**
+  String get socialNobody;
+
+  /// No description provided for @socialPrivacySaved.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gizlilik ayarları kaydedildi.'**
+  String get socialPrivacySaved;
+
+  /// No description provided for @socialPrivacySaveFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gizlilik ayarları kaydedilemedi.'**
+  String get socialPrivacySaveFailed;
+
+  /// No description provided for @socialPrivacyLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gizlilik ayarları yüklenemedi.'**
+  String get socialPrivacyLoadFailed;
+
+  /// No description provided for @socialPrivacyDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seninle kimlerin etkileşim kurabileceğini seç.'**
+  String get socialPrivacyDescription;
+
+  /// No description provided for @socialFriendRequests.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaşlık istekleri'**
+  String get socialFriendRequests;
+
+  /// No description provided for @socialMessages.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesajlar'**
+  String get socialMessages;
+
+  /// No description provided for @socialBattleInvitations.
+  ///
+  /// In tr, this message translates to:
+  /// **'Düello davetleri'**
+  String get socialBattleInvitations;
+
+  /// No description provided for @socialOnlineStatus.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çevrim içi durum'**
+  String get socialOnlineStatus;
+
+  /// No description provided for @socialLastSeen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Son görülme'**
+  String get socialLastSeen;
+
+  /// No description provided for @socialSaveChanges.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değişiklikleri kaydet'**
+  String get socialSaveChanges;
+
+  /// No description provided for @socialDiscardChanges.
+  ///
+  /// In tr, this message translates to:
+  /// **'Değişiklikleri iptal et'**
+  String get socialDiscardChanges;
+
+  /// No description provided for @socialBlockQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcı engellensin mi?'**
+  String get socialBlockQuestion;
+
+  /// No description provided for @socialBlockDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'{username} engellensin mi? Bu kullanıcıyla sosyal etkileşimlerin kısıtlanacak.'**
+  String socialBlockDescription(String username);
+
+  /// No description provided for @socialBlock.
+  ///
+  /// In tr, this message translates to:
+  /// **'Engelle'**
+  String get socialBlock;
+
+  /// No description provided for @socialReportSubmitted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şikâyet gönderildi.'**
+  String get socialReportSubmitted;
+
+  /// No description provided for @socialNotFriends.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaş değil'**
+  String get socialNotFriends;
+
+  /// No description provided for @socialRequestSent.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstek gönderildi'**
+  String get socialRequestSent;
+
+  /// No description provided for @socialIncomingRequest.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelen istek'**
+  String get socialIncomingRequest;
+
+  /// No description provided for @socialBlocked.
+  ///
+  /// In tr, this message translates to:
+  /// **'Engellendi'**
+  String get socialBlocked;
+
+  /// No description provided for @socialUnavailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanılamıyor'**
+  String get socialUnavailable;
+
+  /// No description provided for @socialOffline.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çevrim dışı'**
+  String get socialOffline;
+
+  /// No description provided for @socialOnline.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çevrim içi'**
+  String get socialOnline;
+
+  /// No description provided for @socialInGame.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyunda'**
+  String get socialInGame;
+
+  /// No description provided for @socialStatusUnavailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'Durum bilgisi gizli veya kullanılamıyor'**
+  String get socialStatusUnavailable;
+
+  /// No description provided for @socialSendFriendRequest.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaşlık isteği gönder'**
+  String get socialSendFriendRequest;
+
+  /// No description provided for @socialAcceptRequest.
+  ///
+  /// In tr, this message translates to:
+  /// **'İsteği kabul et'**
+  String get socialAcceptRequest;
+
+  /// No description provided for @socialRejectRequest.
+  ///
+  /// In tr, this message translates to:
+  /// **'İsteği reddet'**
+  String get socialRejectRequest;
+
+  /// No description provided for @socialRemoveFriendQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaşlıktan çıkarılsın mı?'**
+  String get socialRemoveFriendQuestion;
+
+  /// No description provided for @socialRemove.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kaldır'**
+  String get socialRemove;
+
+  /// No description provided for @socialRemoveFriend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaşlıktan çıkar'**
+  String get socialRemoveFriend;
+
+  /// No description provided for @socialBlockUser.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcıyı engelle'**
+  String get socialBlockUser;
+
+  /// No description provided for @socialReportUser.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcıyı şikâyet et'**
+  String get socialReportUser;
+
+  /// No description provided for @socialHarassment.
+  ///
+  /// In tr, this message translates to:
+  /// **'Taciz'**
+  String get socialHarassment;
+
+  /// No description provided for @socialSpam.
+  ///
+  /// In tr, this message translates to:
+  /// **'Spam'**
+  String get socialSpam;
+
+  /// No description provided for @socialInappropriateContent.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygunsuz içerik'**
+  String get socialInappropriateContent;
+
+  /// No description provided for @socialImpersonation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kimliğe bürünme'**
+  String get socialImpersonation;
+
+  /// No description provided for @socialCheating.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hile'**
+  String get socialCheating;
+
+  /// No description provided for @socialOther.
+  ///
+  /// In tr, this message translates to:
+  /// **'Diğer'**
+  String get socialOther;
+
+  /// No description provided for @socialReportCooldown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu kullanıcıyı yakın zamanda şikâyet ettin.'**
+  String get socialReportCooldown;
+
+  /// No description provided for @socialReportFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şikâyet gönderilemedi.'**
+  String get socialReportFailed;
+
+  /// No description provided for @socialReportReason.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şikâyet nedeni'**
+  String get socialReportReason;
+
+  /// No description provided for @socialDescriptionRequired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açıklama (zorunlu)'**
+  String get socialDescriptionRequired;
+
+  /// No description provided for @socialDescriptionOptional.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açıklama (isteğe bağlı)'**
+  String get socialDescriptionOptional;
+
+  /// No description provided for @socialProvideDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Lütfen bir açıklama gir.'**
+  String get socialProvideDescription;
+
+  /// No description provided for @socialDescriptionTooLong.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açıklama çok uzun.'**
+  String get socialDescriptionTooLong;
+
+  /// No description provided for @socialSubmitReport.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şikâyeti gönder'**
+  String get socialSubmitReport;
+
+  /// No description provided for @messagingOperationFailedRetry.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem başarısız. Lütfen tekrar deneyin.'**
+  String get messagingOperationFailedRetry;
+
+  /// No description provided for @messagingOperationFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem başarısız'**
+  String get messagingOperationFailed;
+
+  /// No description provided for @messagingCancel.
+  ///
+  /// In tr, this message translates to:
+  /// **'İptal'**
+  String get messagingCancel;
+
+  /// No description provided for @messagingConfirm.
+  ///
+  /// In tr, this message translates to:
+  /// **'Onayla'**
+  String get messagingConfirm;
+
+  /// No description provided for @messagingEditMessage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesajı düzenle'**
+  String get messagingEditMessage;
+
+  /// No description provided for @messagingSave.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kaydet'**
+  String get messagingSave;
+
+  /// No description provided for @messagingReportMessage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesajı bildir'**
+  String get messagingReportMessage;
+
+  /// No description provided for @messagingHarassment.
+  ///
+  /// In tr, this message translates to:
+  /// **'Taciz'**
+  String get messagingHarassment;
+
+  /// No description provided for @messagingSpam.
+  ///
+  /// In tr, this message translates to:
+  /// **'Spam'**
+  String get messagingSpam;
+
+  /// No description provided for @messagingInappropriateContent.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygunsuz içerik'**
+  String get messagingInappropriateContent;
+
+  /// No description provided for @messagingThreat.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tehdit'**
+  String get messagingThreat;
+
+  /// No description provided for @messagingOther.
+  ///
+  /// In tr, this message translates to:
+  /// **'Diğer'**
+  String get messagingOther;
+
+  /// No description provided for @messagingDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Açıklama'**
+  String get messagingDescription;
+
+  /// No description provided for @messagingReport.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bildir'**
+  String get messagingReport;
+
+  /// No description provided for @messagingDeleteEveryoneQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Herkes için silinsin mi?'**
+  String get messagingDeleteEveryoneQuestion;
+
+  /// No description provided for @messagingDeleteEveryoneDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu mesaj her iki kullanıcı için silinecek.'**
+  String get messagingDeleteEveryoneDescription;
+
+  /// No description provided for @messagingDeleteSelfQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Benim için silinsin mi?'**
+  String get messagingDeleteSelfQuestion;
+
+  /// No description provided for @messagingDeleteSelfDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu mesaj sohbetinizden gizlenecek.'**
+  String get messagingDeleteSelfDescription;
+
+  /// No description provided for @messagingReportSubmitted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bildirim gönderildi'**
+  String get messagingReportSubmitted;
+
+  /// No description provided for @messagingClearQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sohbet temizlensin mi?'**
+  String get messagingClearQuestion;
+
+  /// No description provided for @messagingClearDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mevcut mesaj geçmişiniz gizlenecek.'**
+  String get messagingClearDescription;
+
+  /// No description provided for @messagingRefresh.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yenile'**
+  String get messagingRefresh;
+
+  /// No description provided for @messagingMute.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sessize al'**
+  String get messagingMute;
+
+  /// No description provided for @messagingUnmute.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sesi aç'**
+  String get messagingUnmute;
+
+  /// No description provided for @messagingClearConversation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sohbeti temizle'**
+  String get messagingClearConversation;
+
+  /// No description provided for @messagingConversationLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sohbet yüklenemedi. Tekrar dene'**
+  String get messagingConversationLoadFailed;
+
+  /// No description provided for @messagingApprovalRequired.
+  ///
+  /// In tr, this message translates to:
+  /// **'İlk mesajınız onay gerektirebilir.'**
+  String get messagingApprovalRequired;
+
+  /// No description provided for @messagingDiscardQuestion.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen mesajdan vazgeçilsin mi?'**
+  String get messagingDiscardQuestion;
+
+  /// No description provided for @messagingDiscardDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesajın yeniden gönderilmesi durdurulur. Mesaj sunucuya ulaşmış olabilir.'**
+  String get messagingDiscardDescription;
+
+  /// No description provided for @messagingMessagesLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesajlar yüklenemedi. Tekrar dene'**
+  String get messagingMessagesLoadFailed;
+
+  /// No description provided for @messagingLoadOlder.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eski mesajları yükle'**
+  String get messagingLoadOlder;
+
+  /// No description provided for @messagingNoMessagesYet.
+  ///
+  /// In tr, this message translates to:
+  /// **'Henüz mesaj yok'**
+  String get messagingNoMessagesYet;
+
+  /// No description provided for @messagingRestorePending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bekleyen mesajları geri yükle'**
+  String get messagingRestorePending;
+
+  /// No description provided for @messagingSessionChanged.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oturum değişti'**
+  String get messagingSessionChanged;
+
+  /// No description provided for @messagingRequests.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesaj istekleri'**
+  String get messagingRequests;
+
+  /// No description provided for @messagingNoConversations.
+  ///
+  /// In tr, this message translates to:
+  /// **'Henüz sohbet yok'**
+  String get messagingNoConversations;
+
+  /// No description provided for @messagingConversation.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sohbet'**
+  String get messagingConversation;
+
+  /// No description provided for @messagingLoading.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yükleniyor...'**
+  String get messagingLoading;
+
+  /// No description provided for @messagingLoadMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Daha fazla yükle'**
+  String get messagingLoadMore;
+
+  /// No description provided for @messagingIncoming.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gelen'**
+  String get messagingIncoming;
+
+  /// No description provided for @messagingOutgoing.
+  ///
+  /// In tr, this message translates to:
+  /// **'Giden'**
+  String get messagingOutgoing;
+
+  /// No description provided for @messagingRequestsLoadFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'İstekler yüklenemedi. Tekrar dene'**
+  String get messagingRequestsLoadFailed;
+
+  /// No description provided for @messagingNoRequests.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesaj isteği yok'**
+  String get messagingNoRequests;
+
+  /// No description provided for @messagingAccept.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kabul et'**
+  String get messagingAccept;
+
+  /// No description provided for @messagingReject.
+  ///
+  /// In tr, this message translates to:
+  /// **'Reddet'**
+  String get messagingReject;
+
+  /// No description provided for @messagingCancelRequest.
+  ///
+  /// In tr, this message translates to:
+  /// **'İsteği iptal et'**
+  String get messagingCancelRequest;
+
+  /// No description provided for @messagingUnavailableUser.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kullanıcı mevcut değil'**
+  String get messagingUnavailableUser;
+
+  /// No description provided for @messagingNoMessages.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesaj yok'**
+  String get messagingNoMessages;
+
+  /// No description provided for @messagingMessageDeleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mesaj silindi'**
+  String get messagingMessageDeleted;
+
+  /// No description provided for @messagingSystemMessage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sistem mesajı'**
+  String get messagingSystemMessage;
+
+  /// No description provided for @messagingDeleteEveryone.
+  ///
+  /// In tr, this message translates to:
+  /// **'Herkes için sil'**
+  String get messagingDeleteEveryone;
+
+  /// No description provided for @messagingDeleteSelf.
+  ///
+  /// In tr, this message translates to:
+  /// **'Benim için sil'**
+  String get messagingDeleteSelf;
+
+  /// No description provided for @messagingEdited.
+  ///
+  /// In tr, this message translates to:
+  /// **'Düzenlendi'**
+  String get messagingEdited;
+
+  /// No description provided for @messagingWriteMessage.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bir mesaj yaz'**
+  String get messagingWriteMessage;
+
+  /// No description provided for @messagingSend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gönder'**
+  String get messagingSend;
+
+  /// No description provided for @messagingSending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gönderiliyor...'**
+  String get messagingSending;
+
+  /// No description provided for @messagingPendingDelivery.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gönderim bekleniyor'**
+  String get messagingPendingDelivery;
+
+  /// No description provided for @messagingRetry.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tekrar dene'**
+  String get messagingRetry;
+
+  /// No description provided for @messagingDiscard.
+  ///
+  /// In tr, this message translates to:
+  /// **'Vazgeç'**
+  String get messagingDiscard;
+
+  /// No description provided for @messagingTyping.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yazıyor...'**
+  String get messagingTyping;
+
+  /// No description provided for @navigationMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Diğer'**
+  String get navigationMore;
 }
 
 class _AppLocalizationsDelegate

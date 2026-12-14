@@ -1,6 +1,12 @@
+import '../../battle/screens/battle_page.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../../core/storage/client_id_storage.dart';
+import '../../rush/screens/rush_page.dart';
+import '../../practice/screens/practice_page.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/localization/api_error_localizer.dart';
@@ -32,6 +38,119 @@ class HomePageState extends State<HomePage> {
   static const _cardBackground = Color(0xFF1B2923);
 
   bool _isRefreshing = false;
+  bool _openingGameMode = false;
+
+  Future<void> _showGameModes() async {
+    if (!mounted || _openingGameMode) return;
+
+    final auth = context.read<AuthProvider>();
+    final generation = auth.sessionGeneration;
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final l10n = AppLocalizations.of(sheetContext);
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.gameModes,
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                ListTile(
+                  leading: const Icon(Icons.calendar_today),
+                  title: Text(l10n.dailyPuzzle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(sheetContext, 'daily'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bolt_rounded),
+                  title: Text(l10n.rushTitle),
+                  subtitle: Text(l10n.rushDescription),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(sheetContext, 'rush'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.school_outlined),
+                  title: Text(l10n.practiceTitle),
+                  subtitle: Text(l10n.practiceDescription),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(sheetContext, 'practice'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.emoji_events_outlined),
+                  title: const Text('Battle'),
+                  subtitle: const Text('Canlı rekabet'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(sheetContext, 'battle'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || generation != auth.sessionGeneration) return;
+
+    switch (selected) {
+      case 'daily':
+        widget.onOpenPuzzle();
+        break;
+      case 'rush':
+        await _openGameMode(false);
+        break;
+      case 'practice':
+        await _openGameMode(true);
+        break;
+      case 'battle':
+        await Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => const BattlePage()));
+        break;
+    }
+  }
+
+  Future<void> _openGameMode(bool practice) async {
+    if (!mounted || _openingGameMode) return;
+
+    final auth = context.read<AuthProvider>();
+    final generation = auth.sessionGeneration;
+
+    setState(() => _openingGameMode = true);
+
+    try {
+      final clientId = await ClientIdStorage().getClientId();
+
+      if (!mounted || generation != auth.sessionGeneration) {
+        return;
+      }
+
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => practice
+              ? PracticePage(clientId: clientId)
+              : RushPage(clientId: clientId),
+        ),
+      );
+    } catch (error) {
+      if (!mounted || generation != auth.sessionGeneration) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_l10n.gameModeOpenFailed)));
+    } finally {
+      if (mounted) {
+        setState(() => _openingGameMode = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -137,6 +256,12 @@ class HomePageState extends State<HomePage> {
                 leaderboard.isLoadingFor(null, period: 'alltime')));
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'home-game-modes',
+        onPressed: _openingGameMode ? null : _showGameModes,
+        icon: const Icon(Icons.sports_esports_outlined),
+        label: Text(_l10n.gameModes),
+      ),
       appBar: AppBar(
         centerTitle: false,
         toolbarHeight: 72,

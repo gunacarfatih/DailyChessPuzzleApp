@@ -22,26 +22,20 @@ public sealed class ConversationListService(
         var now = DateTime.UtcNow;
 
         var query =
-            from member in context.ConversationMembers
-                .AsNoTracking()
-            join conversation in context.Conversations
-                .AsNoTracking()
+            from member in context.ConversationMembers.AsNoTracking()
+            join conversation in context.Conversations.AsNoTracking()
                 on member.ConversationId equals conversation.Id
             where member.UserId == userId &&
                   (conversation.UserAId == userId ||
                    conversation.UserBId == userId) &&
                   conversation.LastMessageSequence >
-                      member.HiddenThroughSequence
-            let visibleMessages = context.Messages
-                .Where(message =>
-                    message.ConversationId == conversation.Id &&
-                    message.Sequence >
-                        member.HiddenThroughSequence &&
-                    !context.MessageDeletions.Any(
-                        deletion =>
-                            deletion.MessageId == message.Id &&
-                            deletion.UserId == userId))
-            where visibleMessages.Any()
+                      member.HiddenThroughSequence &&
+                  context.Messages.Any(message =>
+                      message.ConversationId == conversation.Id &&
+                      message.Sequence > member.HiddenThroughSequence &&
+                      !context.MessageDeletions.Any(deletion =>
+                          deletion.MessageId == message.Id &&
+                          deletion.UserId == userId))
             orderby conversation.UpdatedAtUtc descending,
                     conversation.Id descending
             select new
@@ -51,14 +45,26 @@ public sealed class ConversationListService(
                 OtherUserId = conversation.UserAId == userId
                     ? conversation.UserBId
                     : conversation.UserAId,
-                LastMessage = visibleMessages
-                    .OrderByDescending(x => x.Sequence)
+                LastMessage = context.Messages
+                    .Where(message =>
+                        message.ConversationId == conversation.Id &&
+                        message.Sequence > member.HiddenThroughSequence &&
+                        !context.MessageDeletions.Any(deletion =>
+                            deletion.MessageId == message.Id &&
+                            deletion.UserId == userId))
+                    .OrderByDescending(message => message.Sequence)
                     .FirstOrDefault(),
-                UnreadCount = visibleMessages.LongCount(
-                    x => x.Sequence > member.LastReadSequence &&
-                         x.SenderId != userId &&
-                         x.DeletedForEveryoneAtUtc == null)
+                UnreadCount = context.Messages.LongCount(message =>
+                    message.ConversationId == conversation.Id &&
+                    message.Sequence > member.HiddenThroughSequence &&
+                    message.Sequence > member.LastReadSequence &&
+                    message.SenderId != userId &&
+                    message.DeletedForEveryoneAtUtc == null &&
+                    !context.MessageDeletions.Any(deletion =>
+                        deletion.MessageId == message.Id &&
+                        deletion.UserId == userId))
             };
+
 
         var rows = await query
             .Skip((page - 1) * pageSize)

@@ -224,7 +224,14 @@ void main() {
     expect(find.text('Ana Sayfa'), findsOneWidget);
     expect(find.text('Bulmaca'), findsOneWidget);
     expect(find.text('Liderlik Tablosu'), findsOneWidget);
-    expect(find.text('Profil'), findsOneWidget);
+    expect(find.text('Diğer'), findsOneWidget);
+    expect(
+      tester
+          .widget<NavigationBar>(find.byType(NavigationBar))
+          .destinations
+          .length,
+      4,
+    );
 
     // SignalR bağlantısı sahte servis üzerinden kurulmalı.
     expect(fakeSignalR.connectCalls, greaterThan(0));

@@ -12,6 +12,7 @@ import 'features/splash/screens/splash_page.dart';
 import 'l10n/generated/app_localizations.dart';
 
 import 'providers/auth_provider.dart';
+import 'features/messaging/providers/messaging_provider.dart';
 import 'providers/leaderboard_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/locale_provider.dart';
@@ -44,10 +45,51 @@ Future<void> main() async {
   );
 }
 
-class DailyChessPuzzleApp extends StatelessWidget {
+class DailyChessPuzzleApp extends StatefulWidget {
   const DailyChessPuzzleApp({super.key, this.signalRServiceFactory});
 
   final LeaderboardSignalRService Function()? signalRServiceFactory;
+
+  @override
+  State<DailyChessPuzzleApp> createState() => _DailyChessPuzzleAppState();
+}
+
+class _DailyChessPuzzleAppState extends State<DailyChessPuzzleApp> {
+  MessagingProvider? _messaging;
+  int? _messagingGeneration;
+  int? _messagingUserId;
+
+  MessagingProvider? _messagingFor(AuthProvider auth) {
+    final userId = auth.isLoggedIn ? auth.userId : null;
+    final generation = auth.sessionGeneration;
+
+    if (_messagingGeneration == generation && _messagingUserId == userId) {
+      return _messaging;
+    }
+
+    final previous = _messaging;
+
+    _messagingGeneration = generation;
+    _messagingUserId = userId;
+
+    _messaging = userId == null
+        ? null
+        : (MessagingProvider(ownerKey: 'user_$userId')..initialize());
+
+    if (previous != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        previous.dispose();
+      });
+    }
+
+    return _messaging;
+  }
+
+  @override
+  void dispose() {
+    _messaging?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,20 +119,27 @@ class DailyChessPuzzleApp extends StatelessWidget {
 
       child: Consumer<LocaleProvider>(
         builder: (context, localeProvider, child) {
-          return MaterialApp(
-            title: 'Checkrix',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.darkTheme,
+          final auth = context.watch<AuthProvider>();
 
-            locale: localeProvider.locale,
+          return ChangeNotifierProvider<MessagingProvider?>.value(
+            value: _messagingFor(auth),
+            child: MaterialApp(
+              title: 'Checkrix',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.darkTheme,
 
-            supportedLocales: AppLocalizations.supportedLocales,
+              locale: localeProvider.locale,
 
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
 
-            localeListResolutionCallback: LocaleProvider.resolveLocale,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
 
-            home: SplashPage(signalRServiceFactory: signalRServiceFactory),
+              localeListResolutionCallback: LocaleProvider.resolveLocale,
+
+              home: SplashPage(
+                signalRServiceFactory: widget.signalRServiceFactory,
+              ),
+            ),
           );
         },
       ),

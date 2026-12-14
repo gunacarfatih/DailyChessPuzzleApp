@@ -34,7 +34,7 @@ public sealed class SocialUserDirectory(
                 400, "INVALID_SOCIAL_SEARCH");
         }
 
-        var normalized = search.ToUpperInvariant();
+        var normalized = search.ToLowerInvariant();
 
         var users = await context.Users
             .AsNoTracking()
@@ -85,7 +85,7 @@ public sealed class SocialUserDirectory(
                 400, "INVALID_SOCIAL_USERNAME");
         }
 
-        var normalized = username.ToUpperInvariant();
+        var normalized = username.ToLowerInvariant();
 
         var userId = await context.Users
             .AsNoTracking()

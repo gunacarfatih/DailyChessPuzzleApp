@@ -140,7 +140,7 @@ void main() {
 
         final l10n = AppLocalizations.of(tester.element(navigation));
 
-        final labels = [l10n.home, l10n.puzzle, l10n.leaderboard, l10n.profile];
+        final labels = [l10n.home, l10n.puzzle, l10n.leaderboard, l10n.navigationMore];
 
         for (var index = 0; index < labels.length; index++) {
           final destination = find.descendant(

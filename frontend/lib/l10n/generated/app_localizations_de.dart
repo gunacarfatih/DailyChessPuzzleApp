@@ -2320,4 +2320,874 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get apiEmailVerificationRequired =>
       'Bestätigen Sie Ihre E-Mail-Adresse, um fortzufahren.';
+
+  @override
+  String get rushTitle => 'Puzzle Rush';
+
+  @override
+  String get rushDashboard => 'Rush-Übersicht';
+
+  @override
+  String get rushDescription =>
+      'Löse vor Ablauf der Zeit möglichst viele Aufgaben.';
+
+  @override
+  String get rushStart => 'Starten';
+
+  @override
+  String get rushMistakes => 'Fehler';
+
+  @override
+  String get rushSolved => 'Aufgabe gelöst!';
+
+  @override
+  String get rushWaitingResult => 'Serverergebnis wird erwartet...';
+
+  @override
+  String get rushRetryMove => 'Zug erneut senden';
+
+  @override
+  String get rushRecoverSession => 'Sitzung wiederherstellen';
+
+  @override
+  String get rushRecoverPrevious => 'Vorherige Sitzung wiederherstellen';
+
+  @override
+  String get rushTimeExpired => 'Zeit abgelaufen!';
+
+  @override
+  String get rushMistakeLimit => 'Fehlerlimit erreicht';
+
+  @override
+  String get rushPoolExhausted => 'Alle verfügbaren Aufgaben abgeschlossen';
+
+  @override
+  String get rushAbandoned => 'Sitzung abgebrochen';
+
+  @override
+  String get rushFinalScore => 'Endpunktzahl';
+
+  @override
+  String get rushPlayAgain => 'Erneut spielen';
+
+  @override
+  String get rushRankings => 'Ranglisten';
+
+  @override
+  String get rushHistory => 'Verlauf';
+
+  @override
+  String get rushLoadFailed => 'Rush-Daten konnten nicht geladen werden.';
+
+  @override
+  String get rushNoStatistics => 'Keine Statistiken verfügbar.';
+
+  @override
+  String get rushGamesPlayed => 'Gespielte Partien';
+
+  @override
+  String get rushBestScore => 'Bestpunktzahl';
+
+  @override
+  String get rushSolvedPuzzles => 'Gelöste Aufgaben';
+
+  @override
+  String get rushWrongMoves => 'Falsche Züge';
+
+  @override
+  String get rushAverageScore => 'Durchschnittspunktzahl';
+
+  @override
+  String get rushNoHistory => 'Keine abgeschlossenen Rush-Partien.';
+
+  @override
+  String get rushOpenFailed => 'Puzzle Rush konnte nicht geöffnet werden.';
+
+  @override
+  String rushMinutes(int count) {
+    return '$count Min.';
+  }
+
+  @override
+  String rushPageNumber(int page) {
+    return 'Seite $page';
+  }
+
+  @override
+  String rushMistakeValue(int count) {
+    return 'Fehler: $count';
+  }
+
+  @override
+  String rushScoreValue(int score) {
+    return 'Punkte: $score';
+  }
+
+  @override
+  String get gameModes => 'Spielmodi';
+
+  @override
+  String get practiceDescription => 'Löse Schachaufgaben ohne Zeitlimit.';
+
+  @override
+  String get practiceTitle => 'Schachtraining';
+
+  @override
+  String get gameModeOpenFailed => 'Spielmodus konnte nicht geöffnet werden.';
+
+  @override
+  String get practiceStatistics => 'Trainingsstatistik';
+
+  @override
+  String get practiceImprove => 'Verbessere deine Schachfähigkeiten';
+
+  @override
+  String get practiceDifficulty => 'Schwierigkeit';
+
+  @override
+  String get practiceAny => 'Beliebig';
+
+  @override
+  String get practiceBeginner => 'Anfänger';
+
+  @override
+  String get practiceEasy => 'Leicht';
+
+  @override
+  String get practiceIntermediate => 'Mittel';
+
+  @override
+  String get practiceHard => 'Schwer';
+
+  @override
+  String get practiceExpert => 'Experte';
+
+  @override
+  String get practiceMaster => 'Meister';
+
+  @override
+  String get practiceStart => 'Training starten';
+
+  @override
+  String get practiceSolved => 'Gelöst';
+
+  @override
+  String get practiceMistakes => 'Fehler';
+
+  @override
+  String get practiceHints => 'Hinweise';
+
+  @override
+  String get practiceWrongMove => 'Falscher Zug';
+
+  @override
+  String get practicePuzzleSolved => 'Aufgabe gelöst!';
+
+  @override
+  String get practicePuzzleSkipped => 'Aufgabe übersprungen';
+
+  @override
+  String get practiceHint => 'Hinweis';
+
+  @override
+  String get practiceSolution => 'Lösung';
+
+  @override
+  String get practiceSkip => 'Überspringen';
+
+  @override
+  String get practiceShowSolution => 'Lösung anzeigen';
+
+  @override
+  String get practiceNextPuzzle => 'Nächste Aufgabe';
+
+  @override
+  String get practiceFinish => 'Training beenden';
+
+  @override
+  String get practiceCancel => 'Abbrechen';
+
+  @override
+  String get practiceConfirm => 'Bestätigen';
+
+  @override
+  String get practiceSkipQuestion => 'Aufgabe überspringen?';
+
+  @override
+  String get practiceSkipMessage =>
+      'Diese Aufgabe wird als übersprungen markiert.';
+
+  @override
+  String get practiceRevealQuestion => 'Lösung anzeigen?';
+
+  @override
+  String get practiceRevealMessage =>
+      'Die Aufgabe wird als aufgedeckt markiert.';
+
+  @override
+  String get practiceFinishQuestion => 'Training beenden?';
+
+  @override
+  String get practiceFinishMessage => 'Deine aktuelle Trainingseinheit endet.';
+
+  @override
+  String get practiceRequestFailed => 'Anfrage fehlgeschlagen.';
+
+  @override
+  String get practiceRecover => 'Sitzung wiederherstellen';
+
+  @override
+  String get practiceChangePreferences => 'Einstellungen ändern';
+
+  @override
+  String get practiceCompleted => 'Training abgeschlossen';
+
+  @override
+  String get practiceTotalAttempts => 'Versuche insgesamt';
+
+  @override
+  String get practicePerfectPuzzles => 'Perfekte Lösungen';
+
+  @override
+  String get practiceSkippedPuzzles => 'Übersprungene Aufgaben';
+
+  @override
+  String get practiceRevealedSolutions => 'Angezeigte Lösungen';
+
+  @override
+  String get practiceCorrectMoves => 'Richtige Züge';
+
+  @override
+  String get practiceAgain => 'Erneut trainieren';
+
+  @override
+  String get practiceSignIn => 'Melde dich an, um deine Statistik zu sehen.';
+
+  @override
+  String get practiceOverview => 'Übersicht';
+
+  @override
+  String get practiceThemes => 'Themen';
+
+  @override
+  String get practiceHistory => 'Verlauf';
+
+  @override
+  String get practiceLoadFailed =>
+      'Trainingsdaten konnten nicht geladen werden.';
+
+  @override
+  String get practiceNoStats => 'Keine Statistik verfügbar.';
+
+  @override
+  String get practiceSolvedPuzzles => 'Gelöste Aufgaben';
+
+  @override
+  String get practiceWrongMoves => 'Falsche Züge';
+
+  @override
+  String get practiceHintsUsed => 'Verwendete Hinweise';
+
+  @override
+  String get practiceAverageTime => 'Durchschnittliche Lösungszeit';
+
+  @override
+  String get practiceTotalTime => 'Gesamte Trainingszeit';
+
+  @override
+  String get practiceAccuracy => 'Genauigkeit';
+
+  @override
+  String get practiceSolveRate => 'Lösungsquote';
+
+  @override
+  String get practiceNoThemeStats => 'Keine Themenstatistik verfügbar.';
+
+  @override
+  String get practiceStrongest => 'Stärkste Themen';
+
+  @override
+  String get practiceWeakest => 'Verbesserungswürdige Themen';
+
+  @override
+  String get practiceMorePuzzles => 'Löse mehr Aufgaben für weitere Analysen.';
+
+  @override
+  String get practiceMinimumAttempts => 'Mindestversuche pro Thema';
+
+  @override
+  String get practiceAllThemeStats => 'Alle Themenstatistiken';
+
+  @override
+  String get practiceAttempts => 'Versuche';
+
+  @override
+  String get practicePerfect => 'Perfekt';
+
+  @override
+  String get practiceAll => 'Alle';
+
+  @override
+  String get practiceSkipped => 'Übersprungen';
+
+  @override
+  String get practiceRevealed => 'Lösung angezeigt';
+
+  @override
+  String get practiceNoHistory => 'Noch kein Trainingsverlauf.';
+
+  @override
+  String get practicePreviousPage => 'Vorherige Seite';
+
+  @override
+  String get practiceNextPage => 'Nächste Seite';
+
+  @override
+  String get practicePage => 'Seite';
+
+  @override
+  String get practiceRating => 'Wertung';
+
+  @override
+  String get practicePuzzleThemes => 'Aufgabenthemen';
+
+  @override
+  String get practiceAllThemes => 'Alle Themen';
+
+  @override
+  String get practiceClearSelection => 'Auswahl löschen';
+
+  @override
+  String get practiceThemesFailed =>
+      'Aufgabenthemen konnten nicht geladen werden.';
+
+  @override
+  String get practiceSearchThemes => 'Themen suchen';
+
+  @override
+  String get practiceNoThemes => 'Keine Themen gefunden.';
+
+  @override
+  String get practiceRefresh => 'Aktualisieren';
+
+  @override
+  String get practiceRetry => 'Erneut versuchen';
+
+  @override
+  String get socialFriends => 'Freunde';
+
+  @override
+  String get socialFindFriends => 'Freunde finden';
+
+  @override
+  String get socialRequests => 'Anfragen';
+
+  @override
+  String get socialRankings => 'Rangliste';
+
+  @override
+  String get socialSettings => 'Soziale Einstellungen';
+
+  @override
+  String get socialBlockedUsers => 'Blockierte Nutzer';
+
+  @override
+  String get socialPrivacy => 'Privatsphäre';
+
+  @override
+  String get socialSignInRequired =>
+      'Melde dich an, um soziale Funktionen zu nutzen.';
+
+  @override
+  String get socialSessionChanged =>
+      'Sitzung geändert. Bitte öffne die Seite erneut.';
+
+  @override
+  String get socialUnblockQuestion => 'Benutzer entsperren?';
+
+  @override
+  String get socialUnblock => 'Entsperren';
+
+  @override
+  String get socialUnblocked => 'Benutzer entsperrt.';
+
+  @override
+  String get socialUnblockFailed => 'Benutzer konnte nicht entsperrt werden.';
+
+  @override
+  String get socialRefresh => 'Aktualisieren';
+
+  @override
+  String get socialNoBlockedUsers => 'Keine blockierten Benutzer.';
+
+  @override
+  String get socialBlockedLoadFailed =>
+      'Blockierte Benutzer konnten nicht geladen werden.';
+
+  @override
+  String get socialLoadMore => 'Mehr laden';
+
+  @override
+  String socialBlockedOn(String date) {
+    return 'Blockiert am $date';
+  }
+
+  @override
+  String get socialDailyPuzzle => 'Tagesrätsel';
+
+  @override
+  String get socialPuzzleRush => 'Puzzle Rush';
+
+  @override
+  String get socialThreeMinutes => '3 Min.';
+
+  @override
+  String get socialFiveMinutes => '5 Min.';
+
+  @override
+  String get socialPeriod => 'Zeitraum';
+
+  @override
+  String get socialDaily => 'Täglich';
+
+  @override
+  String get socialWeekly => 'Wöchentlich';
+
+  @override
+  String get socialMonthly => 'Monatlich';
+
+  @override
+  String get socialAllTime => 'Gesamt';
+
+  @override
+  String socialSolvedCount(int count) {
+    return '$count gelöst';
+  }
+
+  @override
+  String get socialRankingsLoadFailed =>
+      'Rangliste konnte nicht geladen werden.';
+
+  @override
+  String get socialNoRankings => 'Keine Ranglistendaten.';
+
+  @override
+  String get socialNoFriends => 'Du hast noch keine Freunde.';
+
+  @override
+  String get socialFriendsLoadFailed => 'Freunde konnten nicht geladen werden.';
+
+  @override
+  String socialFriendsSince(String date) {
+    return 'Befreundet seit $date';
+  }
+
+  @override
+  String get socialOperationCompleted => 'Vorgang abgeschlossen.';
+
+  @override
+  String get socialOperationFailed =>
+      'Vorgang konnte nicht abgeschlossen werden.';
+
+  @override
+  String socialSentAt(String date) {
+    return 'Gesendet: $date';
+  }
+
+  @override
+  String socialExpiresAt(String date) {
+    return 'Läuft ab: $date';
+  }
+
+  @override
+  String get socialAccept => 'Annehmen';
+
+  @override
+  String get socialReject => 'Ablehnen';
+
+  @override
+  String get socialRejectQuestion => 'Anfrage ablehnen?';
+
+  @override
+  String get socialCancelRequestQuestion => 'Anfrage abbrechen?';
+
+  @override
+  String get socialCancelRequest => 'Anfrage abbrechen';
+
+  @override
+  String get socialIncoming => 'Eingehend';
+
+  @override
+  String get socialOutgoing => 'Ausgehend';
+
+  @override
+  String get socialRequestsLoadFailed =>
+      'Anfragen konnten nicht geladen werden.';
+
+  @override
+  String get socialNoIncoming => 'Keine eingehenden Anfragen.';
+
+  @override
+  String get socialNoOutgoing => 'Keine ausgehenden Anfragen.';
+
+  @override
+  String get socialSearchUsername => 'Benutzernamen suchen';
+
+  @override
+  String get socialClearSearch => 'Suche löschen';
+
+  @override
+  String get socialSearchFailed => 'Benutzersuche fehlgeschlagen.';
+
+  @override
+  String get socialSearchPrompt => 'Suche nach einem Benutzernamen.';
+
+  @override
+  String get socialNoUsers => 'Keine Benutzer gefunden.';
+
+  @override
+  String get socialEveryone => 'Alle';
+
+  @override
+  String get socialFriendsOnly => 'Nur Freunde';
+
+  @override
+  String get socialNobody => 'Niemand';
+
+  @override
+  String get socialPrivacySaved => 'Datenschutzeinstellungen gespeichert.';
+
+  @override
+  String get socialPrivacySaveFailed =>
+      'Datenschutzeinstellungen konnten nicht gespeichert werden.';
+
+  @override
+  String get socialPrivacyLoadFailed =>
+      'Datenschutzeinstellungen konnten nicht geladen werden.';
+
+  @override
+  String get socialPrivacyDescription =>
+      'Wähle, wer mit dir interagieren darf.';
+
+  @override
+  String get socialFriendRequests => 'Freundschaftsanfragen';
+
+  @override
+  String get socialMessages => 'Nachrichten';
+
+  @override
+  String get socialBattleInvitations => 'Duell-Einladungen';
+
+  @override
+  String get socialOnlineStatus => 'Online-Status';
+
+  @override
+  String get socialLastSeen => 'Zuletzt gesehen';
+
+  @override
+  String get socialSaveChanges => 'Änderungen speichern';
+
+  @override
+  String get socialDiscardChanges => 'Änderungen verwerfen';
+
+  @override
+  String get socialBlockQuestion => 'Benutzer blockieren?';
+
+  @override
+  String socialBlockDescription(String username) {
+    return '$username blockieren? Deine sozialen Interaktionen mit diesem Benutzer werden eingeschränkt.';
+  }
+
+  @override
+  String get socialBlock => 'Blockieren';
+
+  @override
+  String get socialReportSubmitted => 'Meldung gesendet.';
+
+  @override
+  String get socialNotFriends => 'Nicht befreundet';
+
+  @override
+  String get socialRequestSent => 'Anfrage gesendet';
+
+  @override
+  String get socialIncomingRequest => 'Eingehende Anfrage';
+
+  @override
+  String get socialBlocked => 'Blockiert';
+
+  @override
+  String get socialUnavailable => 'Nicht verfügbar';
+
+  @override
+  String get socialOffline => 'Offline';
+
+  @override
+  String get socialOnline => 'Online';
+
+  @override
+  String get socialInGame => 'Im Spiel';
+
+  @override
+  String get socialStatusUnavailable => 'Status nicht verfügbar';
+
+  @override
+  String get socialSendFriendRequest => 'Freundschaftsanfrage senden';
+
+  @override
+  String get socialAcceptRequest => 'Anfrage annehmen';
+
+  @override
+  String get socialRejectRequest => 'Anfrage ablehnen';
+
+  @override
+  String get socialRemoveFriendQuestion => 'Freund entfernen?';
+
+  @override
+  String get socialRemove => 'Entfernen';
+
+  @override
+  String get socialRemoveFriend => 'Freund entfernen';
+
+  @override
+  String get socialBlockUser => 'Benutzer blockieren';
+
+  @override
+  String get socialReportUser => 'Benutzer melden';
+
+  @override
+  String get socialHarassment => 'Belästigung';
+
+  @override
+  String get socialSpam => 'Spam';
+
+  @override
+  String get socialInappropriateContent => 'Unangemessene Inhalte';
+
+  @override
+  String get socialImpersonation => 'Identitätsmissbrauch';
+
+  @override
+  String get socialCheating => 'Betrug';
+
+  @override
+  String get socialOther => 'Sonstiges';
+
+  @override
+  String get socialReportCooldown =>
+      'Du hast diesen Benutzer kürzlich gemeldet.';
+
+  @override
+  String get socialReportFailed => 'Meldung konnte nicht gesendet werden.';
+
+  @override
+  String get socialReportReason => 'Meldegrund';
+
+  @override
+  String get socialDescriptionRequired => 'Beschreibung (erforderlich)';
+
+  @override
+  String get socialDescriptionOptional => 'Beschreibung (optional)';
+
+  @override
+  String get socialProvideDescription => 'Bitte gib eine Beschreibung ein.';
+
+  @override
+  String get socialDescriptionTooLong => 'Beschreibung ist zu lang.';
+
+  @override
+  String get socialSubmitReport => 'Meldung senden';
+
+  @override
+  String get messagingOperationFailedRetry =>
+      'Vorgang fehlgeschlagen. Bitte erneut versuchen.';
+
+  @override
+  String get messagingOperationFailed => 'Vorgang fehlgeschlagen';
+
+  @override
+  String get messagingCancel => 'Abbrechen';
+
+  @override
+  String get messagingConfirm => 'Bestätigen';
+
+  @override
+  String get messagingEditMessage => 'Nachricht bearbeiten';
+
+  @override
+  String get messagingSave => 'Speichern';
+
+  @override
+  String get messagingReportMessage => 'Nachricht melden';
+
+  @override
+  String get messagingHarassment => 'Belästigung';
+
+  @override
+  String get messagingSpam => 'Spam';
+
+  @override
+  String get messagingInappropriateContent => 'Unangemessener Inhalt';
+
+  @override
+  String get messagingThreat => 'Bedrohung';
+
+  @override
+  String get messagingOther => 'Sonstiges';
+
+  @override
+  String get messagingDescription => 'Beschreibung';
+
+  @override
+  String get messagingReport => 'Melden';
+
+  @override
+  String get messagingDeleteEveryoneQuestion => 'Für alle löschen?';
+
+  @override
+  String get messagingDeleteEveryoneDescription =>
+      'Diese Nachricht wird für beide Nutzer gelöscht.';
+
+  @override
+  String get messagingDeleteSelfQuestion => 'Für mich löschen?';
+
+  @override
+  String get messagingDeleteSelfDescription =>
+      'Diese Nachricht wird in deinem Chat ausgeblendet.';
+
+  @override
+  String get messagingReportSubmitted => 'Meldung gesendet';
+
+  @override
+  String get messagingClearQuestion => 'Chat leeren?';
+
+  @override
+  String get messagingClearDescription =>
+      'Dein bisheriger Nachrichtenverlauf wird ausgeblendet.';
+
+  @override
+  String get messagingRefresh => 'Aktualisieren';
+
+  @override
+  String get messagingMute => 'Stummschalten';
+
+  @override
+  String get messagingUnmute => 'Stummschaltung aufheben';
+
+  @override
+  String get messagingClearConversation => 'Chat leeren';
+
+  @override
+  String get messagingConversationLoadFailed =>
+      'Chat konnte nicht geladen werden. Erneut versuchen';
+
+  @override
+  String get messagingApprovalRequired =>
+      'Deine erste Nachricht muss möglicherweise bestätigt werden.';
+
+  @override
+  String get messagingDiscardQuestion => 'Ausstehende Nachricht verwerfen?';
+
+  @override
+  String get messagingDiscardDescription =>
+      'Weitere Sendeversuche werden beendet. Die Nachricht könnte den Server bereits erreicht haben.';
+
+  @override
+  String get messagingMessagesLoadFailed =>
+      'Nachrichten konnten nicht geladen werden. Erneut versuchen';
+
+  @override
+  String get messagingLoadOlder => 'Ältere Nachrichten laden';
+
+  @override
+  String get messagingNoMessagesYet => 'Noch keine Nachrichten';
+
+  @override
+  String get messagingRestorePending =>
+      'Ausstehende Nachrichten wiederherstellen';
+
+  @override
+  String get messagingSessionChanged => 'Sitzung geändert';
+
+  @override
+  String get messagingRequests => 'Nachrichtenanfragen';
+
+  @override
+  String get messagingNoConversations => 'Noch keine Chats';
+
+  @override
+  String get messagingConversation => 'Chat';
+
+  @override
+  String get messagingLoading => 'Wird geladen...';
+
+  @override
+  String get messagingLoadMore => 'Mehr laden';
+
+  @override
+  String get messagingIncoming => 'Eingehend';
+
+  @override
+  String get messagingOutgoing => 'Ausgehend';
+
+  @override
+  String get messagingRequestsLoadFailed =>
+      'Anfragen konnten nicht geladen werden. Erneut versuchen';
+
+  @override
+  String get messagingNoRequests => 'Keine Nachrichtenanfragen';
+
+  @override
+  String get messagingAccept => 'Annehmen';
+
+  @override
+  String get messagingReject => 'Ablehnen';
+
+  @override
+  String get messagingCancelRequest => 'Anfrage abbrechen';
+
+  @override
+  String get messagingUnavailableUser => 'Nutzer nicht verfügbar';
+
+  @override
+  String get messagingNoMessages => 'Keine Nachrichten';
+
+  @override
+  String get messagingMessageDeleted => 'Nachricht gelöscht';
+
+  @override
+  String get messagingSystemMessage => 'Systemnachricht';
+
+  @override
+  String get messagingDeleteEveryone => 'Für alle löschen';
+
+  @override
+  String get messagingDeleteSelf => 'Für mich löschen';
+
+  @override
+  String get messagingEdited => 'Bearbeitet';
+
+  @override
+  String get messagingWriteMessage => 'Nachricht schreiben';
+
+  @override
+  String get messagingSend => 'Senden';
+
+  @override
+  String get messagingSending => 'Wird gesendet...';
+
+  @override
+  String get messagingPendingDelivery => 'Zustellung ausstehend';
+
+  @override
+  String get messagingRetry => 'Erneut versuchen';
+
+  @override
+  String get messagingDiscard => 'Verwerfen';
+
+  @override
+  String get messagingTyping => 'Schreibt...';
+
+  @override
+  String get navigationMore => 'Mehr';
 }

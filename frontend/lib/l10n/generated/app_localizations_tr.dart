@@ -2178,4 +2178,863 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get apiEmailVerificationRequired =>
       'Devam etmek için e-posta adresinizi doğrulamanız gerekiyor.';
+
+  @override
+  String get rushTitle => 'Bulmaca Maratonu';
+
+  @override
+  String get rushDashboard => 'Maraton Paneli';
+
+  @override
+  String get rushDescription =>
+      'Süre dolmadan mümkün olduğunca çok bulmaca çöz.';
+
+  @override
+  String get rushStart => 'Başla';
+
+  @override
+  String get rushMistakes => 'Hatalar';
+
+  @override
+  String get rushSolved => 'Bulmaca çözüldü!';
+
+  @override
+  String get rushWaitingResult => 'Sunucu sonucu bekleniyor...';
+
+  @override
+  String get rushRetryMove => 'Hamleyi tekrar gönder';
+
+  @override
+  String get rushRecoverSession => 'Oturumu kurtar';
+
+  @override
+  String get rushRecoverPrevious => 'Önceki oturumu kurtar';
+
+  @override
+  String get rushTimeExpired => 'Süre doldu!';
+
+  @override
+  String get rushMistakeLimit => 'Hata sınırına ulaşıldı';
+
+  @override
+  String get rushPoolExhausted => 'Tüm mevcut bulmacalar tamamlandı';
+
+  @override
+  String get rushAbandoned => 'Oturum terk edildi';
+
+  @override
+  String get rushFinalScore => 'Son puan';
+
+  @override
+  String get rushPlayAgain => 'Tekrar oyna';
+
+  @override
+  String get rushRankings => 'Sıralamalar';
+
+  @override
+  String get rushHistory => 'Geçmiş';
+
+  @override
+  String get rushLoadFailed => 'Maraton verileri yüklenemedi.';
+
+  @override
+  String get rushNoStatistics => 'İstatistik bulunamadı.';
+
+  @override
+  String get rushGamesPlayed => 'Oynanan oyunlar';
+
+  @override
+  String get rushBestScore => 'En iyi puan';
+
+  @override
+  String get rushSolvedPuzzles => 'Çözülen bulmacalar';
+
+  @override
+  String get rushWrongMoves => 'Yanlış hamleler';
+
+  @override
+  String get rushAverageScore => 'Ortalama puan';
+
+  @override
+  String get rushNoHistory => 'Tamamlanmış maraton oyunu yok.';
+
+  @override
+  String get rushOpenFailed => 'Bulmaca Maratonu açılamadı.';
+
+  @override
+  String rushMinutes(int count) {
+    return '$count dk';
+  }
+
+  @override
+  String rushPageNumber(int page) {
+    return 'Sayfa $page';
+  }
+
+  @override
+  String rushMistakeValue(int count) {
+    return 'Hatalar: $count';
+  }
+
+  @override
+  String rushScoreValue(int score) {
+    return 'Puan: $score';
+  }
+
+  @override
+  String get gameModes => 'Oyun Modları';
+
+  @override
+  String get practiceDescription =>
+      'Süre sınırı olmadan satranç bulmacaları çöz.';
+
+  @override
+  String get practiceTitle => 'Antrenman';
+
+  @override
+  String get gameModeOpenFailed => 'Oyun modu açılamadı.';
+
+  @override
+  String get practiceStatistics => 'Antrenman istatistikleri';
+
+  @override
+  String get practiceImprove => 'Satranç becerilerini geliştir';
+
+  @override
+  String get practiceDifficulty => 'Zorluk';
+
+  @override
+  String get practiceAny => 'Fark etmez';
+
+  @override
+  String get practiceBeginner => 'Başlangıç';
+
+  @override
+  String get practiceEasy => 'Kolay';
+
+  @override
+  String get practiceIntermediate => 'Orta';
+
+  @override
+  String get practiceHard => 'Zor';
+
+  @override
+  String get practiceExpert => 'Uzman';
+
+  @override
+  String get practiceMaster => 'Usta';
+
+  @override
+  String get practiceStart => 'Antrenmana başla';
+
+  @override
+  String get practiceSolved => 'Çözüldü';
+
+  @override
+  String get practiceMistakes => 'Hatalar';
+
+  @override
+  String get practiceHints => 'İpuçları';
+
+  @override
+  String get practiceWrongMove => 'Yanlış hamle';
+
+  @override
+  String get practicePuzzleSolved => 'Bulmaca çözüldü!';
+
+  @override
+  String get practicePuzzleSkipped => 'Bulmaca atlandı';
+
+  @override
+  String get practiceHint => 'İpucu';
+
+  @override
+  String get practiceSolution => 'Çözüm';
+
+  @override
+  String get practiceSkip => 'Atla';
+
+  @override
+  String get practiceShowSolution => 'Çözümü göster';
+
+  @override
+  String get practiceNextPuzzle => 'Sonraki bulmaca';
+
+  @override
+  String get practiceFinish => 'Antrenmanı bitir';
+
+  @override
+  String get practiceCancel => 'İptal';
+
+  @override
+  String get practiceConfirm => 'Onayla';
+
+  @override
+  String get practiceSkipQuestion => 'Bulmaca atlansın mı?';
+
+  @override
+  String get practiceSkipMessage => 'Bu bulmaca atlandı olarak kaydedilecek.';
+
+  @override
+  String get practiceRevealQuestion => 'Çözüm gösterilsin mi?';
+
+  @override
+  String get practiceRevealMessage =>
+      'Bu bulmaca çözümü gösterilmiş olarak kaydedilecek.';
+
+  @override
+  String get practiceFinishQuestion => 'Antrenman bitirilsin mi?';
+
+  @override
+  String get practiceFinishMessage => 'Mevcut antrenman oturumun sona erecek.';
+
+  @override
+  String get practiceRequestFailed => 'İşlem tamamlanamadı.';
+
+  @override
+  String get practiceRecover => 'Oturumu kurtar';
+
+  @override
+  String get practiceChangePreferences => 'Tercihleri değiştir';
+
+  @override
+  String get practiceCompleted => 'Antrenman tamamlandı';
+
+  @override
+  String get practiceTotalAttempts => 'Toplam deneme';
+
+  @override
+  String get practicePerfectPuzzles => 'Kusursuz çözümler';
+
+  @override
+  String get practiceSkippedPuzzles => 'Atlanan bulmacalar';
+
+  @override
+  String get practiceRevealedSolutions => 'Gösterilen çözümler';
+
+  @override
+  String get practiceCorrectMoves => 'Doğru hamleler';
+
+  @override
+  String get practiceAgain => 'Tekrar antrenman yap';
+
+  @override
+  String get practiceSignIn => 'İstatistiklerini görmek için giriş yap.';
+
+  @override
+  String get practiceOverview => 'Genel bakış';
+
+  @override
+  String get practiceThemes => 'Temalar';
+
+  @override
+  String get practiceHistory => 'Geçmiş';
+
+  @override
+  String get practiceLoadFailed => 'Antrenman verileri yüklenemedi.';
+
+  @override
+  String get practiceNoStats => 'Henüz istatistik bulunmuyor.';
+
+  @override
+  String get practiceSolvedPuzzles => 'Çözülen bulmacalar';
+
+  @override
+  String get practiceWrongMoves => 'Yanlış hamleler';
+
+  @override
+  String get practiceHintsUsed => 'Kullanılan ipuçları';
+
+  @override
+  String get practiceAverageTime => 'Ortalama çözüm süresi';
+
+  @override
+  String get practiceTotalTime => 'Toplam antrenman süresi';
+
+  @override
+  String get practiceAccuracy => 'Doğruluk';
+
+  @override
+  String get practiceSolveRate => 'Çözüm oranı';
+
+  @override
+  String get practiceNoThemeStats => 'Tema istatistikleri bulunmuyor.';
+
+  @override
+  String get practiceStrongest => 'Güçlü olduğun temalar';
+
+  @override
+  String get practiceWeakest => 'Geliştirilmesi gereken temalar';
+
+  @override
+  String get practiceMorePuzzles =>
+      'Analizleri açmak için daha fazla bulmaca çöz.';
+
+  @override
+  String get practiceMinimumAttempts => 'Tema başına minimum deneme';
+
+  @override
+  String get practiceAllThemeStats => 'Tüm tema istatistikleri';
+
+  @override
+  String get practiceAttempts => 'Denemeler';
+
+  @override
+  String get practicePerfect => 'Kusursuz';
+
+  @override
+  String get practiceAll => 'Tümü';
+
+  @override
+  String get practiceSkipped => 'Atlandı';
+
+  @override
+  String get practiceRevealed => 'Çözüm gösterildi';
+
+  @override
+  String get practiceNoHistory => 'Henüz antrenman geçmişi yok.';
+
+  @override
+  String get practicePreviousPage => 'Önceki sayfa';
+
+  @override
+  String get practiceNextPage => 'Sonraki sayfa';
+
+  @override
+  String get practicePage => 'Sayfa';
+
+  @override
+  String get practiceRating => 'Zorluk puanı';
+
+  @override
+  String get practicePuzzleThemes => 'Bulmaca temaları';
+
+  @override
+  String get practiceAllThemes => 'Tüm temalar';
+
+  @override
+  String get practiceClearSelection => 'Seçimleri temizle';
+
+  @override
+  String get practiceThemesFailed => 'Bulmaca temaları yüklenemedi.';
+
+  @override
+  String get practiceSearchThemes => 'Tema ara';
+
+  @override
+  String get practiceNoThemes => 'Tema bulunamadı.';
+
+  @override
+  String get practiceRefresh => 'Yenile';
+
+  @override
+  String get practiceRetry => 'Tekrar dene';
+
+  @override
+  String get socialFriends => 'Arkadaşlar';
+
+  @override
+  String get socialFindFriends => 'Arkadaş bul';
+
+  @override
+  String get socialRequests => 'İstekler';
+
+  @override
+  String get socialRankings => 'Sıralama';
+
+  @override
+  String get socialSettings => 'Sosyal ayarlar';
+
+  @override
+  String get socialBlockedUsers => 'Engellenen kullanıcılar';
+
+  @override
+  String get socialPrivacy => 'Sosyal gizlilik';
+
+  @override
+  String get socialSignInRequired =>
+      'Sosyal özellikleri kullanmak için giriş yapın.';
+
+  @override
+  String get socialSessionChanged =>
+      'Oturum değişti. Lütfen ekranı yeniden açın.';
+
+  @override
+  String get socialUnblockQuestion => 'Kullanıcının engeli kaldırılsın mı?';
+
+  @override
+  String get socialUnblock => 'Engeli kaldır';
+
+  @override
+  String get socialUnblocked => 'Kullanıcının engeli kaldırıldı.';
+
+  @override
+  String get socialUnblockFailed => 'Kullanıcının engeli kaldırılamadı.';
+
+  @override
+  String get socialRefresh => 'Yenile';
+
+  @override
+  String get socialNoBlockedUsers => 'Engellenen kullanıcı yok.';
+
+  @override
+  String get socialBlockedLoadFailed => 'Engellenen kullanıcılar yüklenemedi.';
+
+  @override
+  String get socialLoadMore => 'Daha fazla yükle';
+
+  @override
+  String socialBlockedOn(String date) {
+    return 'Engellenme tarihi: $date';
+  }
+
+  @override
+  String get socialDailyPuzzle => 'Günlük Bulmaca';
+
+  @override
+  String get socialPuzzleRush => 'Puzzle Rush';
+
+  @override
+  String get socialThreeMinutes => '3 dk';
+
+  @override
+  String get socialFiveMinutes => '5 dk';
+
+  @override
+  String get socialPeriod => 'Dönem';
+
+  @override
+  String get socialDaily => 'Günlük';
+
+  @override
+  String get socialWeekly => 'Haftalık';
+
+  @override
+  String get socialMonthly => 'Aylık';
+
+  @override
+  String get socialAllTime => 'Tüm zamanlar';
+
+  @override
+  String socialSolvedCount(int count) {
+    return '$count çözüldü';
+  }
+
+  @override
+  String get socialRankingsLoadFailed => 'Sıralama yüklenemedi.';
+
+  @override
+  String get socialNoRankings => 'Sıralama verisi yok.';
+
+  @override
+  String get socialNoFriends => 'Henüz arkadaşın yok.';
+
+  @override
+  String get socialFriendsLoadFailed => 'Arkadaşlar yüklenemedi.';
+
+  @override
+  String socialFriendsSince(String date) {
+    return 'Arkadaşlık başlangıcı: $date';
+  }
+
+  @override
+  String get socialOperationCompleted => 'İşlem tamamlandı.';
+
+  @override
+  String get socialOperationFailed => 'İşlem tamamlanamadı.';
+
+  @override
+  String socialSentAt(String date) {
+    return 'Gönderildi: $date';
+  }
+
+  @override
+  String socialExpiresAt(String date) {
+    return 'Son geçerlilik: $date';
+  }
+
+  @override
+  String get socialAccept => 'Kabul et';
+
+  @override
+  String get socialReject => 'Reddet';
+
+  @override
+  String get socialRejectQuestion => 'İstek reddedilsin mi?';
+
+  @override
+  String get socialCancelRequestQuestion => 'İstek iptal edilsin mi?';
+
+  @override
+  String get socialCancelRequest => 'İsteği iptal et';
+
+  @override
+  String get socialIncoming => 'Gelen';
+
+  @override
+  String get socialOutgoing => 'Giden';
+
+  @override
+  String get socialRequestsLoadFailed => 'İstekler yüklenemedi.';
+
+  @override
+  String get socialNoIncoming => 'Gelen istek yok.';
+
+  @override
+  String get socialNoOutgoing => 'Giden istek yok.';
+
+  @override
+  String get socialSearchUsername => 'Kullanıcı adı ara';
+
+  @override
+  String get socialClearSearch => 'Aramayı temizle';
+
+  @override
+  String get socialSearchFailed => 'Kullanıcı araması yapılamadı.';
+
+  @override
+  String get socialSearchPrompt => 'Bir kullanıcı adı ara.';
+
+  @override
+  String get socialNoUsers => 'Kullanıcı bulunamadı.';
+
+  @override
+  String get socialEveryone => 'Herkes';
+
+  @override
+  String get socialFriendsOnly => 'Sadece arkadaşlar';
+
+  @override
+  String get socialNobody => 'Hiç kimse';
+
+  @override
+  String get socialPrivacySaved => 'Gizlilik ayarları kaydedildi.';
+
+  @override
+  String get socialPrivacySaveFailed => 'Gizlilik ayarları kaydedilemedi.';
+
+  @override
+  String get socialPrivacyLoadFailed => 'Gizlilik ayarları yüklenemedi.';
+
+  @override
+  String get socialPrivacyDescription =>
+      'Seninle kimlerin etkileşim kurabileceğini seç.';
+
+  @override
+  String get socialFriendRequests => 'Arkadaşlık istekleri';
+
+  @override
+  String get socialMessages => 'Mesajlar';
+
+  @override
+  String get socialBattleInvitations => 'Düello davetleri';
+
+  @override
+  String get socialOnlineStatus => 'Çevrim içi durum';
+
+  @override
+  String get socialLastSeen => 'Son görülme';
+
+  @override
+  String get socialSaveChanges => 'Değişiklikleri kaydet';
+
+  @override
+  String get socialDiscardChanges => 'Değişiklikleri iptal et';
+
+  @override
+  String get socialBlockQuestion => 'Kullanıcı engellensin mi?';
+
+  @override
+  String socialBlockDescription(String username) {
+    return '$username engellensin mi? Bu kullanıcıyla sosyal etkileşimlerin kısıtlanacak.';
+  }
+
+  @override
+  String get socialBlock => 'Engelle';
+
+  @override
+  String get socialReportSubmitted => 'Şikâyet gönderildi.';
+
+  @override
+  String get socialNotFriends => 'Arkadaş değil';
+
+  @override
+  String get socialRequestSent => 'İstek gönderildi';
+
+  @override
+  String get socialIncomingRequest => 'Gelen istek';
+
+  @override
+  String get socialBlocked => 'Engellendi';
+
+  @override
+  String get socialUnavailable => 'Kullanılamıyor';
+
+  @override
+  String get socialOffline => 'Çevrim dışı';
+
+  @override
+  String get socialOnline => 'Çevrim içi';
+
+  @override
+  String get socialInGame => 'Oyunda';
+
+  @override
+  String get socialStatusUnavailable =>
+      'Durum bilgisi gizli veya kullanılamıyor';
+
+  @override
+  String get socialSendFriendRequest => 'Arkadaşlık isteği gönder';
+
+  @override
+  String get socialAcceptRequest => 'İsteği kabul et';
+
+  @override
+  String get socialRejectRequest => 'İsteği reddet';
+
+  @override
+  String get socialRemoveFriendQuestion => 'Arkadaşlıktan çıkarılsın mı?';
+
+  @override
+  String get socialRemove => 'Kaldır';
+
+  @override
+  String get socialRemoveFriend => 'Arkadaşlıktan çıkar';
+
+  @override
+  String get socialBlockUser => 'Kullanıcıyı engelle';
+
+  @override
+  String get socialReportUser => 'Kullanıcıyı şikâyet et';
+
+  @override
+  String get socialHarassment => 'Taciz';
+
+  @override
+  String get socialSpam => 'Spam';
+
+  @override
+  String get socialInappropriateContent => 'Uygunsuz içerik';
+
+  @override
+  String get socialImpersonation => 'Kimliğe bürünme';
+
+  @override
+  String get socialCheating => 'Hile';
+
+  @override
+  String get socialOther => 'Diğer';
+
+  @override
+  String get socialReportCooldown =>
+      'Bu kullanıcıyı yakın zamanda şikâyet ettin.';
+
+  @override
+  String get socialReportFailed => 'Şikâyet gönderilemedi.';
+
+  @override
+  String get socialReportReason => 'Şikâyet nedeni';
+
+  @override
+  String get socialDescriptionRequired => 'Açıklama (zorunlu)';
+
+  @override
+  String get socialDescriptionOptional => 'Açıklama (isteğe bağlı)';
+
+  @override
+  String get socialProvideDescription => 'Lütfen bir açıklama gir.';
+
+  @override
+  String get socialDescriptionTooLong => 'Açıklama çok uzun.';
+
+  @override
+  String get socialSubmitReport => 'Şikâyeti gönder';
+
+  @override
+  String get messagingOperationFailedRetry =>
+      'İşlem başarısız. Lütfen tekrar deneyin.';
+
+  @override
+  String get messagingOperationFailed => 'İşlem başarısız';
+
+  @override
+  String get messagingCancel => 'İptal';
+
+  @override
+  String get messagingConfirm => 'Onayla';
+
+  @override
+  String get messagingEditMessage => 'Mesajı düzenle';
+
+  @override
+  String get messagingSave => 'Kaydet';
+
+  @override
+  String get messagingReportMessage => 'Mesajı bildir';
+
+  @override
+  String get messagingHarassment => 'Taciz';
+
+  @override
+  String get messagingSpam => 'Spam';
+
+  @override
+  String get messagingInappropriateContent => 'Uygunsuz içerik';
+
+  @override
+  String get messagingThreat => 'Tehdit';
+
+  @override
+  String get messagingOther => 'Diğer';
+
+  @override
+  String get messagingDescription => 'Açıklama';
+
+  @override
+  String get messagingReport => 'Bildir';
+
+  @override
+  String get messagingDeleteEveryoneQuestion => 'Herkes için silinsin mi?';
+
+  @override
+  String get messagingDeleteEveryoneDescription =>
+      'Bu mesaj her iki kullanıcı için silinecek.';
+
+  @override
+  String get messagingDeleteSelfQuestion => 'Benim için silinsin mi?';
+
+  @override
+  String get messagingDeleteSelfDescription =>
+      'Bu mesaj sohbetinizden gizlenecek.';
+
+  @override
+  String get messagingReportSubmitted => 'Bildirim gönderildi';
+
+  @override
+  String get messagingClearQuestion => 'Sohbet temizlensin mi?';
+
+  @override
+  String get messagingClearDescription => 'Mevcut mesaj geçmişiniz gizlenecek.';
+
+  @override
+  String get messagingRefresh => 'Yenile';
+
+  @override
+  String get messagingMute => 'Sessize al';
+
+  @override
+  String get messagingUnmute => 'Sesi aç';
+
+  @override
+  String get messagingClearConversation => 'Sohbeti temizle';
+
+  @override
+  String get messagingConversationLoadFailed =>
+      'Sohbet yüklenemedi. Tekrar dene';
+
+  @override
+  String get messagingApprovalRequired => 'İlk mesajınız onay gerektirebilir.';
+
+  @override
+  String get messagingDiscardQuestion => 'Bekleyen mesajdan vazgeçilsin mi?';
+
+  @override
+  String get messagingDiscardDescription =>
+      'Mesajın yeniden gönderilmesi durdurulur. Mesaj sunucuya ulaşmış olabilir.';
+
+  @override
+  String get messagingMessagesLoadFailed => 'Mesajlar yüklenemedi. Tekrar dene';
+
+  @override
+  String get messagingLoadOlder => 'Eski mesajları yükle';
+
+  @override
+  String get messagingNoMessagesYet => 'Henüz mesaj yok';
+
+  @override
+  String get messagingRestorePending => 'Bekleyen mesajları geri yükle';
+
+  @override
+  String get messagingSessionChanged => 'Oturum değişti';
+
+  @override
+  String get messagingRequests => 'Mesaj istekleri';
+
+  @override
+  String get messagingNoConversations => 'Henüz sohbet yok';
+
+  @override
+  String get messagingConversation => 'Sohbet';
+
+  @override
+  String get messagingLoading => 'Yükleniyor...';
+
+  @override
+  String get messagingLoadMore => 'Daha fazla yükle';
+
+  @override
+  String get messagingIncoming => 'Gelen';
+
+  @override
+  String get messagingOutgoing => 'Giden';
+
+  @override
+  String get messagingRequestsLoadFailed => 'İstekler yüklenemedi. Tekrar dene';
+
+  @override
+  String get messagingNoRequests => 'Mesaj isteği yok';
+
+  @override
+  String get messagingAccept => 'Kabul et';
+
+  @override
+  String get messagingReject => 'Reddet';
+
+  @override
+  String get messagingCancelRequest => 'İsteği iptal et';
+
+  @override
+  String get messagingUnavailableUser => 'Kullanıcı mevcut değil';
+
+  @override
+  String get messagingNoMessages => 'Mesaj yok';
+
+  @override
+  String get messagingMessageDeleted => 'Mesaj silindi';
+
+  @override
+  String get messagingSystemMessage => 'Sistem mesajı';
+
+  @override
+  String get messagingDeleteEveryone => 'Herkes için sil';
+
+  @override
+  String get messagingDeleteSelf => 'Benim için sil';
+
+  @override
+  String get messagingEdited => 'Düzenlendi';
+
+  @override
+  String get messagingWriteMessage => 'Bir mesaj yaz';
+
+  @override
+  String get messagingSend => 'Gönder';
+
+  @override
+  String get messagingSending => 'Gönderiliyor...';
+
+  @override
+  String get messagingPendingDelivery => 'Gönderim bekleniyor';
+
+  @override
+  String get messagingRetry => 'Tekrar dene';
+
+  @override
+  String get messagingDiscard => 'Vazgeç';
+
+  @override
+  String get messagingTyping => 'Yazıyor...';
+
+  @override
+  String get navigationMore => 'Diğer';
 }

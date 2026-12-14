@@ -2272,4 +2272,858 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get apiEmailVerificationRequired =>
       'You must verify your email address before continuing.';
+
+  @override
+  String get rushTitle => 'Puzzle Rush';
+
+  @override
+  String get rushDashboard => 'Rush Dashboard';
+
+  @override
+  String get rushDescription =>
+      'Solve as many puzzles as possible before time runs out.';
+
+  @override
+  String get rushStart => 'Start';
+
+  @override
+  String get rushMistakes => 'Mistakes';
+
+  @override
+  String get rushSolved => 'Puzzle solved!';
+
+  @override
+  String get rushWaitingResult => 'Waiting for server result...';
+
+  @override
+  String get rushRetryMove => 'Retry move';
+
+  @override
+  String get rushRecoverSession => 'Recover session';
+
+  @override
+  String get rushRecoverPrevious => 'Recover previous session';
+
+  @override
+  String get rushTimeExpired => 'Time is up!';
+
+  @override
+  String get rushMistakeLimit => 'Mistake limit reached';
+
+  @override
+  String get rushPoolExhausted => 'All available puzzles completed';
+
+  @override
+  String get rushAbandoned => 'Session abandoned';
+
+  @override
+  String get rushFinalScore => 'Final score';
+
+  @override
+  String get rushPlayAgain => 'Play again';
+
+  @override
+  String get rushRankings => 'Rankings';
+
+  @override
+  String get rushHistory => 'History';
+
+  @override
+  String get rushLoadFailed => 'Unable to load Rush data.';
+
+  @override
+  String get rushNoStatistics => 'No statistics available.';
+
+  @override
+  String get rushGamesPlayed => 'Games played';
+
+  @override
+  String get rushBestScore => 'Best score';
+
+  @override
+  String get rushSolvedPuzzles => 'Solved puzzles';
+
+  @override
+  String get rushWrongMoves => 'Wrong moves';
+
+  @override
+  String get rushAverageScore => 'Average score';
+
+  @override
+  String get rushNoHistory => 'No completed Rush games.';
+
+  @override
+  String get rushOpenFailed => 'Unable to open Puzzle Rush.';
+
+  @override
+  String rushMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String rushPageNumber(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String rushMistakeValue(int count) {
+    return 'Mistakes: $count';
+  }
+
+  @override
+  String rushScoreValue(int score) {
+    return 'Score: $score';
+  }
+
+  @override
+  String get gameModes => 'Game modes';
+
+  @override
+  String get practiceDescription =>
+      'Practice chess puzzles without a time limit.';
+
+  @override
+  String get practiceTitle => 'Puzzle Practice';
+
+  @override
+  String get gameModeOpenFailed => 'Unable to open game mode.';
+
+  @override
+  String get practiceStatistics => 'Practice statistics';
+
+  @override
+  String get practiceImprove => 'Improve your chess skills';
+
+  @override
+  String get practiceDifficulty => 'Difficulty';
+
+  @override
+  String get practiceAny => 'Any';
+
+  @override
+  String get practiceBeginner => 'Beginner';
+
+  @override
+  String get practiceEasy => 'Easy';
+
+  @override
+  String get practiceIntermediate => 'Intermediate';
+
+  @override
+  String get practiceHard => 'Hard';
+
+  @override
+  String get practiceExpert => 'Expert';
+
+  @override
+  String get practiceMaster => 'Master';
+
+  @override
+  String get practiceStart => 'Start practice';
+
+  @override
+  String get practiceSolved => 'Solved';
+
+  @override
+  String get practiceMistakes => 'Mistakes';
+
+  @override
+  String get practiceHints => 'Hints';
+
+  @override
+  String get practiceWrongMove => 'Wrong move';
+
+  @override
+  String get practicePuzzleSolved => 'Puzzle solved!';
+
+  @override
+  String get practicePuzzleSkipped => 'Puzzle skipped';
+
+  @override
+  String get practiceHint => 'Hint';
+
+  @override
+  String get practiceSolution => 'Solution';
+
+  @override
+  String get practiceSkip => 'Skip';
+
+  @override
+  String get practiceShowSolution => 'Show solution';
+
+  @override
+  String get practiceNextPuzzle => 'Next puzzle';
+
+  @override
+  String get practiceFinish => 'Finish practice';
+
+  @override
+  String get practiceCancel => 'Cancel';
+
+  @override
+  String get practiceConfirm => 'Confirm';
+
+  @override
+  String get practiceSkipQuestion => 'Skip puzzle?';
+
+  @override
+  String get practiceSkipMessage => 'This puzzle will be marked as skipped.';
+
+  @override
+  String get practiceRevealQuestion => 'Reveal solution?';
+
+  @override
+  String get practiceRevealMessage => 'This puzzle will be marked as revealed.';
+
+  @override
+  String get practiceFinishQuestion => 'Finish practice?';
+
+  @override
+  String get practiceFinishMessage => 'Your current practice session will end.';
+
+  @override
+  String get practiceRequestFailed => 'Unable to complete the request.';
+
+  @override
+  String get practiceRecover => 'Recover session';
+
+  @override
+  String get practiceChangePreferences => 'Change preferences';
+
+  @override
+  String get practiceCompleted => 'Practice completed';
+
+  @override
+  String get practiceTotalAttempts => 'Total attempts';
+
+  @override
+  String get practicePerfectPuzzles => 'Perfect puzzles';
+
+  @override
+  String get practiceSkippedPuzzles => 'Skipped puzzles';
+
+  @override
+  String get practiceRevealedSolutions => 'Revealed solutions';
+
+  @override
+  String get practiceCorrectMoves => 'Correct moves';
+
+  @override
+  String get practiceAgain => 'Practice again';
+
+  @override
+  String get practiceSignIn => 'Sign in to view your statistics.';
+
+  @override
+  String get practiceOverview => 'Overview';
+
+  @override
+  String get practiceThemes => 'Themes';
+
+  @override
+  String get practiceHistory => 'History';
+
+  @override
+  String get practiceLoadFailed => 'Unable to load practice data.';
+
+  @override
+  String get practiceNoStats => 'No statistics available.';
+
+  @override
+  String get practiceSolvedPuzzles => 'Solved puzzles';
+
+  @override
+  String get practiceWrongMoves => 'Wrong moves';
+
+  @override
+  String get practiceHintsUsed => 'Hints used';
+
+  @override
+  String get practiceAverageTime => 'Average solve time';
+
+  @override
+  String get practiceTotalTime => 'Total practice time';
+
+  @override
+  String get practiceAccuracy => 'Accuracy';
+
+  @override
+  String get practiceSolveRate => 'Solve rate';
+
+  @override
+  String get practiceNoThemeStats => 'No theme statistics available.';
+
+  @override
+  String get practiceStrongest => 'Strongest themes';
+
+  @override
+  String get practiceWeakest => 'Themes to improve';
+
+  @override
+  String get practiceMorePuzzles => 'Complete more puzzles to unlock insights.';
+
+  @override
+  String get practiceMinimumAttempts => 'Minimum attempts per theme';
+
+  @override
+  String get practiceAllThemeStats => 'All theme statistics';
+
+  @override
+  String get practiceAttempts => 'Attempts';
+
+  @override
+  String get practicePerfect => 'Perfect';
+
+  @override
+  String get practiceAll => 'All';
+
+  @override
+  String get practiceSkipped => 'Skipped';
+
+  @override
+  String get practiceRevealed => 'Solution revealed';
+
+  @override
+  String get practiceNoHistory => 'No practice history yet.';
+
+  @override
+  String get practicePreviousPage => 'Previous page';
+
+  @override
+  String get practiceNextPage => 'Next page';
+
+  @override
+  String get practicePage => 'Page';
+
+  @override
+  String get practiceRating => 'Rating';
+
+  @override
+  String get practicePuzzleThemes => 'Puzzle themes';
+
+  @override
+  String get practiceAllThemes => 'All themes';
+
+  @override
+  String get practiceClearSelection => 'Clear selection';
+
+  @override
+  String get practiceThemesFailed => 'Unable to load puzzle themes.';
+
+  @override
+  String get practiceSearchThemes => 'Search themes';
+
+  @override
+  String get practiceNoThemes => 'No themes found.';
+
+  @override
+  String get practiceRefresh => 'Refresh';
+
+  @override
+  String get practiceRetry => 'Retry';
+
+  @override
+  String get socialFriends => 'Friends';
+
+  @override
+  String get socialFindFriends => 'Find friends';
+
+  @override
+  String get socialRequests => 'Requests';
+
+  @override
+  String get socialRankings => 'Rankings';
+
+  @override
+  String get socialSettings => 'Social settings';
+
+  @override
+  String get socialBlockedUsers => 'Blocked users';
+
+  @override
+  String get socialPrivacy => 'Social privacy';
+
+  @override
+  String get socialSignInRequired => 'Sign in to use social features.';
+
+  @override
+  String get socialSessionChanged =>
+      'Session changed. Please reopen this page.';
+
+  @override
+  String get socialUnblockQuestion => 'Unblock user?';
+
+  @override
+  String get socialUnblock => 'Unblock';
+
+  @override
+  String get socialUnblocked => 'User unblocked.';
+
+  @override
+  String get socialUnblockFailed => 'Unable to unblock user.';
+
+  @override
+  String get socialRefresh => 'Refresh';
+
+  @override
+  String get socialNoBlockedUsers => 'No blocked users.';
+
+  @override
+  String get socialBlockedLoadFailed => 'Unable to load blocked users.';
+
+  @override
+  String get socialLoadMore => 'Load more';
+
+  @override
+  String socialBlockedOn(String date) {
+    return 'Blocked on $date';
+  }
+
+  @override
+  String get socialDailyPuzzle => 'Daily Puzzle';
+
+  @override
+  String get socialPuzzleRush => 'Puzzle Rush';
+
+  @override
+  String get socialThreeMinutes => '3 min';
+
+  @override
+  String get socialFiveMinutes => '5 min';
+
+  @override
+  String get socialPeriod => 'Period';
+
+  @override
+  String get socialDaily => 'Daily';
+
+  @override
+  String get socialWeekly => 'Weekly';
+
+  @override
+  String get socialMonthly => 'Monthly';
+
+  @override
+  String get socialAllTime => 'All time';
+
+  @override
+  String socialSolvedCount(int count) {
+    return '$count solved';
+  }
+
+  @override
+  String get socialRankingsLoadFailed => 'Unable to load rankings.';
+
+  @override
+  String get socialNoRankings => 'No ranking data.';
+
+  @override
+  String get socialNoFriends => 'You have no friends yet.';
+
+  @override
+  String get socialFriendsLoadFailed => 'Unable to load friends.';
+
+  @override
+  String socialFriendsSince(String date) {
+    return 'Friends since $date';
+  }
+
+  @override
+  String get socialOperationCompleted => 'Operation completed.';
+
+  @override
+  String get socialOperationFailed => 'Unable to complete the operation.';
+
+  @override
+  String socialSentAt(String date) {
+    return 'Sent: $date';
+  }
+
+  @override
+  String socialExpiresAt(String date) {
+    return 'Expires: $date';
+  }
+
+  @override
+  String get socialAccept => 'Accept';
+
+  @override
+  String get socialReject => 'Reject';
+
+  @override
+  String get socialRejectQuestion => 'Reject request?';
+
+  @override
+  String get socialCancelRequestQuestion => 'Cancel request?';
+
+  @override
+  String get socialCancelRequest => 'Cancel request';
+
+  @override
+  String get socialIncoming => 'Incoming';
+
+  @override
+  String get socialOutgoing => 'Outgoing';
+
+  @override
+  String get socialRequestsLoadFailed => 'Unable to load requests.';
+
+  @override
+  String get socialNoIncoming => 'No incoming requests.';
+
+  @override
+  String get socialNoOutgoing => 'No outgoing requests.';
+
+  @override
+  String get socialSearchUsername => 'Search username';
+
+  @override
+  String get socialClearSearch => 'Clear search';
+
+  @override
+  String get socialSearchFailed => 'Unable to search users.';
+
+  @override
+  String get socialSearchPrompt => 'Search for a username.';
+
+  @override
+  String get socialNoUsers => 'No users found.';
+
+  @override
+  String get socialEveryone => 'Everyone';
+
+  @override
+  String get socialFriendsOnly => 'Friends only';
+
+  @override
+  String get socialNobody => 'Nobody';
+
+  @override
+  String get socialPrivacySaved => 'Privacy settings saved.';
+
+  @override
+  String get socialPrivacySaveFailed => 'Unable to save privacy settings.';
+
+  @override
+  String get socialPrivacyLoadFailed => 'Unable to load privacy settings.';
+
+  @override
+  String get socialPrivacyDescription => 'Choose who can interact with you.';
+
+  @override
+  String get socialFriendRequests => 'Friend requests';
+
+  @override
+  String get socialMessages => 'Messages';
+
+  @override
+  String get socialBattleInvitations => 'Battle invitations';
+
+  @override
+  String get socialOnlineStatus => 'Online status';
+
+  @override
+  String get socialLastSeen => 'Last seen';
+
+  @override
+  String get socialSaveChanges => 'Save changes';
+
+  @override
+  String get socialDiscardChanges => 'Discard changes';
+
+  @override
+  String get socialBlockQuestion => 'Block user?';
+
+  @override
+  String socialBlockDescription(String username) {
+    return 'Block $username? Your social interactions with this user will be restricted.';
+  }
+
+  @override
+  String get socialBlock => 'Block';
+
+  @override
+  String get socialReportSubmitted => 'Report submitted.';
+
+  @override
+  String get socialNotFriends => 'Not friends';
+
+  @override
+  String get socialRequestSent => 'Request sent';
+
+  @override
+  String get socialIncomingRequest => 'Incoming request';
+
+  @override
+  String get socialBlocked => 'Blocked';
+
+  @override
+  String get socialUnavailable => 'Unavailable';
+
+  @override
+  String get socialOffline => 'Offline';
+
+  @override
+  String get socialOnline => 'Online';
+
+  @override
+  String get socialInGame => 'In game';
+
+  @override
+  String get socialStatusUnavailable => 'Status unavailable';
+
+  @override
+  String get socialSendFriendRequest => 'Send friend request';
+
+  @override
+  String get socialAcceptRequest => 'Accept request';
+
+  @override
+  String get socialRejectRequest => 'Reject request';
+
+  @override
+  String get socialRemoveFriendQuestion => 'Remove friend?';
+
+  @override
+  String get socialRemove => 'Remove';
+
+  @override
+  String get socialRemoveFriend => 'Remove friend';
+
+  @override
+  String get socialBlockUser => 'Block user';
+
+  @override
+  String get socialReportUser => 'Report user';
+
+  @override
+  String get socialHarassment => 'Harassment';
+
+  @override
+  String get socialSpam => 'Spam';
+
+  @override
+  String get socialInappropriateContent => 'Inappropriate content';
+
+  @override
+  String get socialImpersonation => 'Impersonation';
+
+  @override
+  String get socialCheating => 'Cheating';
+
+  @override
+  String get socialOther => 'Other';
+
+  @override
+  String get socialReportCooldown => 'You have recently reported this user.';
+
+  @override
+  String get socialReportFailed => 'Unable to submit report.';
+
+  @override
+  String get socialReportReason => 'Report reason';
+
+  @override
+  String get socialDescriptionRequired => 'Description (required)';
+
+  @override
+  String get socialDescriptionOptional => 'Description (optional)';
+
+  @override
+  String get socialProvideDescription => 'Please provide a description.';
+
+  @override
+  String get socialDescriptionTooLong => 'Description is too long.';
+
+  @override
+  String get socialSubmitReport => 'Submit report';
+
+  @override
+  String get messagingOperationFailedRetry => 'Operation failed. Please retry.';
+
+  @override
+  String get messagingOperationFailed => 'Operation failed';
+
+  @override
+  String get messagingCancel => 'Cancel';
+
+  @override
+  String get messagingConfirm => 'Confirm';
+
+  @override
+  String get messagingEditMessage => 'Edit message';
+
+  @override
+  String get messagingSave => 'Save';
+
+  @override
+  String get messagingReportMessage => 'Report message';
+
+  @override
+  String get messagingHarassment => 'Harassment';
+
+  @override
+  String get messagingSpam => 'Spam';
+
+  @override
+  String get messagingInappropriateContent => 'Inappropriate content';
+
+  @override
+  String get messagingThreat => 'Threat';
+
+  @override
+  String get messagingOther => 'Other';
+
+  @override
+  String get messagingDescription => 'Description';
+
+  @override
+  String get messagingReport => 'Report';
+
+  @override
+  String get messagingDeleteEveryoneQuestion => 'Delete for everyone?';
+
+  @override
+  String get messagingDeleteEveryoneDescription =>
+      'This message will be removed for both users.';
+
+  @override
+  String get messagingDeleteSelfQuestion => 'Delete for me?';
+
+  @override
+  String get messagingDeleteSelfDescription =>
+      'This message will be hidden from your conversation.';
+
+  @override
+  String get messagingReportSubmitted => 'Report submitted';
+
+  @override
+  String get messagingClearQuestion => 'Clear conversation?';
+
+  @override
+  String get messagingClearDescription =>
+      'Your current message history will be hidden.';
+
+  @override
+  String get messagingRefresh => 'Refresh';
+
+  @override
+  String get messagingMute => 'Mute';
+
+  @override
+  String get messagingUnmute => 'Unmute';
+
+  @override
+  String get messagingClearConversation => 'Clear conversation';
+
+  @override
+  String get messagingConversationLoadFailed =>
+      'Could not load conversation. Retry';
+
+  @override
+  String get messagingApprovalRequired =>
+      'Your first message may require approval.';
+
+  @override
+  String get messagingDiscardQuestion => 'Discard pending message?';
+
+  @override
+  String get messagingDiscardDescription =>
+      'This stops retrying the message. It may already have reached the server.';
+
+  @override
+  String get messagingMessagesLoadFailed => 'Could not load messages. Retry';
+
+  @override
+  String get messagingLoadOlder => 'Load older messages';
+
+  @override
+  String get messagingNoMessagesYet => 'No messages yet';
+
+  @override
+  String get messagingRestorePending => 'Restore pending messages';
+
+  @override
+  String get messagingSessionChanged => 'Session changed';
+
+  @override
+  String get messagingRequests => 'Message requests';
+
+  @override
+  String get messagingNoConversations => 'No conversations yet';
+
+  @override
+  String get messagingConversation => 'Conversation';
+
+  @override
+  String get messagingLoading => 'Loading...';
+
+  @override
+  String get messagingLoadMore => 'Load more';
+
+  @override
+  String get messagingIncoming => 'Incoming';
+
+  @override
+  String get messagingOutgoing => 'Outgoing';
+
+  @override
+  String get messagingRequestsLoadFailed => 'Could not load requests. Retry';
+
+  @override
+  String get messagingNoRequests => 'No message requests';
+
+  @override
+  String get messagingAccept => 'Accept';
+
+  @override
+  String get messagingReject => 'Reject';
+
+  @override
+  String get messagingCancelRequest => 'Cancel request';
+
+  @override
+  String get messagingUnavailableUser => 'Unavailable user';
+
+  @override
+  String get messagingNoMessages => 'No messages';
+
+  @override
+  String get messagingMessageDeleted => 'Message deleted';
+
+  @override
+  String get messagingSystemMessage => 'System message';
+
+  @override
+  String get messagingDeleteEveryone => 'Delete for everyone';
+
+  @override
+  String get messagingDeleteSelf => 'Delete for me';
+
+  @override
+  String get messagingEdited => 'Edited';
+
+  @override
+  String get messagingWriteMessage => 'Write a message';
+
+  @override
+  String get messagingSend => 'Send';
+
+  @override
+  String get messagingSending => 'Sending...';
+
+  @override
+  String get messagingPendingDelivery => 'Pending delivery';
+
+  @override
+  String get messagingRetry => 'Retry';
+
+  @override
+  String get messagingDiscard => 'Discard';
+
+  @override
+  String get messagingTyping => 'Typing...';
+
+  @override
+  String get navigationMore => 'More';
 }

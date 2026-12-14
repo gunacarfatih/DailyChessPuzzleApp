@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import '../../../l10n/generated/app_localizations.dart';
+
+class MessageComposer extends StatefulWidget {
+  const MessageComposer({
+    super.key,
+    required this.enabled,
+    required this.onSend,
+    this.onTypingChanged,
+  });
+
+  final bool enabled;
+  final Future<bool> Function(String content) onSend;
+  final ValueChanged<bool>? onTypingChanged;
+
+  @override
+  State<MessageComposer> createState() => _MessageComposerState();
+}
+
+class _MessageComposerState extends State<MessageComposer> {
+  final _controller = TextEditingController();
+  bool _sending = false;
+
+  bool get _canSend =>
+      widget.enabled &&
+      !_sending &&
+      _controller.text.trim().isNotEmpty &&
+      _controller.text.trim().length <= 1000;
+
+  Future<void> _send() async {
+    if (!_canSend) return;
+
+    final content = _controller.text.trim();
+
+    setState(() => _sending = true);
+
+    try {
+      final accepted = await widget.onSend(content);
+
+      if (!mounted) return;
+
+      if (accepted && _controller.text.trim() == content) {
+        _controller.clear();
+        widget.onTypingChanged?.call(false);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _sending = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                enabled: widget.enabled && !_sending,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 1000,
+                textCapitalization: TextCapitalization.sentences,
+                keyboardType: TextInputType.multiline,
+                onChanged: (value) {
+                  setState(() {});
+                  widget.onTypingChanged?.call(value.trim().isNotEmpty);
+                },
+                decoration: InputDecoration(
+                  hintText: AppLocalizations.of(context).messagingWriteMessage,
+                  counterText: '',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(24)),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: AppLocalizations.of(context).messagingSend,
+              onPressed: _canSend ? _send : null,
+              icon: _sending
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(Icons.send_rounded),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

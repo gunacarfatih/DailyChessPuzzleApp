@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -23,6 +25,65 @@ class ApiClient {
   // Aynı oturuma ait isteklerin tek bir refresh işlemini
   // paylaşmasını sağlar.
   static final Map<int, Future<_RefreshResult>> _refreshOperations = {};
+
+  static Future<String> getSignalRAccessToken(int generation) async {
+    _authStorage.ensureCurrentGeneration(generation);
+
+    var token = await _authStorage.getAccessToken();
+
+    _authStorage.ensureCurrentGeneration(generation);
+
+    if (token == null || token.isEmpty) {
+      throw StateError('AUTH_SESSION_CHANGED');
+    }
+
+    bool requiresRefresh = false;
+
+    try {
+      final parts = token.split('.');
+
+      if (parts.length != 3) {
+        requiresRefresh = true;
+      } else {
+        final payload = jsonDecode(
+          utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+        );
+
+        final expiration = payload['exp'];
+
+        requiresRefresh =
+            expiration is! num ||
+            expiration * 1000 <= DateTime.now().millisecondsSinceEpoch + 30000;
+      }
+    } catch (_) {
+      requiresRefresh = true;
+    }
+
+    if (requiresRefresh) {
+      final result = await _refreshSession(generation);
+
+      _authStorage.ensureCurrentGeneration(generation);
+
+      if (result == _RefreshResult.invalidToken) {
+        await _authStorage.expireSession(generation);
+        throw StateError('AUTH_SESSION_EXPIRED');
+      }
+
+      if (result != _RefreshResult.success) {
+        throw StateError('AUTH_REFRESH_UNAVAILABLE');
+      }
+
+      token = await _authStorage.getAccessToken();
+    }
+
+    _authStorage.ensureCurrentGeneration(generation);
+
+    if (token == null || token.isEmpty) {
+      throw StateError('AUTH_SESSION_CHANGED');
+    }
+
+    return token;
+  }
 
   static Future<_RefreshResult> _refreshSession(int generation) {
     if (!_authStorage.isCurrentGeneration(generation)) {

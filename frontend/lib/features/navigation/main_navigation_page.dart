@@ -12,6 +12,7 @@ import '../../providers/profile_provider.dart';
 
 import '../../core/constants/country_catalog.dart';
 import '../../core/services/leaderboard_signalr_service.dart';
+import '../../core/services/social_signalr_service.dart';
 import '../../core/storage/country_preference_storage.dart';
 
 import '../home/screens/home_page.dart';
@@ -19,6 +20,10 @@ import '../puzzle/screens/puzzle_page.dart';
 import '../puzzle/services/puzzle_api_service.dart';
 import '../leaderboard/screens/leaderboard_page.dart';
 import '../profile/screens/profile_page.dart';
+import '../profile/screens/settings_page.dart';
+import '../friendship/screens/friendship_page.dart';
+import '../messaging/screens/messaging_page.dart';
+import '../messaging/providers/messaging_provider.dart';
 
 class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({
@@ -51,6 +56,27 @@ class _MainNavigationPageState extends State<MainNavigationPage>
       GlobalKey<ProfilePageState>();
 
   late final LeaderboardSignalRService _signalRService;
+
+  final _socialSignalR = SocialSignalRService.instance;
+
+  bool _socialForeground = true;
+
+  Future<void> _syncSocialConnection() async {
+    if (!mounted) return;
+
+    final auth = _observedAuthProvider;
+
+    try {
+      if (auth == null || !auth.isLoggedIn || !_socialForeground) {
+        await _socialSignalR.disconnect();
+        return;
+      }
+
+      await _socialSignalR.connect(auth.sessionGeneration);
+    } catch (_) {
+      // Social connection failures must not block navigation.
+    }
+  }
 
   final CountryPreferenceStorage _countryPreferenceStorage =
       CountryPreferenceStorage();
@@ -106,7 +132,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
       key: _leaderboardPageKey,
       onGuestCountryChanged: _handleGuestCountryChanged,
     ),
-    ProfilePage(key: _profilePageKey, onAuthChanged: _handleAuthChanged),
+    _buildMorePage(),
   ];
 
   // ---------------------------------------------------------
@@ -160,6 +186,15 @@ class _MainNavigationPageState extends State<MainNavigationPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _socialForeground = true;
+      unawaited(_syncSocialConnection());
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      _socialForeground = false;
+      unawaited(_socialSignalR.disconnect());
+    }
     if (state == AppLifecycleState.resumed) {
       unawaited(_handleAppResumed());
     }
@@ -241,6 +276,8 @@ class _MainNavigationPageState extends State<MainNavigationPage>
     _lastCountryCode = _normalizeCountry(provider.countryCode);
 
     provider.addListener(_handleAuthProviderChanged);
+
+    unawaited(_syncSocialConnection());
   }
 
   String? _normalizeCountry(String? country) {
@@ -275,6 +312,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
     _lastCountryCode = countryCode;
 
     if (authChanged) {
+      unawaited(_syncSocialConnection());
       _navigationGeneration++;
 
       // Eski hesaba ait leaderboard isteklerini
@@ -473,6 +511,98 @@ class _MainNavigationPageState extends State<MainNavigationPage>
   // NAVIGATION
   // ---------------------------------------------------------
 
+  Widget _buildMorePage() {
+    return Builder(
+      builder: (context) {
+        final l10n = AppLocalizations.of(context);
+        final auth = context.watch<AuthProvider>();
+
+        void open(Widget page) {
+          final generation = auth.sessionGeneration;
+
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (routeContext) {
+                final currentAuth = routeContext.watch<AuthProvider>();
+
+                if (currentAuth.sessionGeneration != generation) {
+                  return Scaffold(
+                    appBar: AppBar(),
+                    body: Center(
+                      child: Text(
+                        AppLocalizations.of(routeContext).socialSessionChanged,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }
+
+                return page;
+              },
+            ),
+          );
+        }
+
+        return Scaffold(
+          appBar: AppBar(title: Text(l10n.navigationMore)),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.person_outline),
+                        title: Text(l10n.profile),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => open(
+                          ProfilePage(
+                            key: _profilePageKey,
+                            onAuthChanged: _handleAuthChanged,
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.people_outline),
+                        title: Text(l10n.socialFriends),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => open(const FriendshipPage()),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const _MessagingNavigationIcon(
+                          selected: false,
+                        ),
+                        title: Text(l10n.socialMessages),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => open(const MessagingPage()),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.settings_outlined),
+                        title: Text(l10n.settings),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => open(
+                          SettingsPage(
+                            userId: auth.userId,
+                            sessionGeneration: auth.sessionGeneration,
+                            onAuthChanged: _handleAuthChanged,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _navigateTo(int index) {
     if (!mounted ||
         index < 0 ||
@@ -498,10 +628,6 @@ class _MainNavigationPageState extends State<MainNavigationPage>
 
       case 2:
         _leaderboardPageKey.currentState?.refreshLeaderboard();
-        break;
-
-      case 3:
-        _profilePageKey.currentState?.refreshProfile();
         break;
     }
   }
@@ -537,6 +663,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
     _signalRService.onConnectionRestored = null;
 
     unawaited(_signalRService.disconnect());
+    unawaited(_socialSignalR.disconnect());
 
     super.dispose();
   }
@@ -570,9 +697,9 @@ class _MainNavigationPageState extends State<MainNavigationPage>
             label: l10n.leaderboard,
           ),
           _CenteredNavigationDestination(
-            icon: const Icon(Icons.person_outline),
-            selectedIcon: const Icon(Icons.person),
-            label: l10n.profile,
+            icon: const _MoreNavigationIcon(selected: false),
+            selectedIcon: const _MoreNavigationIcon(selected: true),
+            label: l10n.navigationMore,
           ),
         ],
       ),
@@ -592,6 +719,41 @@ class _CenteredNavigationDestination extends NavigationDestination {
     return DefaultTextStyle.merge(
       textAlign: TextAlign.center,
       child: super.build(context),
+    );
+  }
+}
+
+class _MessagingNavigationIcon extends StatelessWidget {
+  const _MessagingNavigationIcon({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<MessagingProvider?>();
+    final count = provider?.unreadCount ?? 0;
+
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text(count > 99 ? '99+' : '$count'),
+      child: Icon(selected ? Icons.chat_bubble : Icons.chat_bubble_outline),
+    );
+  }
+}
+
+class _MoreNavigationIcon extends StatelessWidget {
+  const _MoreNavigationIcon({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.watch<MessagingProvider?>()?.unreadCount ?? 0;
+
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text(count > 99 ? '99+' : '$count'),
+      child: Icon(selected ? Icons.more_horiz : Icons.more_horiz_outlined),
     );
   }
 }
