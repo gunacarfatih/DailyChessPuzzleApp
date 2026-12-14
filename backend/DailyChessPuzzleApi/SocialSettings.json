@@ -1,0 +1,14 @@
+{
+  "Social": {
+    "Enabled": false,
+    "MaximumFriends": 500,
+    "MaximumOutgoingPendingRequests": 50,
+    "FriendRequestExpirationDays": 30,
+    "RejectedRequestCooldownDays": 7,
+    "MaximumSearchPageSize": 50,
+    "MaximumReportDescriptionLength": 1000,
+    "ReportCooldownHours": 24,
+    "PresenceTtlSeconds": 90,
+    "PresenceHeartbeatSeconds": 30
+  }
+}

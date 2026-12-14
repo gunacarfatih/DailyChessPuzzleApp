@@ -43,4 +43,12 @@
              CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+
+  <ItemGroup>
+    <Content Update="SocialSettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>

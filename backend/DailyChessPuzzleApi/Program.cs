@@ -2,6 +2,18 @@ using DailyChessPuzzleApi.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var socialDefaults =
+    new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+    {
+        Path = "SocialSettings.json",
+        Optional = false,
+        ReloadOnChange = false,
+        FileProvider = builder.Environment.ContentRootFileProvider
+    };
+
+builder.Configuration.Sources.Insert(0, socialDefaults);
+
+
 // Rush defaults remain below appsettings,
 // environment variables and command-line overrides.
 var rushDefaults =
@@ -42,6 +54,9 @@ builder.Services
     .AddApplicationHealthChecks()
     .AddApplicationValidation()
     .AddApplicationServices()
+    .AddApplicationSocial(builder.Configuration)
+    .AddSocialRateLimits()
+    .AddSocialAuthentication()
     .AddApplicationScoring(builder.Configuration)
     .AddApplicationBackgroundServices()
     .AddApplicationSwagger();
@@ -56,6 +71,7 @@ app.UseApplicationMiddleware(builder.Configuration);
 
 // API ve SignalR endpoint eşleştirmeleri.
 app.MapApplicationEndpoints();
+app.MapSocialEndpoints();
 
 app.Run();
 

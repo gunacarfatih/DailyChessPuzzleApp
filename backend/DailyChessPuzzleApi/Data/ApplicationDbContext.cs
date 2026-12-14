@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Models.Social;
         using DailyChessPuzzleApi.Data.Configurations;
 using DailyChessPuzzleApi.Models;
 using DailyChessPuzzleApi.Models.Rush;
@@ -14,6 +15,17 @@ using DailyChessPuzzleApi.Models.Practice;
                 }
 
                 public DbSet<User> Users => Set<User>();
+        public DbSet<Friendship> Friendships => Set<Friendship>();
+
+        public DbSet<FriendRequest> FriendRequests => Set<FriendRequest>();
+
+        public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+
+        public DbSet<SocialPrivacySettings> SocialPrivacySettings
+            => Set<SocialPrivacySettings>();
+
+        public DbSet<UserReport> UserReports => Set<UserReport>();
+
 
                 public DbSet<PendingRegistration> PendingRegistrations
                     => Set<PendingRegistration>();
@@ -51,6 +63,13 @@ using DailyChessPuzzleApi.Models.Practice;
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.ApplyConfiguration(new FriendshipConfiguration());
+            modelBuilder.ApplyConfiguration(new FriendRequestConfiguration());
+            modelBuilder.ApplyConfiguration(new UserBlockConfiguration());
+            modelBuilder.ApplyConfiguration(new SocialPrivacySettingsConfiguration());
+            modelBuilder.ApplyConfiguration(new UserReportConfiguration());
+
 
             modelBuilder.ApplyConfiguration(new ProfileProgressConfiguration());
             modelBuilder.ApplyConfiguration(new UserAchievementConfiguration());

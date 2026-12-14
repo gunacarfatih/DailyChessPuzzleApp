@@ -500,6 +500,17 @@ namespace DailyChessPuzzleApi.Services
                     });
             }
 
+            // Social report anonymization.
+            await _context.UserReports
+                .Where(report =>
+                    report.ReporterId == user.Id ||
+                    report.ReportedUserId == user.Id)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(
+                        report => report.Description,
+                        (string?)null),
+                    cancellationToken);
+
             _context.Users.Remove(user);
 
             await _context.SaveChangesAsync(cancellationToken);
