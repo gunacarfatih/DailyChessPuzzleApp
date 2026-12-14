@@ -1,0 +1,9 @@
+{
+    "Practice":  {
+                     "SessionIdleTtlHours":  168,
+                     "CompletedSessionTtlHours":  24,
+                     "MaximumSelectedThemes":  10,
+                     "MaximumThemeLength":  64,
+                     "Enabled":  false
+                 }
+}

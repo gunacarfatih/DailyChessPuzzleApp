@@ -13,6 +13,16 @@ var rushDefaults =
         FileProvider = builder.Environment.ContentRootFileProvider
     };
 
+var practiceDefaults =
+    new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+    {
+        Path = "PracticeSettings.json",
+        Optional = false,
+        ReloadOnChange = false,
+        FileProvider = builder.Environment.ContentRootFileProvider
+    };
+
+builder.Configuration.Sources.Insert(0, practiceDefaults);
 builder.Configuration.Sources.Insert(0, rushDefaults);
 
 // Loglama yapılandırması.

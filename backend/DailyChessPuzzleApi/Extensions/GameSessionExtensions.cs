@@ -80,6 +80,13 @@ public static class GameSessionExtensions
             DailyChessPuzzleApi.Services.Rush.IRushSessionStore,
             DailyChessPuzzleApi.Services.Rush.RedisRushSessionStore>();
 
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Practice.IPracticeSessionStore,
+            DailyChessPuzzleApi.Services.Practice.RedisPracticeSessionStore>();
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Practice.IPracticeAttemptRecovery,
+            DailyChessPuzzleApi.Services.Practice.RedisPracticeAttemptRecovery>();
+
         return serviceCollection;
     }
 }

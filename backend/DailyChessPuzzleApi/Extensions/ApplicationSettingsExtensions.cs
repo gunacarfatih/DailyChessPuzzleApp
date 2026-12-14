@@ -76,6 +76,17 @@ public static class ApplicationSettingsExtensions
                 "Invalid Rush settings.")
             .ValidateOnStart();
 
+        serviceCollection.AddOptions<PracticeSettings>()
+            .Bind(configuration.GetSection(
+                PracticeSettings.SectionName))
+            .Validate(x =>
+                x.SessionIdleTtlHours > 0 &&
+                x.CompletedSessionTtlHours > 0 &&
+                x.CompletedSessionTtlHours <= x.SessionIdleTtlHours &&
+                x.MaximumSelectedThemes > 0 &&
+                x.MaximumThemeLength > 0,
+                "Invalid Practice settings.")
+            .ValidateOnStart();
         return serviceCollection;
     }
 }

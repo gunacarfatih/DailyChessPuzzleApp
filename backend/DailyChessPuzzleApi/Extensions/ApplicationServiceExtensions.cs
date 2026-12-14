@@ -88,6 +88,40 @@ public static class ApplicationServiceExtensions
         serviceCollection.AddHostedService<
             DailyChessPuzzleApi.Services.Rush.RushLeaderboardOutboxWorker>();
 
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Practice.PracticeRules>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.IPracticePuzzleSelector,
+            DailyChessPuzzleApi.Services.Practice.PracticePuzzleSelector>();
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Practice.PracticeGameEngine>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.PracticeAttemptWriter>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.PracticeStatisticsService>();
+
+        serviceCollection.AddHostedService<
+            DailyChessPuzzleApi.Services.Practice.PracticeRecoveryService>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.IPracticeService,
+            DailyChessPuzzleApi.Services.Practice.PracticeService>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.PracticeThemeStatisticsService>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.PracticeHistoryService>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.PracticeThemeInsightsService>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Practice.PracticeAvailabilityFilter>();
+
         return serviceCollection;
     }
 }

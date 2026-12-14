@@ -405,6 +405,62 @@ namespace DailyChessPuzzleApi.Migrations
                     b.ToTable("PendingRegistrations");
                 });
 
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Practice.PracticeAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CorrectMoves")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("DurationMilliseconds")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("HintCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PuzzleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Themes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WrongMoves")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PuzzleId");
+
+                    b.HasIndex("SessionId", "PuzzleId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CompletedAtUtc");
+
+                    b.HasIndex("UserId", "Outcome");
+
+                    b.ToTable("PracticeAttempts", (string)null);
+                });
+
             modelBuilder.Entity("DailyChessPuzzleApi.Models.ProfileProgress", b =>
                 {
                     b.Property<long>("Id")
@@ -1132,6 +1188,21 @@ namespace DailyChessPuzzleApi.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Practice.PracticeAttempt", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Puzzle", null)
+                        .WithMany()
+                        .HasForeignKey("PuzzleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DailyChessPuzzleApi.Models.ProfileProgress", b =>
