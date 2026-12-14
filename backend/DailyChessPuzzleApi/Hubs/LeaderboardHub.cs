@@ -1,6 +1,7 @@
-﻿
+
 using Microsoft.AspNetCore.SignalR;
 using DailyChessPuzzleApi.Helpers;
+using DailyChessPuzzleApi.Services.Rush;
 
 namespace DailyChessPuzzleApi.Hubs;
 
@@ -82,6 +83,48 @@ public class LeaderboardHub : Hub
                 period => LeaveLeaderboard(
                     period,
                     countryCode)));
+    }
+
+    public Task JoinRushLeaderboard(
+        int durationSeconds,
+        string period,
+        string? countryCode = null)
+    {
+        ValidateRushDuration(durationSeconds);
+
+        return Groups.AddToGroupAsync(
+            Context.ConnectionId,
+            RushLeaderboardGroups.Create(
+                durationSeconds,
+                NormalizePeriod(period),
+                NormalizeCountry(countryCode)));
+    }
+
+    public Task LeaveRushLeaderboard(
+        int durationSeconds,
+        string period,
+        string? countryCode = null)
+    {
+        ValidateRushDuration(durationSeconds);
+
+        return Groups.RemoveFromGroupAsync(
+            Context.ConnectionId,
+            RushLeaderboardGroups.Create(
+                durationSeconds,
+                NormalizePeriod(period),
+                NormalizeCountry(countryCode)));
+    }
+
+    private void ValidateRushDuration(int durationSeconds)
+    {
+        var rules = Context.GetHttpContext()?
+            .RequestServices.GetRequiredService<RushRules>();
+
+        if (rules == null ||
+            !rules.IsAllowedDuration(durationSeconds))
+        {
+            throw new HubException("INVALID_RUSH_DURATION");
+        }
     }
 
     private static string NormalizePeriod(string period)

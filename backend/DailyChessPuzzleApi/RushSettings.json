@@ -1,0 +1,11 @@
+{
+  "Rush": {
+    "AllowedDurationSeconds": [180, 300],
+    "MaximumWrongMoves": 3,
+    "InitialRating": 800,
+    "MaximumRating": 3200,
+    "RatingStep": 200,
+    "SolvesPerLevel": 5,
+    "AllowLowerRatingFallback": true
+  }
+}

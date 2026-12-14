@@ -76,6 +76,10 @@ public static class GameSessionExtensions
 
         serviceCollection.AddSingleton<PuzzleMoveValidator>();
 
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Rush.IRushSessionStore,
+            DailyChessPuzzleApi.Services.Rush.RedisRushSessionStore>();
+
         return serviceCollection;
     }
 }

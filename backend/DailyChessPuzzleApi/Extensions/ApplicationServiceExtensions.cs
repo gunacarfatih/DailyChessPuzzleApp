@@ -54,6 +54,40 @@ public static class ApplicationServiceExtensions
 
         serviceCollection.AddScoped<IDailyPuzzleService, DailyPuzzleService>();
 
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Rush.RushRules>(
+            services => new DailyChessPuzzleApi.Services.Rush.RushRules(
+                services.GetRequiredService<IOptions<RushSettings>>().Value));
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Rush.IRushPuzzleSelector,
+            DailyChessPuzzleApi.Services.Rush.RushPuzzleSelector>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Rush.RushResultFinalizer>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Rush.IRushService,
+            DailyChessPuzzleApi.Services.Rush.RushService>();
+
+        serviceCollection.AddHostedService<
+            DailyChessPuzzleApi.Services.Rush.RushRecoveryService>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Rush.RushLeaderboardService>();
+
+        serviceCollection.AddScoped<
+            DailyChessPuzzleApi.Services.Rush.RushStatisticsService>();
+
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Rush.RushLeaderboardPublisher>();
+
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Rush.RushLeaderboardCache>();
+
+        serviceCollection.AddHostedService<
+            DailyChessPuzzleApi.Services.Rush.RushLeaderboardOutboxWorker>();
+
         return serviceCollection;
     }
 }

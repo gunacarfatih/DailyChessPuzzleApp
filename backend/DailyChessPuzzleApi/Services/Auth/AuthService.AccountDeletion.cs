@@ -476,6 +476,30 @@ namespace DailyChessPuzzleApi.Services
             // DELETE USER
             // --------------------------------------------------
 
+            var rushTargets = await _context.RushResults
+                .AsNoTracking()
+                .Where(x => x.UserId == userId)
+                .Select(x => new
+                {
+                    x.DurationSeconds,
+                    x.CountryCode,
+                    x.PlayedOn
+                })
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
+            foreach (var target in rushTargets)
+            {
+                _context.RushLeaderboardOutboxes.Add(
+                    new DailyChessPuzzleApi.Models.Rush.RushLeaderboardOutbox
+                    {
+                        DurationSeconds = target.DurationSeconds,
+                        CountryCode = target.CountryCode,
+                        PlayedOn = target.PlayedOn,
+                        CreatedAtUtc = DateTime.UtcNow
+                    });
+            }
+
             _context.Users.Remove(user);
 
             await _context.SaveChangesAsync(cancellationToken);

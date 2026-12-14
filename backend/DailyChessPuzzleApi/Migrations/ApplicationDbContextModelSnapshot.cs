@@ -750,6 +750,89 @@ namespace DailyChessPuzzleApi.Migrations
                     b.ToTable("RegistrationEmailQuotas");
                 });
 
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Rush.RushLeaderboardOutbox", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("PlayedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("ProcessedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("ProcessedAtUtc", "NextAttemptAtUtc", "Id");
+
+                    b.ToTable("RushLeaderboardOutboxes", (string)null);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Rush.RushResult", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CompletionReason")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("PlayedOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WrongMoves")
+                        .HasColumnType("integer");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("DurationSeconds", "PlayedOn", "Score");
+
+                    b.HasIndex("UserId", "DurationSeconds", "PlayedOn");
+
+                    b.HasIndex("DurationSeconds", "CountryCode", "PlayedOn", "Score");
+
+                    b.ToTable("RushResults", (string)null);
+                });
+
             modelBuilder.Entity("DailyChessPuzzleApi.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -1107,6 +1190,15 @@ namespace DailyChessPuzzleApi.Migrations
                 });
 
             modelBuilder.Entity("DailyChessPuzzleApi.Models.RefreshToken", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Rush.RushResult", b =>
                 {
                     b.HasOne("DailyChessPuzzleApi.Models.User", null)
                         .WithMany()

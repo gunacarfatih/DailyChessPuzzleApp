@@ -60,6 +60,22 @@ public static class ApplicationSettingsExtensions
         serviceCollection.Configure<PublicIdSettings>(
             configuration.GetSection("PublicIdSettings"));
 
+        serviceCollection.AddOptions<RushSettings>()
+            .Bind(configuration.GetSection(RushSettings.SectionName))
+            .Validate(x =>
+                x.AllowedDurationSeconds != null &&
+                x.AllowedDurationSeconds.Length > 0 &&
+                x.AllowedDurationSeconds.All(s => s > 0) &&
+                x.MaximumWrongMoves > 0 &&
+                x.InitialRating >= 0 &&
+                x.MaximumRating > x.InitialRating &&
+                x.RatingStep > 0 &&
+                x.SolvesPerLevel > 0 &&
+                (x.MaximumRating - x.InitialRating)
+                    % x.RatingStep == 0,
+                "Invalid Rush settings.")
+            .ValidateOnStart();
+
         return serviceCollection;
     }
 }

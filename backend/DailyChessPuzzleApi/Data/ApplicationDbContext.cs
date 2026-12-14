@@ -1,5 +1,6 @@
         using DailyChessPuzzleApi.Data.Configurations;
 using DailyChessPuzzleApi.Models;
+using DailyChessPuzzleApi.Models.Rush;
         using Microsoft.EntityFrameworkCore;
 
         namespace DailyChessPuzzleApi.Data
@@ -17,6 +18,10 @@ using DailyChessPuzzleApi.Models;
                     => Set<PendingRegistration>();
                 public DbSet<RegistrationEmailQuota> RegistrationEmailQuotas => Set<RegistrationEmailQuota>();
                 public DbSet<Puzzle> Puzzles => Set<Puzzle>();
+                public DbSet<RushResult> RushResults => Set<RushResult>();
+
+    public DbSet<RushLeaderboardOutbox> RushLeaderboardOutboxes
+        => Set<RushLeaderboardOutbox>();
                 public DbSet<DailyPuzzle> DailyPuzzles => Set<DailyPuzzle>();
                 public DbSet<PuzzleAttempt> PuzzleAttempts => Set<PuzzleAttempt>();
 
@@ -57,6 +62,9 @@ using DailyChessPuzzleApi.Models;
             modelBuilder.ApplyConfiguration(new LeaderboardCacheOutboxConfiguration());
             modelBuilder.ApplyConfiguration(new LeaderboardCacheOutboxDeliveryConfiguration());
             modelBuilder.ApplyConfiguration(new LeaderboardScoreConfiguration());
+            modelBuilder.ApplyConfiguration(new RushResultConfiguration());
+        modelBuilder.ApplyConfiguration(
+            new RushLeaderboardOutboxConfiguration());
         }
     }
 }

@@ -2,6 +2,19 @@ using DailyChessPuzzleApi.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Rush defaults remain below appsettings,
+// environment variables and command-line overrides.
+var rushDefaults =
+    new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+    {
+        Path = "RushSettings.json",
+        Optional = false,
+        ReloadOnChange = false,
+        FileProvider = builder.Environment.ContentRootFileProvider
+    };
+
+builder.Configuration.Sources.Insert(0, rushDefaults);
+
 // Loglama yapılandırması.
 builder.AddApplicationLogging();
 
