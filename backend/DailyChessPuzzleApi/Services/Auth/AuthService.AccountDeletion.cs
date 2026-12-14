@@ -518,6 +518,13 @@ namespace DailyChessPuzzleApi.Services
                     DateTime.UtcNow,
                     cancellationToken);
 
+            await DailyChessPuzzleApi.Services.Battle
+                .BattleAccountDeletionCleanup.ApplyAsync(
+                    _context,
+                    user.Id,
+                    DateTime.UtcNow,
+                    cancellationToken);
+
             _context.Users.Remove(user);
 
             await _context.SaveChangesAsync(cancellationToken);

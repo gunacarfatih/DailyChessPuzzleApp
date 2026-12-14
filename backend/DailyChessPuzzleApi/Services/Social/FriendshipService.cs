@@ -34,6 +34,14 @@ public sealed partial class FriendshipService(
                 x.UserBId == second)
             .ExecuteDeleteAsync(cancellationToken);
 
+        await DailyChessPuzzleApi.Services.Battle
+            .BattleRelationshipCleanup.CancelPendingInvitationsAsync(
+                context,
+                userId,
+                friendId,
+                DateTime.UtcNow,
+                cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -108,6 +116,14 @@ public sealed partial class FriendshipService(
                     .SetProperty(
                         x => x.RespondedAtUtc,
                         (DateTime?)now),
+                cancellationToken);
+
+        await DailyChessPuzzleApi.Services.Battle
+            .BattleRelationshipCleanup.CancelPendingInvitationsAsync(
+                context,
+                userId,
+                targetUserId,
+                now,
                 cancellationToken);
 
         await DailyChessPuzzleApi.Services.Messaging

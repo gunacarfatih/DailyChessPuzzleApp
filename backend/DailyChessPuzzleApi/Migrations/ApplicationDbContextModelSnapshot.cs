@@ -22,6 +22,344 @@ namespace DailyChessPuzzleApi.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattleInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MatchType")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RecipientId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("RematchOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RespondedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SenderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("MatchId")
+                        .IsUnique()
+                        .HasFilter("\"MatchId\" IS NOT NULL");
+
+                    b.HasIndex("RematchOfId");
+
+                    b.HasIndex("SenderId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1 AND \"SenderId\" IS NOT NULL");
+
+                    b.HasIndex("Status", "ExpiresAtUtc");
+
+                    b.HasIndex("RecipientId", "Status", "ExpiresAtUtc");
+
+                    b.ToTable("BattleInvitations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BattleInvitations_AcceptedMatch", "\"Status\" <> 2 OR \"MatchId\" IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_DifferentUsers", "\"SenderId\" IS NULL OR \"RecipientId\" IS NULL OR \"SenderId\" <> \"RecipientId\"");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_Duration", "\"DurationSeconds\" IN (180, 300)");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_Expiration", "\"ExpiresAtUtc\" > \"CreatedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_MatchType", "\"MatchType\" IN (2, 3)");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_Pending", "(\"Status\" = 1 AND \"SenderId\" IS NOT NULL AND \"RecipientId\" IS NOT NULL AND \"RespondedAtUtc\" IS NULL AND \"MatchId\" IS NULL) OR (\"Status\" <> 1 AND \"RespondedAtUtc\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_ResponseTime", "\"RespondedAtUtc\" IS NULL OR \"RespondedAtUtc\" >= \"CreatedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_Status", "\"Status\" BETWEEN 1 AND 5");
+
+                            t.HasCheckConstraint("CK_BattleInvitations_Version", "\"Version\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattleMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CompletionReason")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsRatingApplied")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("PlayerAId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PlayerBId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("RatingDay")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("RematchOfId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("WinnerUserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RematchOfId");
+
+                    b.HasIndex("WinnerUserId");
+
+                    b.HasIndex("PlayerAId", "CompletedAtUtc");
+
+                    b.HasIndex("PlayerBId", "CompletedAtUtc");
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.HasIndex("Type", "DurationSeconds", "CompletedAtUtc");
+
+                    b.HasIndex("PlayerAId", "PlayerBId", "RatingDay", "Type", "Status");
+
+                    b.HasIndex("PlayerBId", "PlayerAId", "RatingDay", "Type", "Status");
+
+                    b.ToTable("BattleMatches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BattleMatches_CancelledWinner", "\"Status\" <> 4 OR \"WinnerUserId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_BattleMatches_CompletionReason", "\"CompletionReason\" IS NULL OR \"CompletionReason\" BETWEEN 1 AND 6");
+
+                            t.HasCheckConstraint("CK_BattleMatches_CompletionTime", "\"CompletedAtUtc\" IS NULL OR \"CompletedAtUtc\" >= COALESCE(\"StartedAtUtc\", \"CreatedAtUtc\")");
+
+                            t.HasCheckConstraint("CK_BattleMatches_DifferentPlayers", "\"PlayerAId\" IS NULL OR \"PlayerBId\" IS NULL OR \"PlayerAId\" <> \"PlayerBId\"");
+
+                            t.HasCheckConstraint("CK_BattleMatches_Duration", "\"DurationSeconds\" IN (180, 300)");
+
+                            t.HasCheckConstraint("CK_BattleMatches_StartTime", "\"StartedAtUtc\" IS NULL OR \"StartedAtUtc\" >= \"CreatedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_BattleMatches_Status", "\"Status\" BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_BattleMatches_TerminalState", "(\"Status\" IN (3, 4) AND \"CompletedAtUtc\" IS NOT NULL AND \"CompletionReason\" IS NOT NULL) OR (\"Status\" IN (1, 2) AND \"CompletedAtUtc\" IS NULL AND \"CompletionReason\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_BattleMatches_Type", "\"Type\" IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_BattleMatches_Version", "\"Version\" >= 0");
+
+                            t.HasCheckConstraint("CK_BattleMatches_Winner", "\"WinnerUserId\" IS NULL OR \"WinnerUserId\" IS NOT DISTINCT FROM \"PlayerAId\" OR \"WinnerUserId\" IS NOT DISTINCT FROM \"PlayerBId\"");
+                        });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattlePlayerProfile", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BestWinStreak")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CurrentWinStreak")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FriendlyDraws")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FriendlyLosses")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FriendlyWins")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PeakRating")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RankedDraws")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RankedFriendlyDraws")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RankedFriendlyLosses")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RankedFriendlyWins")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RankedLosses")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RankedWins")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("TotalCorrectMoves")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TotalSkippedPuzzles")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TotalSolvedPuzzles")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("TotalWrongMoves")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("BattlePlayerProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BattlePlayerProfiles_FriendlyCounters", "\"FriendlyWins\" >= 0 AND \"FriendlyLosses\" >= 0 AND \"FriendlyDraws\" >= 0");
+
+                            t.HasCheckConstraint("CK_BattlePlayerProfiles_PuzzleCounters", "\"TotalSolvedPuzzles\" >= 0 AND \"TotalSkippedPuzzles\" >= 0 AND \"TotalWrongMoves\" >= 0 AND \"TotalCorrectMoves\" >= 0");
+
+                            t.HasCheckConstraint("CK_BattlePlayerProfiles_RankedCounters", "\"RankedWins\" >= 0 AND \"RankedLosses\" >= 0 AND \"RankedDraws\" >= 0");
+
+                            t.HasCheckConstraint("CK_BattlePlayerProfiles_RankedFriendlyCounters", "\"RankedFriendlyWins\" >= 0 AND \"RankedFriendlyLosses\" >= 0 AND \"RankedFriendlyDraws\" >= 0");
+
+                            t.HasCheckConstraint("CK_BattlePlayerProfiles_Rating", "\"Rating\" >= 0 AND \"PeakRating\" >= \"Rating\"");
+
+                            t.HasCheckConstraint("CK_BattlePlayerProfiles_Streaks", "\"CurrentWinStreak\" >= 0 AND \"BestWinStreak\" >= \"CurrentWinStreak\"");
+
+                            t.HasCheckConstraint("CK_BattlePlayerProfiles_Version", "\"Version\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattlePlayerResult", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CorrectMoves")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsForfeit")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlayerSlot")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RatingAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RatingBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RatingChange")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Score")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("SkippedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SolvedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("WrongMoves")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId", "PlayerSlot")
+                        .IsUnique();
+
+                    b.HasIndex("MatchId", "UserId")
+                        .IsUnique()
+                        .HasFilter("\"UserId\" IS NOT NULL");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("BattlePlayerResults", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BattlePlayerResults_CancelledRating", "\"Outcome\" <> 4 OR \"RatingChange\" = 0");
+
+                            t.HasCheckConstraint("CK_BattlePlayerResults_Counters", "\"SolvedCount\" >= 0 AND \"SkippedCount\" >= 0 AND \"WrongMoves\" >= 0 AND \"CorrectMoves\" >= 0");
+
+                            t.HasCheckConstraint("CK_BattlePlayerResults_Outcome", "\"Outcome\" BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("CK_BattlePlayerResults_Rating", "\"RatingBefore\" >= 0 AND \"RatingAfter\" >= 0");
+
+                            t.HasCheckConstraint("CK_BattlePlayerResults_RatingChange", "\"RatingAfter\" - \"RatingBefore\" = \"RatingChange\"");
+
+                            t.HasCheckConstraint("CK_BattlePlayerResults_Slot", "\"PlayerSlot\" IN (1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("DailyChessPuzzleApi.Models.BonusPuzzleAssignment", b =>
                 {
                     b.Property<int>("Id")
@@ -1578,6 +1916,80 @@ namespace DailyChessPuzzleApi.Migrations
 
                             t.HasCheckConstraint("CK_UserStreaks_ThirtyDayReward", "(\r\n    \"BestStreak\" < 30\r\n    AND \"ThirtyDayRewardedAtUtc\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"BestStreak\" >= 30\r\n    AND \"ThirtyDayRewardedAtUtc\" IS NOT NULL\r\n    AND \"SevenDayRewardedAtUtc\" IS NOT NULL\r\n    AND \"ThirtyDayRewardedAtUtc\" >= \"SevenDayRewardedAtUtc\"\r\n)");
                         });
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattleInvitation", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.Battle.BattleMatch", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.Battle.BattleMatch", null)
+                        .WithMany()
+                        .HasForeignKey("RematchOfId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattleMatch", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerAId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerBId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.Battle.BattleMatch", null)
+                        .WithMany()
+                        .HasForeignKey("RematchOfId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("WinnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattlePlayerProfile", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithOne()
+                        .HasForeignKey("DailyChessPuzzleApi.Models.Battle.BattlePlayerProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DailyChessPuzzleApi.Models.Battle.BattlePlayerResult", b =>
+                {
+                    b.HasOne("DailyChessPuzzleApi.Models.Battle.BattleMatch", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DailyChessPuzzleApi.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("DailyChessPuzzleApi.Models.BonusPuzzleAssignment", b =>

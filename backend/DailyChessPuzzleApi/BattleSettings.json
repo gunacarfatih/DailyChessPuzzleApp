@@ -1,0 +1,24 @@
+{
+  "Battle": {
+    "Enabled": false,
+    "AllowedDurationSeconds": [180, 300],
+    "InitialPlayerRating": 1200,
+    "EloKFactor": 32,
+    "FriendlyEloKFactor": 16,
+    "MaximumDailyRankedFriendlyMatches": 3,
+    "MinimumPuzzleRating": 800,
+    "MaximumPuzzleRating": 3200,
+    "PuzzleRatingStep": 200,
+    "PuzzlesPerLevel": 5,
+    "PuzzleScoreDivisor": 8,
+    "WrongMovePenaltyRatio": 0.25,
+    "SkipPenaltyRatio": 0.50,
+    "InitialMatchmakingRatingRange": 100,
+    "MaximumMatchmakingRatingRange": 500,
+    "MatchmakingRatingRangeStep": 100,
+    "MatchmakingExpansionSeconds": 10,
+    "ReconnectGraceSeconds": 30,
+    "InvitationExpirationSeconds": 60,
+    "ScoreDecimalPlaces": 4
+  }
+}

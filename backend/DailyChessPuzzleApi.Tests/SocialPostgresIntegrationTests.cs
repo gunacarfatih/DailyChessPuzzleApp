@@ -689,7 +689,7 @@ public sealed class SocialPostgresIntegrationTests
         var results = await Task.WhenAll(first, second)
             .WaitAsync(TimeSpan.FromSeconds(40));
 
-        Assert.Single(results.Where(x => x));
+        Assert.Single(results, x => x);
 
         await using var verify = database.CreateContext();
 

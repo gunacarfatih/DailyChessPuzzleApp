@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Models.Battle;
 using DailyChessPuzzleApi.Models.Messaging;
 using DailyChessPuzzleApi.Models.Social;
         using DailyChessPuzzleApi.Data.Configurations;
@@ -16,6 +17,19 @@ using DailyChessPuzzleApi.Models.Practice;
                 }
 
                 public DbSet<User> Users => Set<User>();
+
+    public DbSet<BattleMatch> BattleMatches =>
+        Set<BattleMatch>();
+
+    public DbSet<BattlePlayerResult> BattlePlayerResults =>
+        Set<BattlePlayerResult>();
+
+    public DbSet<BattlePlayerProfile> BattlePlayerProfiles =>
+        Set<BattlePlayerProfile>();
+
+    public DbSet<BattleInvitation> BattleInvitations =>
+        Set<BattleInvitation>();
+
 
     public DbSet<Conversation> Conversations
         => Set<Conversation>();
@@ -82,6 +96,19 @@ using DailyChessPuzzleApi.Models.Practice;
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+        modelBuilder.ApplyConfiguration(
+            new BattleMatchConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new BattlePlayerResultConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new BattlePlayerProfileConfiguration());
+
+        modelBuilder.ApplyConfiguration(
+            new BattleInvitationConfiguration());
+
 
         modelBuilder.ApplyConfiguration(
             new ConversationConfiguration());

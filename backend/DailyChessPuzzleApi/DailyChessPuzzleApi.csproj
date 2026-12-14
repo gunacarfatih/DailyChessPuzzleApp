@@ -58,4 +58,10 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="BattleSettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
 </Project>

@@ -1,0 +1,27 @@
+namespace DailyChessPuzzleApi.DTOs.Battle;
+
+public sealed record BattleProfileDto(
+    int Rating,
+    int PeakRating,
+    int RankedWins,
+    int RankedLosses,
+    int RankedDraws,
+    int RankedMatches,
+    decimal RankedWinRate,
+    int RankedFriendlyWins,
+    int RankedFriendlyLosses,
+    int RankedFriendlyDraws,
+    int RankedFriendlyMatches,
+    decimal RankedFriendlyWinRate,
+    int FriendlyWins,
+    int FriendlyLosses,
+    int FriendlyDraws,
+    int FriendlyMatches,
+    decimal FriendlyWinRate,
+    int CurrentWinStreak,
+    int BestWinStreak,
+    long TotalSolvedPuzzles,
+    long TotalSkippedPuzzles,
+    long TotalWrongMoves,
+    long TotalCorrectMoves,
+    decimal Accuracy);

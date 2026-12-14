@@ -2,6 +2,18 @@ using DailyChessPuzzleApi.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var battleDefaults =
+    new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
+    {
+        Path = "BattleSettings.json",
+        Optional = false,
+        ReloadOnChange = false,
+        FileProvider = builder.Environment.ContentRootFileProvider
+    };
+
+builder.Configuration.Sources.Insert(0, battleDefaults);
+
+
 var messagingDefaults =
     new Microsoft.Extensions.Configuration.Json.JsonConfigurationSource
     {
@@ -67,6 +79,9 @@ builder.Services
     .AddApplicationServices()
     .AddApplicationSocial(builder.Configuration)
     .AddApplicationMessaging(builder.Configuration)
+    .AddApplicationBattle(builder.Configuration)
+    .AddBattleRateLimits()
+    .AddBattleAuthentication()
     .AddMessagingRateLimits()
     .AddSocialRateLimits()
     .AddSocialAuthentication()
@@ -85,6 +100,7 @@ app.UseApplicationMiddleware(builder.Configuration);
 // API ve SignalR endpoint eşleştirmeleri.
 app.MapApplicationEndpoints();
 app.MapSocialEndpoints();
+app.MapBattleEndpoints();
 
 app.Run();
 
