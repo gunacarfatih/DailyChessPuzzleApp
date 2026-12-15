@@ -30,6 +30,30 @@ import { AuthSessionStore } from '../../core/services/auth-session-store';
   styleUrl: './home.scss',
 })
 export class Home {
+  readonly additionalGameModes = [
+    {
+      title: 'Puzzle Rush',
+      description: 'Süreye karşı mümkün olduğunca çok bulmaca çöz.',
+      icon: '⚡',
+      route: '/rush',
+      requiresAuth: false,
+    },
+    {
+      title: 'Puzzle Practice',
+      description: 'Kendi hızında, farklı temalarda pratik yap.',
+      icon: '♞',
+      route: '/practice',
+      requiresAuth: false,
+    },
+    {
+      title: 'Puzzle Battle',
+      description: 'Rakiplerinle gerçek zamanlı mücadele et.',
+      icon: '⚔',
+      route: '/battle',
+      requiresAuth: true,
+    },
+  ] as const;
+
   readonly bonus = inject(BonusAvailability);
   readonly auth = inject(AuthSessionStore);
 

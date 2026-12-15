@@ -1,5 +1,8 @@
 <div class="layout">
-  <app-sidebar class="sidebar-area" />
+  <app-sidebar
+    class="sidebar-area"
+    [class.show-navigation-account]="showNavigationAccount()"
+  />
 
   <app-header class="header-area" />
 

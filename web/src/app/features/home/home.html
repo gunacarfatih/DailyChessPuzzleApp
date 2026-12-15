@@ -120,3 +120,44 @@
     </section>
   </aside>
 </div>
+
+<section
+  class="additional-game-modes"
+  aria-labelledby="additional-game-modes-title"
+>
+  <header class="game-modes-heading">
+    <h2 id="additional-game-modes-title">
+      Oyun Modları
+    </h2>
+
+    <a class="all-game-modes-link" routerLink="/puzzle">
+      Tümünü gör →
+    </a>
+  </header>
+
+  <div class="game-modes-grid">
+    @for (mode of additionalGameModes; track mode.route) {
+      <a
+        class="card game-mode-card"
+        [routerLink]="mode.route"
+      >
+        <span class="game-mode-icon" aria-hidden="true">
+          {{ mode.icon }}
+        </span>
+
+        <h3>{{ mode.title }}</h3>
+        <p>{{ mode.description }}</p>
+
+        @if (mode.requiresAuth && !auth.isAuthenticated()) {
+          <span class="game-mode-auth-notice">
+            Giriş gerekli
+          </span>
+        }
+
+        <span class="game-mode-action">
+          Oyna →
+        </span>
+      </a>
+    }
+  </div>
+</section>

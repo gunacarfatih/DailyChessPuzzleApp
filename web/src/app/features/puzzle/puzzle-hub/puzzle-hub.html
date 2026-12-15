@@ -1,0 +1,32 @@
+<section class="hub-page" aria-labelledby="puzzle-title">
+  <header class="page-heading">
+    <h1 id="puzzle-title">Bulmaca</h1>
+    <p>Oynamak istediğin bulmaca modunu seç.</p>
+  </header>
+
+  <div class="hub-grid">
+    @for (mode of modes; track mode.route) {
+      <a
+        class="hub-card"
+        [routerLink]="mode.route"
+      >
+        <span class="card-icon" aria-hidden="true">
+          {{ mode.icon }}
+        </span>
+
+        <div class="card-content">
+          <h2>{{ mode.title }}</h2>
+          <p>{{ mode.description }}</p>
+
+          @if (mode.requiresAuth && !session.isAuthenticated()) {
+            <span class="card-badge">
+              Giriş gerekli
+            </span>
+          }
+        </div>
+
+        <span class="card-arrow" aria-hidden="true">›</span>
+      </a>
+    }
+  </div>
+</section>

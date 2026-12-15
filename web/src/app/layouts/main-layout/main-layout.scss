@@ -91,3 +91,34 @@
   }
 }
 /* RESPONSIVE_V2_END */
+
+
+/* W10_BOTTOM_NAVIGATION_START */
+
+@media (max-width: 1199px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "header"
+      "content"
+      "sidebar";
+  }
+
+  .sidebar-area {
+    position: sticky;
+    top: auto;
+    bottom: 0;
+    z-index: 30;
+    height: auto;
+    overflow: visible;
+    background: var(--surface);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .content-area {
+    min-width: 0;
+  }
+}
+
+/* W10_BOTTOM_NAVIGATION_END */

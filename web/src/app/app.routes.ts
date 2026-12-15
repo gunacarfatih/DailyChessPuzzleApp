@@ -18,6 +18,19 @@ export const routes: Routes = [
             .then(m => m.Home),
       },
       {
+        path: 'puzzle',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/puzzle/puzzle-hub/puzzle-hub')
+            .then(m => m.PuzzleHub),
+      },
+      {
+        path: 'more',
+        loadComponent: () =>
+          import('./features/more/more')
+            .then(m => m.More),
+      },
+      {
         path: 'puzzle/daily',
         loadComponent: () =>
           import('./features/puzzle/daily/daily')

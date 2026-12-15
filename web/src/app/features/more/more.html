@@ -1,0 +1,60 @@
+<section class="hub-page" aria-labelledby="more-title">
+  <header class="page-heading">
+    <h1 id="more-title">Diğer</h1>
+    <p>Hesap, sosyal özellikler ve uygulama ayarları.</p>
+  </header>
+
+  @if (!session.isAuthenticated()) {
+    <div class="guest-panel">
+      <div>
+        <h2>Checkrix hesabınla devam et</h2>
+        <p>Sosyal özelliklere ve kişisel istatistiklerine eriş.</p>
+      </div>
+
+      <div class="guest-actions">
+        <a class="action-button" routerLink="/login">
+          Giriş yap
+        </a>
+
+        <a class="action-button secondary" routerLink="/register">
+          Kayıt ol
+        </a>
+      </div>
+    </div>
+  }
+
+  <div class="hub-grid">
+    @for (item of items; track item.route) {
+      <a class="hub-card" [routerLink]="item.route">
+        <span class="card-icon" aria-hidden="true">
+          {{ item.icon }}
+        </span>
+
+        <div class="card-content">
+          <h2>
+            {{ item.title }}
+
+            @if (notificationCount(item.route) > 0) {
+              <span class="hub-notification-badge">
+                {{
+                  notificationCount(item.route) > 99
+                    ? '99+'
+                    : notificationCount(item.route)
+                }}
+              </span>
+            }
+          </h2>
+          <p>{{ item.description }}</p>
+
+          @if (item.requiresAuth && !session.isAuthenticated()) {
+            <span class="card-badge">
+              Giriş gerekli
+            </span>
+          }
+        </div>
+
+        <span class="card-arrow" aria-hidden="true">›</span>
+      </a>
+    }
+  </div>
+</section>

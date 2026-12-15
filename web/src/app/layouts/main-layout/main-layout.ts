@@ -1,3 +1,8 @@
+import { computed } from '@angular/core';
+import { NavigationEnd } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, startWith } from 'rxjs';
+
 import {
   Component,
   effect,
@@ -24,6 +29,9 @@ import {
 const protectedRoutes = new Set([
   '/profile',
   '/puzzle/bonus',
+  '/battle',
+  '/friends',
+  '/messages',
 ]);
 
 @Component({
@@ -35,6 +43,19 @@ const protectedRoutes = new Set([
 export class MainLayout {
   private readonly session = inject(AuthSessionStore);
   private readonly router = inject(Router);
+
+  private readonly navigationPath = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.router.url),
+      startWith(this.router.url),
+    ),
+    { requireSync: true },
+  );
+
+  readonly showNavigationAccount = computed(() =>
+    this.navigationPath().split(/[?#]/)[0] === '/more',
+  );
 
   constructor() {
     effect(() => {
