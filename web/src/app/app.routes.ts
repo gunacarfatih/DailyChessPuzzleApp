@@ -43,6 +43,13 @@ export const routes: Routes = [
             .then(m => m.PracticeDashboard),
       },
       {
+        path: 'friends',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/friendship/friendship-dashboard/friendship-dashboard')
+            .then(m => m.FriendshipDashboard),
+      },
+      {
         path: 'leaderboard',
         loadComponent: () =>
           import('./features/leaderboard/leaderboard')

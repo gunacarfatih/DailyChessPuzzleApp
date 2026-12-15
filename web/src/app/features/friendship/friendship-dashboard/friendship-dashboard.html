@@ -1,0 +1,887 @@
+<main class="friendship-dashboard">
+  <header class="page-header">
+    <span class="eyebrow">CHECKRIX · SOCIAL</span>
+    <h1>Arkadaşlar</h1>
+    <p>Satranç topluluğuyla bağlantı kur.</p>
+  </header>
+
+  <nav class="tabs" aria-label="Arkadaşlık bölümleri">
+    @for (item of tabs; track item.value) {
+      <button
+        type="button"
+        [class.selected]="tab() === item.value"
+        [attr.aria-pressed]="tab() === item.value"
+        [disabled]="store.busy()"
+        (click)="selectTab(item.value)"
+      >
+        {{ item.label }}
+      </button>
+    }
+  </nav>
+
+  <p class="feedback" role="status" aria-live="polite">
+    {{ message() }}
+  </p>
+
+  @if (store.error(); as error) {
+    <p class="notice error" role="alert">
+      {{ error.errorCode || 'İşlem tamamlanamadı.' }}
+    </p>
+  }
+
+  <div class="social-layout">
+    <section class="panel">
+      @switch (tab()) {
+        @case ('friends') {
+          <div class="section-heading">
+            <h2>Arkadaşlarım</h2>
+
+            <button
+              type="button"
+              [disabled]="store.friends.loading()"
+              (click)="store.loadFriends()"
+            >
+              Yenile
+            </button>
+          </div>
+
+          @if (store.friends.loading()) {
+            <p role="status">Arkadaşlar yükleniyor...</p>
+          }
+
+          @for (item of store.friendItems(); track item.user.publicId) {
+            <button
+              type="button"
+              class="user-row"
+              [disabled]="store.busy()"
+              (click)="openUser(item.user)"
+            >
+              <span class="avatar">
+                {{ initials(item.user.username) }}
+              </span>
+
+              <span class="user-info">
+                <strong>{{ item.user.username }}</strong>
+                <small>
+                  {{ item.friendsSinceUtc | date:'dd.MM.yyyy' }}
+                  tarihinden beri arkadaş
+                </small>
+              </span>
+
+              <span>{{ item.user.countryCode || '' }}</span>
+            </button>
+          } @empty {
+            @if (!store.friends.loading() && !store.friends.error()) {
+              <p class="muted">Henüz arkadaşın bulunmuyor.</p>
+
+              <button type="button" (click)="selectTab('search')">
+                Arkadaş bul
+              </button>
+            }
+          }
+
+          @if (store.friends.error()) {
+            <p class="error" role="alert">
+              Arkadaş listesi yüklenemedi.
+            </p>
+          }
+
+          @if (store.hasNextFriendsPage()) {
+            <button
+              type="button"
+              class="load-more"
+              [disabled]="store.friends.loading()"
+              (click)="store.loadMoreFriends()"
+            >
+              Daha fazla göster
+            </button>
+          }
+        }
+
+        @case ('search') {
+          <h2>Kullanıcı ara</h2>
+
+          <form class="search-form" (submit)="searchUsers($event)">
+            <input
+              type="search"
+              aria-label="Kullanıcı adı"
+              placeholder="Kullanıcı adı ara..."
+              maxlength="100"
+              [value]="query()"
+              (input)="updateQuery($event)"
+            />
+
+            <button
+              type="submit"
+              class="primary"
+              [disabled]="store.searchResults.loading() || store.busy()"
+            >
+              Ara
+            </button>
+          </form>
+
+          @if (submittedQuery()) {
+            <div class="section-heading">
+              <small>Arama: {{ submittedQuery() }}</small>
+
+              <button type="button" (click)="clearSearch()">
+                Temizle
+              </button>
+            </div>
+          }
+
+          @if (store.searchResults.loading()) {
+            <p role="status">Kullanıcılar aranıyor...</p>
+          }
+
+          @for (user of store.searchItems(); track user.publicId) {
+            <button
+              type="button"
+              class="user-row"
+              [disabled]="store.busy()"
+              (click)="openUser(user)"
+            >
+              <span class="avatar">{{ initials(user.username) }}</span>
+
+              <span class="user-info">
+                <strong>{{ user.username }}</strong>
+                <small>{{ user.countryCode || '' }}</small>
+              </span>
+            </button>
+          } @empty {
+            @if (
+              submittedQuery()
+              && !store.searchResults.loading()
+              && !store.searchResults.error()
+            ) {
+              <p class="muted">Kullanıcı bulunamadı.</p>
+            }
+          }
+
+          @if (store.searchResults.error()) {
+            <p class="error" role="alert">Arama tamamlanamadı.</p>
+          }
+
+          @if (store.hasNextSearchPage()) {
+            <button
+              type="button"
+              class="load-more"
+              [disabled]="store.searchResults.loading()"
+              (click)="loadMoreSearch()"
+            >
+              Daha fazla göster
+            </button>
+          }
+        }
+
+        @case ('incoming') {
+          <div class="section-heading">
+            <h2>Gelen istekler</h2>
+
+            <button
+              type="button"
+              [disabled]="store.incomingRequests.loading()"
+              (click)="store.loadIncomingRequests()"
+            >
+              Yenile
+            </button>
+          </div>
+
+          @if (store.incomingRequests.loading()) {
+            <p role="status">İstekler yükleniyor...</p>
+          }
+
+          @for (item of store.incomingItems(); track item.requestId) {
+            <article class="request-card">
+              <button
+                type="button"
+                class="user-row"
+                [disabled]="store.busy()"
+                (click)="openUser(item.user)"
+              >
+                <span class="avatar">
+                  {{ initials(item.user.username) }}
+                </span>
+
+                <span class="user-info">
+                  <strong>{{ item.user.username }}</strong>
+                  <small>
+                    {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                  </small>
+                </span>
+              </button>
+
+              <div class="actions">
+                <button
+                  type="button"
+                  class="primary"
+                  [disabled]="store.busy()"
+                  (click)="acceptRequest(item.requestId)"
+                >
+                  Kabul et
+                </button>
+
+                <button
+                  type="button"
+                  [disabled]="store.busy()"
+                  (click)="rejectRequest(item.requestId)"
+                >
+                  Reddet
+                </button>
+              </div>
+            </article>
+          } @empty {
+            @if (
+              !store.incomingRequests.loading()
+              && !store.incomingRequests.error()
+            ) {
+              <p class="muted">Bekleyen gelen istek bulunmuyor.</p>
+            }
+          }
+
+          @if (store.incomingRequests.error()) {
+            <p class="error" role="alert">İstekler yüklenemedi.</p>
+          }
+
+          @if (store.hasNextIncomingPage()) {
+            <button
+              type="button"
+              class="load-more"
+              [disabled]="store.incomingRequests.loading()"
+              (click)="store.loadMoreIncomingRequests()"
+            >
+              Daha fazla göster
+            </button>
+          }
+        }
+
+        @case ('outgoing') {
+          <div class="section-heading">
+            <h2>Gönderilen istekler</h2>
+
+            <button
+              type="button"
+              [disabled]="store.outgoingRequests.loading()"
+              (click)="store.loadOutgoingRequests()"
+            >
+              Yenile
+            </button>
+          </div>
+
+          @if (store.outgoingRequests.loading()) {
+            <p role="status">İstekler yükleniyor...</p>
+          }
+
+          @for (item of store.outgoingItems(); track item.requestId) {
+            <article class="request-card">
+              <button
+                type="button"
+                class="user-row"
+                [disabled]="store.busy()"
+                (click)="openUser(item.user)"
+              >
+                <span class="avatar">
+                  {{ initials(item.user.username) }}
+                </span>
+
+                <span class="user-info">
+                  <strong>{{ item.user.username }}</strong>
+                  <small>
+                    {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                  </small>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                [disabled]="store.busy()"
+                (click)="cancelRequest(item.requestId)"
+              >
+                İsteği iptal et
+              </button>
+            </article>
+          } @empty {
+            @if (
+              !store.outgoingRequests.loading()
+              && !store.outgoingRequests.error()
+            ) {
+              <p class="muted">Bekleyen gönderilmiş istek bulunmuyor.</p>
+            }
+          }
+
+          @if (store.outgoingRequests.error()) {
+            <p class="error" role="alert">İstekler yüklenemedi.</p>
+          }
+
+          @if (store.hasNextOutgoingPage()) {
+            <button
+              type="button"
+              class="load-more"
+              [disabled]="store.outgoingRequests.loading()"
+              (click)="store.loadMoreOutgoingRequests()"
+            >
+              Daha fazla göster
+            </button>
+          }
+        }
+        @case ('blocked') {
+          <div class="section-heading">
+            <h2>Engellenen kullanıcılar</h2>
+
+            <button
+              type="button"
+              [disabled]="store.blockedUsers.loading()"
+              (click)="store.loadBlockedUsers()"
+            >
+              Yenile
+            </button>
+          </div>
+
+          @if (store.blockedUsers.loading()) {
+            <p role="status">Engellenenler yükleniyor...</p>
+          }
+
+          @for (item of store.blockedItems(); track item.user.publicId) {
+            <article class="request-card">
+              <div class="blocked-user-row">
+                <span class="avatar">
+                  {{ initials(item.user.username) }}
+                </span>
+
+                <span class="user-info">
+                  <strong>{{ item.user.username }}</strong>
+
+                  <small>
+                    {{ item.blockedAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                  </small>
+                </span>
+              </div>
+
+              <button
+                type="button"
+                class="full-width"
+                [disabled]="store.busy()"
+                (click)="unblockUser(item.user)"
+              >
+                Engeli kaldır
+              </button>
+            </article>
+          } @empty {
+            @if (
+              !store.blockedUsers.loading()
+              && !store.blockedUsers.error()
+            ) {
+              <p class="muted">
+                Engellediğin kullanıcı bulunmuyor.
+              </p>
+            }
+          }
+
+          @if (store.blockedUsers.error()) {
+            <p class="error" role="alert">
+              Engellenen kullanıcılar yüklenemedi.
+            </p>
+          }
+
+          @if (store.hasNextBlockedPage()) {
+            <button
+              type="button"
+              class="load-more"
+              [disabled]="store.blockedUsers.loading()"
+              (click)="store.loadMoreBlockedUsers()"
+            >
+              Daha fazla göster
+            </button>
+          }
+        }
+
+        @case ('privacy') {
+          <h2>Gizlilik ayarları</h2>
+
+          <p class="muted">
+            Diğer kullanıcıların seninle nasıl etkileşim
+            kurabileceğini belirle.
+          </p>
+
+          @if (store.privacy.loading()) {
+            <p role="status">Gizlilik ayarları yükleniyor...</p>
+          }
+
+          @if (privacyDraft(); as draft) {
+            <div class="privacy-fields">
+              @for (field of privacyFields; track field.key) {
+                <div class="privacy-field">
+                  <label [attr.for]="'privacy-' + field.key">
+                    <strong>{{ field.label }}</strong>
+
+                    <small>{{ field.description }}</small>
+                  </label>
+
+                  <select
+                    [id]="'privacy-' + field.key"
+                    [value]="draft[field.key]"
+                    [disabled]="privacySaving() || store.busy()"
+                    (change)="updatePrivacyField(field.key, $event)"
+                  >
+                    @for (audience of audiences; track audience.value) {
+                      <option [value]="audience.value">
+                        {{ audience.label }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              }
+            </div>
+
+            @if (privacyDirty()) {
+              <p class="muted">
+                Kaydedilmemiş değişikliklerin bulunuyor.
+              </p>
+            }
+
+            <div class="actions">
+              <button
+                type="button"
+                class="primary"
+                [disabled]="
+                  !privacyDirty()
+                  || privacySaving()
+                  || store.busy()
+                "
+                (click)="savePrivacy()"
+              >
+                Kaydet
+              </button>
+
+              <button
+                type="button"
+                [disabled]="
+                  !privacyDirty()
+                  || privacySaving()
+                  || store.busy()
+                "
+                (click)="discardPrivacyChanges()"
+              >
+                Vazgeç
+              </button>
+            </div>
+          }
+
+          @if (store.privacy.error()) {
+            <p class="error" role="alert">
+              Gizlilik ayarları yüklenemedi.
+            </p>
+
+            <button
+              type="button"
+              [disabled]="store.privacy.loading()"
+              (click)="loadPrivacy()"
+            >
+              Tekrar dene
+            </button>
+          }
+        }
+
+        @case ('leaderboard') {
+          <div class="section-heading">
+            <h2>Arkadaş sıralaması</h2>
+
+            <button
+              type="button"
+              [disabled]="store.leaderboard.loading()"
+              (click)="loadLeaderboard()"
+            >
+              Yenile
+            </button>
+          </div>
+
+          <div class="leaderboard-filters">
+            <button
+              type="button"
+              [class.selected]="leaderboardMode() === 'daily'"
+              [attr.aria-pressed]="leaderboardMode() === 'daily'"
+              [disabled]="store.leaderboard.loading()"
+              (click)="selectLeaderboardMode('daily')"
+            >
+              Günlük bulmaca
+            </button>
+
+            <button
+              type="button"
+              [class.selected]="leaderboardMode() === 'rush'"
+              [attr.aria-pressed]="leaderboardMode() === 'rush'"
+              [disabled]="store.leaderboard.loading()"
+              (click)="selectLeaderboardMode('rush')"
+            >
+              Puzzle Rush
+            </button>
+          </div>
+
+          @if (leaderboardMode() === 'rush') {
+            <div class="leaderboard-filters">
+              <button
+                type="button"
+                [class.selected]="leaderboardDuration() === 180"
+                [attr.aria-pressed]="leaderboardDuration() === 180"
+                [disabled]="store.leaderboard.loading()"
+                (click)="selectLeaderboardDuration(180)"
+              >
+                3 dakika
+              </button>
+
+              <button
+                type="button"
+                [class.selected]="leaderboardDuration() === 300"
+                [attr.aria-pressed]="leaderboardDuration() === 300"
+                [disabled]="store.leaderboard.loading()"
+                (click)="selectLeaderboardDuration(300)"
+              >
+                5 dakika
+              </button>
+            </div>
+          }
+
+          <div class="leaderboard-filters">
+            @for (period of leaderboardPeriods; track period.value) {
+              <button
+                type="button"
+                [class.selected]="leaderboardPeriod() === period.value"
+                [attr.aria-pressed]="leaderboardPeriod() === period.value"
+                [disabled]="store.leaderboard.loading()"
+                (click)="selectLeaderboardPeriod(period.value)"
+              >
+                {{ period.label }}
+              </button>
+            }
+          </div>
+
+          @if (store.leaderboard.loading()) {
+            <p role="status">Sıralama yükleniyor...</p>
+          }
+
+          @if (store.leaderboard.data(); as leaderboard) {
+            <p class="muted">
+              Sıralamadaki oyuncu sayısı:
+              {{ leaderboard.rankedUserCount }}
+            </p>
+
+            <div class="leaderboard-table-wrapper">
+              <table class="leaderboard-table">
+                <thead>
+                  <tr>
+                    <th>Sıra</th>
+                    <th>Oyuncu</th>
+                    <th>Skor</th>
+                    <th>Çözülen</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (entry of leaderboard.entries; track entry.user.publicId) {
+                    <tr [class.current-user]="entry.isCurrentUser">
+                      <td>{{ entry.rank }}</td>
+
+                      <td>
+                        @if (entry.isCurrentUser) {
+                          <strong>{{ entry.user.username }} (Sen)</strong>
+                        } @else {
+                          <button
+                            type="button"
+                            class="leaderboard-user"
+                            [disabled]="store.busy()"
+                            (click)="openUser(entry.user)"
+                          >
+                            {{ entry.user.username }}
+                          </button>
+                        }
+                      </td>
+
+                      <td>{{ entry.score | number:'1.0-0' }}</td>
+
+                      <td>{{ entry.solvedCount ?? '—' }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4">
+                        Henüz sıralama verisi bulunmuyor.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (leaderboard.currentUser; as current) {
+              <div class="own-ranking">
+                <strong>Senin sıran: {{ current.rank }}</strong>
+
+                <span>
+                  Skor: {{ current.score | number:'1.0-0' }}
+                </span>
+              </div>
+            }
+          }
+
+          @if (store.leaderboard.error()) {
+            <p class="error" role="alert">
+              Arkadaş sıralaması yüklenemedi.
+            </p>
+
+            <button
+              type="button"
+              (click)="loadLeaderboard()"
+            >
+              Tekrar dene
+            </button>
+          }
+        }
+      }
+    </section>
+
+    <aside class="panel detail-panel">
+      @if (selectedUser(); as user) {
+        <div class="section-heading">
+          <h2>Kullanıcı detayları</h2>
+
+          <button
+            type="button"
+            aria-label="Kullanıcı detaylarını kapat"
+            (click)="closeUser()"
+          >
+            Kapat
+          </button>
+        </div>
+
+        <div class="profile-header">
+          <span class="avatar large">
+            {{ initials(user.username) }}
+          </span>
+
+          <h3>{{ user.username }}</h3>
+          <p class="muted">{{ user.countryCode || '' }}</p>
+        </div>
+
+        @if (detailLoading()) {
+          <p role="status">Kullanıcı bilgileri yükleniyor...</p>
+        }
+
+        @if (store.presence.data(); as presence) {
+          <p class="presence">
+            <span
+              class="presence-dot"
+              [class.online]="presence.status === 1"
+              [class.in-game]="presence.status === 2"
+            ></span>
+
+            {{ presenceLabel(presence.status) }}
+          </p>
+
+          @if (presence.lastSeenAtUtc) {
+            <p class="muted">
+              Son görülme:
+              {{ presence.lastSeenAtUtc | date:'dd.MM.yyyy HH:mm' }}
+            </p>
+          }
+        }
+
+        @if (store.relationship.data(); as relationship) {
+          <p class="relationship">
+            {{ relationshipLabel(relationship.status) }}
+          </p>
+
+          @if (relationship.canSendFriendRequest) {
+            <button
+              type="button"
+              class="primary full-width"
+              [disabled]="store.busy() || detailLoading()"
+              (click)="sendRequest()"
+            >
+              Arkadaşlık isteği gönder
+            </button>
+          }
+
+          @if (relationship.pendingRequestId; as requestId) {
+            @if (
+              relationship.status === relationshipStatus.IncomingRequest
+            ) {
+              <div class="actions">
+                <button
+                  type="button"
+                  class="primary"
+                  [disabled]="store.busy() || detailLoading()"
+                  (click)="acceptRequest(requestId)"
+                >
+                  Kabul et
+                </button>
+
+                <button
+                  type="button"
+                  [disabled]="store.busy() || detailLoading()"
+                  (click)="rejectRequest(requestId)"
+                >
+                  Reddet
+                </button>
+              </div>
+            }
+
+            @if (
+              relationship.status === relationshipStatus.OutgoingRequest
+            ) {
+              <button
+                type="button"
+                class="full-width"
+                [disabled]="store.busy() || detailLoading()"
+                (click)="cancelRequest(requestId)"
+              >
+                İsteği iptal et
+              </button>
+            }
+          }
+
+          @if (
+            relationship.status === relationshipStatus.Friends
+          ) {
+            <button
+              type="button"
+              class="full-width danger"
+              [disabled]="store.busy() || detailLoading()"
+              (click)="removeFriend()"
+            >
+              Arkadaşlıktan çıkar
+            </button>
+          }
+        }
+
+        <div class="user-safety-actions">
+          @if (store.relationship.data(); as relationship) {
+            @if (
+              relationship.status !== relationshipStatus.Blocked
+              && relationship.status !== relationshipStatus.Unavailable
+            ) {
+              <button
+                type="button"
+                class="full-width danger"
+                [disabled]="store.busy() || detailLoading()"
+                (click)="blockSelectedUser()"
+              >
+                Kullanıcıyı engelle
+              </button>
+            }
+          }
+
+          <button
+            type="button"
+            class="full-width danger"
+            [disabled]="store.busy() || detailLoading()"
+            (click)="openReport()"
+          >
+            Kullanıcıyı raporla
+          </button>
+        </div>
+
+        @if (store.relationship.error() || store.presence.error()) {
+          <p class="error" role="alert">
+            Bazı kullanıcı bilgileri yüklenemedi.
+          </p>
+        }
+
+        <button
+          type="button"
+          class="full-width refresh-button"
+          [disabled]="detailLoading() || store.busy()"
+          (click)="refreshSelectedUser()"
+        >
+          Bilgileri yenile
+        </button>
+      } @else {
+        <h2>Kullanıcı detayları</h2>
+
+        <p class="muted">
+          Bilgilerini görüntülemek için listeden bir kullanıcı seç.
+        </p>
+      }
+    </aside>
+  </div>
+  @if (reportTarget(); as user) {
+    <section
+      class="panel report-panel"
+      aria-labelledby="report-title"
+    >
+      <div class="section-heading">
+        <h2 id="report-title">Kullanıcıyı raporla</h2>
+
+        <button
+          type="button"
+          [disabled]="reportSubmitting()"
+          (click)="closeReport()"
+        >
+          Kapat
+        </button>
+      </div>
+
+      <p>Raporlanan kullanıcı: <strong>{{ user.username }}</strong></p>
+
+      <form class="report-form" (submit)="submitReport($event)">
+        <label for="report-reason">Raporlama nedeni</label>
+
+        <select
+          id="report-reason"
+          [value]="reportReason()"
+          [disabled]="reportSubmitting()"
+          (change)="updateReportReason($event)"
+        >
+          @for (reason of reportReasons; track reason.value) {
+            <option [value]="reason.value">
+              {{ reason.label }}
+            </option>
+          }
+        </select>
+
+        <label for="report-description">
+          Açıklama
+        </label>
+
+        <textarea
+          id="report-description"
+          rows="5"
+          [attr.maxlength]="reportMaximumLength"
+          [value]="reportDescription()"
+          [disabled]="reportSubmitting()"
+          placeholder="Raporlama nedenini açıklayabilirsin..."
+          (input)="updateReportDescription($event)"
+        ></textarea>
+
+        <small class="character-count">
+          {{ reportDescription().length }} /
+          {{ reportMaximumLength }}
+        </small>
+
+        <p class="muted">
+          Raporlar yalnızca gerçek ihlaller için gönderilmelidir.
+        </p>
+
+        @if (message()) {
+          <p role="status">{{ message() }}</p>
+        }
+
+        <div class="actions">
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="reportSubmitting() || store.busy()"
+          >
+            Raporu gönder
+          </button>
+
+          <button
+            type="button"
+            [disabled]="reportSubmitting()"
+            (click)="closeReport()"
+          >
+            Vazgeç
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+</main>

@@ -1,0 +1,405 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.friendship-dashboard {
+  box-sizing: border-box;
+  width: min(100%, 1200px);
+  margin-inline: auto;
+  padding: clamp(12px, 3vw, 28px);
+}
+
+.page-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.eyebrow {
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  opacity: .65;
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  margin: 10px 0;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin: 0 0 14px;
+}
+
+button,
+input {
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  border: 1px solid
+    color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+button {
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #d4a84f;
+  outline-offset: 3px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabs button {
+  flex: 1 1 140px;
+}
+
+.selected {
+  border-color: #d4a84f;
+  background: color-mix(in srgb, #d4a84f 15%, transparent);
+}
+
+.social-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.panel {
+  min-width: 0;
+  padding: clamp(12px, 3vw, 22px);
+  border: 1px solid
+    color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.section-heading h2 {
+  margin: 0;
+}
+
+.section-heading button {
+  font-size: .8rem;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: start;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #d4a84f 22%, transparent);
+  font-weight: 700;
+}
+
+.avatar.large {
+  width: 76px;
+  height: 76px;
+  margin-inline: auto;
+  font-size: 1.6rem;
+}
+
+.user-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+small,
+.muted {
+  opacity: .72;
+  font-size: .82rem;
+}
+
+.search-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.search-form input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+}
+
+.primary {
+  background: #d4a84f;
+  color: #181818;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+.request-card {
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid
+    color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 10px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.actions button {
+  flex: 1;
+}
+
+.load-more,
+.full-width {
+  width: 100%;
+}
+
+.load-more,
+.refresh-button {
+  margin-top: 12px;
+}
+
+.profile-header {
+  text-align: center;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+
+.presence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presence-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #858585;
+}
+
+.presence-dot.online {
+  background: #299b57;
+}
+
+.presence-dot.in-game {
+  background: #d4a84f;
+}
+
+.relationship {
+  font-weight: 700;
+}
+
+.feedback {
+  min-height: 24px;
+  font-size: .85rem;
+}
+
+.notice {
+  padding: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.error,
+.danger {
+  color: #d44747;
+}
+
+@media (max-width: 800px) {
+  .social-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+select,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid
+    color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  color: inherit;
+  font: inherit;
+}
+
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #d4a84f;
+  outline-offset: 3px;
+}
+
+select option {
+  background: Canvas;
+  color: CanvasText;
+}
+
+select:disabled,
+textarea:disabled {
+  opacity: .55;
+}
+
+.blocked-user-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.privacy-fields {
+  display: grid;
+  gap: 16px;
+  margin-block: 20px;
+}
+
+.privacy-field {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid
+    color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.privacy-field label {
+  display: grid;
+  gap: 6px;
+}
+
+.user-safety-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.leaderboard-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.leaderboard-filters button {
+  flex: 1 1 auto;
+  font-size: .8rem;
+}
+
+.leaderboard-table-wrapper {
+  overflow-x: auto;
+}
+
+.leaderboard-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .85rem;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+  padding: 12px 6px;
+  text-align: start;
+  border-bottom: 1px solid
+    color-mix(in srgb, currentColor 12%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-table th:nth-child(n + 3),
+.leaderboard-table td:nth-child(n + 3) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-user {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  text-align: start;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.current-user {
+  background: color-mix(in srgb, #d4a84f 12%, transparent);
+}
+
+.own-ranking {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #d4a84f 12%, transparent);
+}
+
+.report-panel {
+  max-width: 680px;
+  margin: 20px auto 0;
+}
+
+.report-form {
+  display: grid;
+  gap: 12px;
+}
+
+.report-form textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.character-count {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .leaderboard-table {
+    font-size: .75rem;
+  }
+
+  .leaderboard-table th,
+  .leaderboard-table td {
+    padding-inline: 4px;
+  }
+}

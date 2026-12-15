@@ -3,6 +3,7 @@ import {
   effect,
   inject,
   Injectable,
+  signal,
   untracked,
 } from '@angular/core';
 
@@ -50,6 +51,19 @@ export class FriendshipRealtime {
   private readonly destroyRef = inject(DestroyRef);
 
   private work = emptyWork();
+
+  private readonly detailRevisionState = signal(0);
+  private readonly searchRevisionState = signal(0);
+  private readonly leaderboardRevisionState = signal(0);
+
+  readonly detailRevision =
+    this.detailRevisionState.asReadonly();
+
+  readonly searchRevision =
+    this.searchRevisionState.asReadonly();
+
+  readonly leaderboardRevision =
+    this.leaderboardRevisionState.asReadonly();
 
   private generation = this.auth.generation();
 
@@ -334,18 +348,16 @@ export class FriendshipRealtime {
     };
 
     try {
-      if (work.relationship) {
-        this.store.invalidateRelationship();
-      } else if (work.presence) {
-        this.store.invalidatePresence();
+      if (work.relationship || work.presence) {
+        this.detailRevisionState.update(value => value + 1);
       }
 
       if (work.leaderboard) {
-        this.store.invalidateLeaderboard();
+        this.leaderboardRevisionState.update(value => value + 1);
       }
 
       if (work.search) {
-        this.store.invalidateSearch();
+        this.searchRevisionState.update(value => value + 1);
       }
 
       // Refresh only resources already requested
@@ -354,7 +366,8 @@ export class FriendshipRealtime {
 
       if (
         this.store.friends.data() !== null ||
-        this.store.friends.loading()
+        this.store.friends.loading() ||
+        this.store.friends.error() !== null
       ) {
         enqueue(
           'friends',
@@ -370,7 +383,8 @@ export class FriendshipRealtime {
 
       if (
         this.store.incomingRequests.data() !== null ||
-        this.store.incomingRequests.loading()
+        this.store.incomingRequests.loading() ||
+        this.store.incomingRequests.error() !== null
       ) {
         enqueue(
           'incoming',
@@ -386,7 +400,8 @@ export class FriendshipRealtime {
 
       if (
         this.store.outgoingRequests.data() !== null ||
-        this.store.outgoingRequests.loading()
+        this.store.outgoingRequests.loading() ||
+        this.store.outgoingRequests.error() !== null
       ) {
         enqueue(
           'outgoing',
@@ -402,7 +417,8 @@ export class FriendshipRealtime {
 
       if (
         this.store.blockedUsers.data() !== null ||
-        this.store.blockedUsers.loading()
+        this.store.blockedUsers.loading() ||
+        this.store.blockedUsers.error() !== null
       ) {
         enqueue(
           'blocked',
@@ -418,7 +434,8 @@ export class FriendshipRealtime {
 
       if (
         this.store.privacy.data() !== null ||
-        this.store.privacy.loading()
+        this.store.privacy.loading() ||
+        this.store.privacy.error() !== null
       ) {
         enqueue(
           'privacy',
