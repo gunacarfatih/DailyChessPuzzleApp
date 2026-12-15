@@ -31,6 +31,12 @@ export const routes: Routes = [
             .then(m => m.Bonus),
       },
       {
+        path: 'rush',
+        loadComponent: () =>
+          import('./features/rush/rush-dashboard/rush-dashboard')
+            .then(m => m.RushDashboard),
+      },
+      {
         path: 'leaderboard',
         loadComponent: () =>
           import('./features/leaderboard/leaderboard')

@@ -1,0 +1,351 @@
+<main class="rush-dashboard">
+  <header class="rush-header">
+    <span class="eyebrow">CHECKRIX · PUZZLE RUSH</span>
+    <h1>Puzzle Rush</h1>
+    <p>Süre dolmadan mümkün olduğunca fazla bulmaca çöz.</p>
+  </header>
+
+  <div class="rush-layout">
+    <section class="rush-panel game-panel">
+
+      @if (!active()) {
+        <h2>Oyun süresi</h2>
+
+        <div class="mode-grid">
+          @for (duration of durations; track duration) {
+            <button
+              type="button"
+              class="mode-card"
+              [class.selected]="selectedDuration() === duration"
+              [attr.aria-pressed]="selectedDuration() === duration"
+              [disabled]="working() || store.busy() || !!store.pending() || restoringSession() || recoveryRequired()"
+              (click)="selectDuration(duration)"
+            >
+              <strong>{{ duration / 60 }}</strong>
+              <span>Dakika</span>
+              <small>
+                {{ duration === 300 ? 5 : 3 }} yanlış hakkı
+              </small>
+            </button>
+          }
+        </div>
+      }
+
+      @if (active() || finished()) {
+        <div class="game-metrics">
+          <div>
+            <span>Kalan süre</span>
+            <strong [class.danger]="remainingSeconds() <= 15">
+              {{ timerText() }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Skor</span>
+            <strong>{{ store.score() }}</strong>
+          </div>
+
+          <div>
+            <span>Yanlış hakkı</span>
+            <strong>{{ remainingWrongMoves() }}</strong>
+          </div>
+        </div>
+      }
+
+      <div class="board-wrapper">
+        <app-chessboard
+          [fen]="boardFen()"
+          [flipped]="flipped()"
+          [interactive]="active()"
+          [disabled]="!inputEnabled()"
+          (moveRequested)="submitMove($event)"
+        />
+      </div>
+
+      <div
+        class="feedback"
+        role="status"
+        aria-live="polite"
+        [class.correct]="feedbackKind() === 'correct'"
+        [class.wrong]="feedbackKind() === 'wrong'"
+      >
+        {{ feedback() }}
+      </div>
+
+      @if (restoringSession()) {
+        <p class="notice" role="status">
+          Aktif oyun oturumu kurtarılıyor...
+        </p>
+      }
+
+      @if (recoveryRequired()) {
+        <div class="notice error" role="alert">
+          <p>Aktif oyun oturumu kurtarılamadı.</p>
+
+          <button
+            type="button"
+            [disabled]="restoringSession() || store.busy()"
+            (click)="restoreActiveSession()"
+          >
+            Tekrar dene
+          </button>
+        </div>
+      }
+
+      @if (store.pending()) {
+        <div class="notice">
+          <p>Doğrulanmayı bekleyen bir hamle mevcut.</p>
+
+          <button
+            type="button"
+            [disabled]="working() || store.busy()"
+            (click)="recoverPending()"
+          >
+            Oturumu kurtar
+          </button>
+        </div>
+      }
+
+      @if (store.error(); as error) {
+        <div class="notice error" role="alert">
+          {{ error.errorCode || 'İşlem tamamlanamadı.' }}
+
+          @if (active() && !store.pending()) {
+            <button
+              type="button"
+              [disabled]="working() || store.busy()"
+              (click)="refreshSession()"
+            >
+              Yeniden bağlan
+            </button>
+          }
+        </div>
+      }
+
+      @if (finished()) {
+        <div class="result">
+          <h2>Oyun tamamlandı</h2>
+          <strong class="result-score">{{ store.score() }}</strong>
+          <p>Çözülen bulmaca</p>
+          <p>Yanlış hamle: {{ store.wrongMoves() }}</p>
+        </div>
+      }
+
+      @if (!active()) {
+        <button
+          type="button"
+          class="primary"
+          [disabled]="working() || store.busy() || !!store.pending() || restoringSession() || recoveryRequired()"
+          (click)="startGame()"
+        >
+          @if (working() || store.busy()) {
+            İşlem sürüyor...
+          } @else if (finished()) {
+            Tekrar oyna
+          } @else {
+            Oyunu başlat
+          }
+        </button>
+      }
+
+      @if (active() && puzzle(); as currentPuzzle) {
+        <p class="rating">
+          Bulmaca zorluğu: {{ currentPuzzle.rating }}
+        </p>
+      }
+
+      @if (active() && remainingSeconds() === 0) {
+        <p class="notice" role="status">
+          Süre doldu. Sunucu sonucu doğrulanıyor.
+        </p>
+      }
+    </section>
+
+    <aside class="side-panels">
+      <section class="rush-panel">
+        <h2>Liderlik tablosu</h2>
+
+        <div class="period-grid">
+          @for (item of periods; track item.value) {
+            <button
+              type="button"
+              [class.selected]="period() === item.value"
+              [attr.aria-pressed]="period() === item.value"
+              (click)="selectPeriod(item.value)"
+            >
+              {{ item.label }}
+            </button>
+          }
+        </div>
+
+        <p class="muted">
+          {{ selectedDuration() / 60 }} dakikalık oyunlar
+        </p>
+
+        @if (store.leaderboard.loading()) {
+          <p role="status">Sıralama güncelleniyor...</p>
+        }
+
+        @if (store.leaderboard.data(); as leaderboard) {
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sıra</th>
+                  <th>Oyuncu</th>
+                  <th>Skor</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (
+                  entry of leaderboard.entries;
+                  track entry.publicId
+                ) {
+                  <tr>
+                    <td>{{ entry.rank }}</td>
+                    <td>{{ entry.username }}</td>
+                    <td>{{ entry.score }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3">Henüz sonuç yok.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (leaderboard.currentUser; as currentUser) {
+            <p class="notice">
+              Sıran: {{ currentUser.rank }}
+              · Skorun: {{ currentUser.score }}
+            </p>
+          }
+        }
+
+        @if (store.leaderboard.error()) {
+          <p class="error">Sıralama yüklenemedi.</p>
+          <button type="button" (click)="refreshLeaderboard()">
+            Yenile
+          </button>
+        }
+      </section>
+
+      <section class="rush-panel">
+        <h2>İstatistiklerim</h2>
+
+        @if (!auth.isAuthenticated()) {
+          <p class="muted">
+            Kişisel istatistikler için giriş yapmalısın.
+          </p>
+        } @else {
+          @if (store.stats.loading()) {
+            <p role="status">Yükleniyor...</p>
+          }
+
+          @if (store.stats.data(); as stats) {
+            <dl class="stats-grid">
+              <dt>Toplam oyun</dt>
+              <dd>{{ stats.totalGames }}</dd>
+
+              <dt>En iyi skor</dt>
+              <dd>{{ stats.bestScore }}</dd>
+
+              <dt>Çözülen bulmaca</dt>
+              <dd>{{ stats.totalSolved }}</dd>
+
+              <dt>Yanlış hamle</dt>
+              <dd>{{ stats.totalWrongMoves }}</dd>
+
+              <dt>Ortalama skor</dt>
+              <dd>{{ stats.averageScore | number:'1.0-2' }}</dd>
+            </dl>
+          }
+
+          @if (store.stats.error()) {
+            <p class="error">İstatistikler yüklenemedi.</p>
+
+            <button
+              type="button"
+              (click)="refreshPersonalData()"
+            >
+              Tekrar dene
+            </button>
+          }
+        }
+      </section>
+
+      @if (auth.isAuthenticated()) {
+        <section class="rush-panel">
+          <h2>Oyun geçmişi</h2>
+
+          @if (store.history.loading()) {
+            <p role="status">Yükleniyor...</p>
+          }
+
+          @if (store.history.data(); as history) {
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tarih</th>
+                    <th>Skor</th>
+                    <th>Yanlış</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (entry of history.entries; track entry.sessionId) {
+                    <tr>
+                      <td>
+                        {{ entry.completedAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                      </td>
+                      <td>{{ entry.score }}</td>
+                      <td>{{ entry.wrongMoves }}</td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="3">Henüz oyun bulunmuyor.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="pagination">
+              <button
+                type="button"
+                [disabled]="historyPage() <= 1 || store.history.loading()"
+                (click)="changeHistoryPage(-1)"
+              >
+                Önceki
+              </button>
+
+              <span>{{ historyPage() }}</span>
+
+              <button
+                type="button"
+                [disabled]="!historyHasNext() || store.history.loading()"
+                (click)="changeHistoryPage(1)"
+              >
+                Sonraki
+              </button>
+            </div>
+          }
+
+          @if (store.history.error()) {
+            <p class="error">Oyun geçmişi yüklenemedi.</p>
+
+            <button
+              type="button"
+              (click)="refreshPersonalData()"
+            >
+              Tekrar dene
+            </button>
+          }
+        </section>
+      }
+    </aside>
+  </div>
+</main>

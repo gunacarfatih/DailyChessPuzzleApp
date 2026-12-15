@@ -1,0 +1,242 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.rush-dashboard {
+  box-sizing: border-box;
+  width: min(100%, 1200px);
+  margin-inline: auto;
+  padding: clamp(12px, 3vw, 28px);
+}
+
+.rush-header {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.eyebrow {
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  opacity: .65;
+}
+
+h1 {
+  margin: 10px 0;
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+h2 {
+  margin: 0 0 16px;
+  font-size: 1.15rem;
+}
+
+.rush-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.rush-panel {
+  min-width: 0;
+  padding: clamp(12px, 3vw, 22px);
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+
+.side-panels {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+
+button {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+button:focus-visible {
+  outline: 2px solid #d4a84f;
+  outline-offset: 3px;
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.mode-card {
+  display: grid;
+  gap: 5px;
+  padding: 14px 8px;
+  text-align: center;
+}
+
+.mode-card strong {
+  font-size: 2rem;
+}
+
+.selected {
+  border-color: #d4a84f;
+  background: color-mix(in srgb, #d4a84f 15%, transparent);
+}
+
+.game-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.game-metrics div {
+  display: grid;
+  gap: 6px;
+  padding: 12px 4px;
+  text-align: center;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.game-metrics span {
+  font-size: .75rem;
+}
+
+.game-metrics strong {
+  font-size: clamp(1.2rem, 4vw, 1.8rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-wrapper {
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+.board-wrapper app-chessboard {
+  display: block;
+  width: 100%;
+}
+
+.feedback {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.correct {
+  color: #27874a;
+}
+
+.wrong,
+.danger,
+.error {
+  color: #d44747;
+}
+
+.primary {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  background: #d4a84f;
+  color: #181818;
+  font-weight: 700;
+}
+
+.notice {
+  margin-block: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.result {
+  text-align: center;
+  padding: 12px;
+}
+
+.result-score {
+  font-size: 3rem;
+}
+
+.rating,
+.muted {
+  opacity: .75;
+  font-size: .85rem;
+}
+
+.period-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.period-grid button {
+  font-size: .8rem;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .85rem;
+}
+
+th,
+td {
+  padding: 10px 6px;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+th:last-child,
+td:last-child {
+  text-align: end;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  margin: 0;
+}
+
+.stats-grid dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 850px) {
+  .rush-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
