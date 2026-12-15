@@ -1,3 +1,7 @@
+import { inject as w117Inject } from '@angular/core';
+import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
+import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
+import { featureLocale } from '../../../core/i18n/feature-locale';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,6 +14,7 @@ import {
 } from '@angular/core';
 
 import { DatePipe } from '@angular/common';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Chess } from 'chess.js';
 import { firstValueFrom } from 'rxjs';
 import { FriendshipApi } from '../../../core/services/friendship-api';
@@ -37,13 +42,24 @@ import type {
 @Component({
   selector: 'app-battle-dashboard',
   standalone: true,
-  imports: [DatePipe, Chessboard],
+  imports: [DatePipe, Chessboard, TranslocoPipe],
   templateUrl: './battle-dashboard.html',
   styleUrl: './battle-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BattleDashboard {
+  private readonly w117Translation = w117Inject(W117TranslocoService);
+
+  private readonly w117Language = w117ToSignal(
+    this.w117Translation.langChanges$,
+    { initialValue: this.w117Translation.getActiveLang() },
+  );
+
+  readonly w117Locale = (): string =>
+    featureLocale(this.w117Language());
+
   readonly store = inject(BattleStore);
+  private readonly transloco = inject(TranslocoService);
 
   private readonly realtime = inject(BattleRealtime);
   private readonly auth = inject(AuthSessionStore);
@@ -199,15 +215,15 @@ export class BattleDashboard {
   readonly resultLabel = computed(() => {
     switch (this.store.outcome()) {
       case BattleOutcome.Win:
-        return 'Kazandın!';
+        return 'webBattleWin';
       case BattleOutcome.Loss:
-        return 'Karşılaşmayı kaybettin';
+        return 'webBattleLoss';
       case BattleOutcome.Draw:
-        return 'Berabere';
+        return 'webBattleDraw';
       case BattleOutcome.Cancelled:
-        return 'Karşılaşma iptal edildi';
+        return 'webBattleCancelled';
       default:
-        return 'Karşılaşma tamamlandı';
+        return 'webBattleCompleted';
     }
   });
 
@@ -261,11 +277,11 @@ export class BattleDashboard {
           this.lastFeedbackVersion = session.version;
 
           if (session.isCorrect === false) {
-            this.gameplayFeedback.set('Yanlış hamle');
+            this.gameplayFeedback.set('wrongMove');
           } else if (session.puzzleSolved) {
-            this.gameplayFeedback.set('Bulmaca çözüldü!');
+            this.gameplayFeedback.set('practicePuzzleSolved');
           } else if (session.isCorrect === true) {
-            this.gameplayFeedback.set('Doğru hamle');
+            this.gameplayFeedback.set('webBattleCorrectMove');
           }
         }
       });
@@ -347,7 +363,7 @@ export class BattleDashboard {
     } catch {
       if (this.current(generation)) {
         this.feedback.set(
-          'Battle bilgileri yüklenemedi. Tekrar deneyebilirsin.',
+          'webBattleLoadFailed',
         );
       }
     } finally {
@@ -385,7 +401,7 @@ export class BattleDashboard {
     }
 
     if (this.store.error()) {
-      this.feedback.set('Eşleşme başlatılamadı.');
+      this.feedback.set('webBattleQueueFailed');
       return;
     }
 
@@ -468,7 +484,7 @@ export class BattleDashboard {
 
     if (!result) {
       this.readyMatchId = null;
-      this.feedback.set('Hazır bilgisi gönderilemedi.');
+      this.feedback.set('webBattleReadyFailed');
     }
   }
 
@@ -490,7 +506,7 @@ export class BattleDashboard {
       return;
     }
 
-    if (!window.confirm('Bu bulmacayı geçmek istiyor musun?')) {
+    if (!window.confirm(this.transloco.translate('webBattleConfirmSkip'))) {
       return;
     }
 
@@ -504,7 +520,7 @@ export class BattleDashboard {
       return;
     }
 
-    if (!window.confirm('Karşılaşmadan çekilmek istiyor musun?')) {
+    if (!window.confirm(this.transloco.translate('webBattleConfirmForfeit'))) {
       return;
     }
 
@@ -565,7 +581,7 @@ export class BattleDashboard {
 
     if (query.length < 2 || query.length > 100) {
       this.invitationSearchError.set(
-        'En az 2, en fazla 100 karakter gir.',
+        'webBattleSearchLength',
       );
       return;
     }
@@ -637,7 +653,7 @@ export class BattleDashboard {
     } catch {
       if (current()) {
         this.invitationSearchError.set(
-          'Kullanıcılar yüklenemedi. Tekrar deneyebilirsin.',
+          'webBattleSearchFailed',
         );
       }
     } finally {
@@ -691,7 +707,7 @@ export class BattleDashboard {
       || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(publicId)
     ) {
       this.feedback.set(
-        'Geçerli kullanıcı adı ve kullanıcı kimliği gerekli.',
+        'webBattleInvalidTarget',
       );
       return;
     }
@@ -725,10 +741,10 @@ export class BattleDashboard {
       this.invitationSearchHasNext.set(false);
       this.invitationSearchRevision++;
       this.invitationSearchLoading.set(false);
-      this.feedback.set('Davet gönderildi.');
+      this.feedback.set('webBattleInvitationSent');
       await this.store.loadOutgoingInvitations();
     } else {
-      this.feedback.set('Davet gönderilemedi.');
+      this.feedback.set('webMsgInviteSendFailed');
     }
   }
 

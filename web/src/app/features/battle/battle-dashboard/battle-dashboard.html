@@ -2,8 +2,8 @@
   <header class="page-header">
     <div>
       <span class="eyebrow">CHECKRIX</span>
-      <h1>Puzzle Battle</h1>
-      <p>Rakibinden daha fazla bulmaca çöz.</p>
+      <h1>{{ 'webHubBattleTitle' | transloco }}</h1>
+      <p>{{ 'webBattleDescription' | transloco }}</p>
     </div>
 
     <button
@@ -11,42 +11,42 @@
       [disabled]="locked()"
       (click)="refresh()"
     >
-      Yenile
+      {{ 'refresh' | transloco }}
     </button>
   </header>
 
   @if (profile(); as stats) {
     <section class="stats">
       <article>
-        <span>Battle reytingi</span>
+        <span>{{ 'webBattleRating' | transloco }}</span>
         <strong>{{ stats.rating }}</strong>
       </article>
 
       <article>
-        <span>En yüksek reyting</span>
+        <span>{{ 'webBattlePeakRating' | transloco }}</span>
         <strong>{{ stats.peakRating }}</strong>
       </article>
 
       <article>
-        <span>Dereceli galibiyet</span>
+        <span>{{ 'webBattleRankedWins' | transloco }}</span>
         <strong>{{ stats.rankedWins }}</strong>
       </article>
 
       <article>
-        <span>Dereceli maç</span>
+        <span>{{ 'webBattleRankedMatches' | transloco }}</span>
         <strong>{{ stats.rankedMatches }}</strong>
       </article>
     </section>
   }
 
-  <nav class="tabs" aria-label="Battle bölümleri">
+  <nav class="tabs" [attr.aria-label]="'webBattleSections' | transloco">
     <button
       type="button"
       [class.selected]="tab() === 'play'"
       [attr.aria-pressed]="tab() === 'play'"
       (click)="changeTab('play')"
     >
-      Oyna
+      {{ 'webHubPlay' | transloco }}
     </button>
 
     <button
@@ -55,7 +55,7 @@
       [attr.aria-pressed]="tab() === 'invitations'"
       (click)="changeTab('invitations')"
     >
-      Davetler
+      {{ 'webBattleInvitations' | transloco }}
     </button>
 
     <button
@@ -64,12 +64,12 @@
       [attr.aria-pressed]="tab() === 'history'"
       (click)="changeTab('history')"
     >
-      Geçmiş
+      {{ 'practiceHistory' | transloco }}
     </button>
   </nav>
 
   @if (initializing()) {
-    <p role="status">Battle bilgileri yükleniyor...</p>
+    <p role="status">{{ 'webBattleLoading' | transloco }}</p>
   }
 
   @if (
@@ -79,22 +79,22 @@
     || store.recoveryError()
   ) {
     <p class="error" role="alert">
-      {{ feedback() || 'İşlem tamamlanamadı. Tekrar deneyebilirsin.' }}
+      {{ (feedback() || 'webBattleOperationFailed') | transloco }}
     </p>
   }
 
   @if (store.pending()) {
     <section class="panel">
-      <h2>Bekleyen işlem</h2>
+      <h2>{{ 'webBattlePending' | transloco }}</h2>
 
-      <p>Önceki işlemin sunucuyla doğrulanması gerekiyor.</p>
+      <p>{{ 'webBattlePendingDescription' | transloco }}</p>
 
       <button
         type="button"
         [disabled]="!store.canRetry()"
         (click)="retryPending()"
       >
-        Tekrar dene
+        {{ 'webMsgRetry' | transloco }}
       </button>
     </section>
   }
@@ -103,29 +103,29 @@
     <section class="panel">
       @if (store.terminal()) {
         <section class="result-panel">
-          <h2>{{ resultLabel() }}</h2>
+          <h2>{{ resultLabel() | transloco }}</h2>
 
           <div class="scoreboard">
             <div>
-              <span>Sen</span>
+              <span>{{ 'webBattleYou' | transloco }}</span>
               <strong>{{ store.score() }}</strong>
             </div>
             <span>—</span>
             <div>
-              <span>Rakip</span>
+              <span>{{ 'webBattleOpponent' | transloco }}</span>
               <strong>{{ store.opponentScore() }}</strong>
             </div>
           </div>
 
           <div class="match-details">
             <span>
-              Çözülen: {{ store.player()?.solvedCount ?? 0 }}
+              {{ 'webBattleSolvedCount' | transloco: { count: store.player()?.solvedCount ?? 0 } }}
             </span>
             <span>
-              Geçilen: {{ store.player()?.skippedCount ?? 0 }}
+              {{ 'webBattleSkippedCount' | transloco: { count: store.player()?.skippedCount ?? 0 } }}
             </span>
             <span>
-              Yanlış: {{ store.player()?.wrongMoves ?? 0 }}
+              {{ 'webBattleWrongCount' | transloco: { count: store.player()?.wrongMoves ?? 0 } }}
             </span>
           </div>
 
@@ -135,12 +135,12 @@
             [disabled]="locked()"
             (click)="newMatch()"
           >
-            Yeni karşılaşma
+            {{ 'webBattleNewMatch' | transloco }}
           </button>
         </section>
       } @else if (hasMatch()) {
         <div class="match-heading">
-          <h2>Aktif karşılaşma</h2>
+          <h2>{{ 'webBattleActiveMatch' | transloco }}</h2>
 
           <strong
             class="match-clock"
@@ -152,36 +152,36 @@
 
         <div class="scoreboard">
           <div>
-            <span>Sen</span>
+            <span>{{ 'webBattleYou' | transloco }}</span>
             <strong>{{ store.score() }}</strong>
             <small>
-              {{ store.player()?.solvedCount ?? 0 }} bulmaca
+              {{ 'webBattlePuzzleCount' | transloco: { count: store.player()?.solvedCount ?? 0 } }}
             </small>
           </div>
 
           <span>VS</span>
 
           <div>
-            <span>Rakip</span>
+            <span>{{ 'webBattleOpponent' | transloco }}</span>
             <strong>{{ store.opponentScore() }}</strong>
             <small>
-              {{ store.opponent()?.solvedCount ?? 0 }} bulmaca
+              {{ 'webBattlePuzzleCount' | transloco: { count: store.opponent()?.solvedCount ?? 0 } }}
             </small>
           </div>
         </div>
 
         @if (store.opponent()?.isConnected === false) {
           <p class="connection-warning" role="status">
-            Rakibin bağlantısı kesildi.
+            {{ 'webBattleDisconnected' | transloco }}
             @if (reconnectSeconds() !== null) {
-              Kalan süre: {{ reconnectSeconds() }} sn.
+              {{ 'webBattleReconnectTime' | transloco: { seconds: reconnectSeconds() } }}
             }
           </p>
         }
 
         @if (store.waiting()) {
           <p role="status">
-            Karşılaşmanın başlaması için hazır ol.
+            {{ 'webBattleReadyDescription' | transloco }}
           </p>
 
           <button
@@ -190,7 +190,7 @@
             [disabled]="!store.canReady()"
             (click)="ready()"
           >
-            Hazırım
+            {{ 'webBattleReady' | transloco }}
           </button>
         } @else {
           <div class="game-area">
@@ -206,26 +206,26 @@
                 />
               } @else {
                 <p role="status">
-                  Bulmaca bilgileri bekleniyor...
+                  {{ 'webBattlePuzzleLoading' | transloco }}
                 </p>
               }
             </div>
 
             <aside class="game-information">
               <div class="game-feedback" role="status">
-                {{ gameplayFeedback() }}
+                {{ gameplayFeedback() ? (gameplayFeedback() | transloco) : '' }}
               </div>
 
               @if (store.puzzle(); as puzzle) {
-                <p>Bulmaca: {{ puzzle.position + 1 }}</p>
-                <p>Reyting: {{ puzzle.rating }}</p>
-                <p>Kalan puan: {{ puzzle.remainingScore }}</p>
-                <p>Yanlış hamle: {{ puzzle.wrongMoves }}</p>
+                <p>{{ 'webBattlePuzzlePosition' | transloco: { position: puzzle.position + 1 } }}</p>
+                <p>{{ 'webBattlePuzzleRating' | transloco: { rating: puzzle.rating } }}</p>
+                <p>{{ 'webBattleRemainingScore' | transloco: { score: puzzle.remainingScore } }}</p>
+                <p>{{ 'webGameWrongCount' | transloco: { count: puzzle.wrongMoves } }}</p>
               }
 
               @if (remainingSeconds() === 0) {
                 <p role="status">
-                  Sunucudan karşılaşma sonucu bekleniyor.
+                  {{ 'webBattleWaitingResult' | transloco }}
                 </p>
               }
 
@@ -234,7 +234,7 @@
                 [disabled]="!boardInteractive() || !store.canSkip()"
                 (click)="skipPuzzle()"
               >
-                Bulmacayı geç
+                {{ 'webBattleSkipPuzzle' | transloco }}
               </button>
 
               <button
@@ -243,27 +243,27 @@
                 [disabled]="!store.canForfeit()"
                 (click)="forfeit()"
               >
-                Karşılaşmadan çekil
+                {{ 'webBattleForfeit' | transloco }}
               </button>
             </aside>
           </div>
         }
       } @else if (store.queued()) {
-        <h2>Rakip aranıyor...</h2>
+        <h2>{{ 'webBattleSearchingOpponent' | transloco }}</h2>
 
-        <p>Uygun bir oyuncuyla eşleşmen bekleniyor.</p>
+        <p>{{ 'webBattleQueueDescription' | transloco }}</p>
 
         <button
           type="button"
           [disabled]="locked()"
           (click)="cancelQueue()"
         >
-          Aramayı iptal et
+          {{ 'webBattleCancelQueue' | transloco }}
         </button>
       } @else {
-        <h2>Dereceli karşılaşma</h2>
+        <h2>{{ 'webBattleRankedMatch' | transloco }}</h2>
 
-        <p>Karşılaşma süresini seç.</p>
+        <p>{{ 'webBattleSelectDuration' | transloco }}</p>
 
         <div class="duration-options">
           @for (option of durations; track option) {
@@ -274,7 +274,7 @@
               [disabled]="locked()"
               (click)="selectDuration(option)"
             >
-              {{ option / 60 }} dakika
+              {{ 'webMsgDuration' | transloco: { minutes: option / 60 } }}
             </button>
           }
         </div>
@@ -285,7 +285,7 @@
           [disabled]="locked() || !store.canJoinQueue()"
           (click)="joinQueue()"
         >
-          Rakip bul
+          {{ 'webBattleFindOpponent' | transloco }}
         </button>
       }
     </section>
@@ -293,20 +293,20 @@
 
   @if (tab() === 'invitations') {
     <section class="panel">
-      <h2>Oyuncu davet et</h2>
+      <h2>{{ 'webBattleInvitePlayer' | transloco }}</h2>
 
       <form
         class="invitation-form"
         (submit)="sendInvitation($event)"
       >
-        <label for="battle-user-query">Rakibini ara</label>
+        <label for="battle-user-query">{{ 'webBattleSearchOpponent' | transloco }}</label>
 
         <div class="user-search">
           <input
             id="battle-user-query"
             type="search"
             maxlength="100"
-            placeholder="Kullanıcı adı"
+            [placeholder]="'username' | transloco"
             autocomplete="off"
             [value]="invitationQuery()"
             [disabled]="locked()"
@@ -319,17 +319,17 @@
             [disabled]="locked() || invitationSearchLoading()"
             (click)="searchInvitationUsers()"
           >
-            Ara
+            {{ 'webBattleSearch' | transloco }}
           </button>
         </div>
 
         @if (invitationSearchLoading()) {
-          <p role="status">Kullanıcılar aranıyor...</p>
+          <p role="status">{{ 'webFriendSearching' | transloco }}</p>
         }
 
         @if (invitationSearchError()) {
           <p class="error" role="alert">
-            {{ invitationSearchError() }}
+            {{ invitationSearchError() | transloco }}
           </p>
         }
 
@@ -354,7 +354,7 @@
             [disabled]="invitationSearchLoading()"
             (click)="searchInvitationUsers(true)"
           >
-            Daha fazla kullanıcı
+            {{ 'webMsgMoreUsers' | transloco }}
           </button>
         }
 
@@ -363,34 +363,34 @@
           && !invitationSearchLoading()
           && invitationUsers().length === 0
         ) {
-          <p>Kullanıcı bulunamadı.</p>
+          <p>{{ 'socialNoUsers' | transloco }}</p>
         }
 
         @if (invitationSelectedUser(); as user) {
           <div class="selected-user">
-            <span>Seçilen rakip: <strong>{{ user.username }}</strong></span>
+            <span>{{ 'webBattleSelectedOpponent' | transloco }} <strong>{{ user.username }}</strong></span>
 
             <button
               type="button"
               [disabled]="locked()"
               (click)="clearInvitationSelection()"
             >
-              Kaldır
+              {{ 'webBattleRemove' | transloco }}
             </button>
           </div>
         }
 
-        <label for="battle-match-type">Karşılaşma türü</label>
+        <label for="battle-match-type">{{ 'webBattleMatchType' | transloco }}</label>
         <select
           id="battle-match-type"
           [value]="invitationType()"
           (change)="updateInvitationType($event)"
         >
           <option [value]="matchType.Friendly">
-            Arkadaşça
+            {{ 'webMsgFriendly' | transloco }}
           </option>
           <option [value]="matchType.RankedFriendly">
-            Dereceli arkadaşça
+            {{ 'webBattleRankedFriendly' | transloco }}
           </option>
         </select>
 
@@ -402,7 +402,7 @@
               [disabled]="locked() || hasMatch() || store.queued()"
               (click)="selectDuration(option)"
             >
-              {{ option / 60 }} dakika
+              {{ 'webMsgDuration' | transloco: { minutes: option / 60 } }}
             </button>
           }
         </div>
@@ -412,18 +412,18 @@
           class="primary"
           [disabled]="locked() || hasMatch() || store.queued() || !invitationSelectedUser()"
         >
-          Davet gönder
+          {{ 'webMsgSendInvite' | transloco }}
         </button>
       </form>
 
-      <h2>Gelen davetler</h2>
+      <h2>{{ 'webBattleIncomingInvitations' | transloco }}</h2>
 
       @for (item of store.incomingItems(); track item.invitationId) {
         <article class="list-item invitation-item">
           <div>
-            <strong>{{ item.durationSeconds / 60 }} dakika</strong>
+            <strong>{{ 'webMsgDuration' | transloco: { minutes: item.durationSeconds / 60 } }}</strong>
             <small>
-              {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+              {{ item.createdAtUtc | date:'short':undefined:w117Locale() }}
             </small>
           </div>
 
@@ -434,7 +434,7 @@
                 [disabled]="locked() || hasMatch() || store.queued()"
                 (click)="acceptInvitation(item)"
               >
-                Kabul et
+                {{ 'messagingAccept' | transloco }}
               </button>
 
               <button
@@ -442,23 +442,23 @@
                 [disabled]="locked()"
                 (click)="rejectInvitation(item)"
               >
-                Reddet
+                {{ 'messagingReject' | transloco }}
               </button>
             </div>
           }
         </article>
       } @empty {
-        <p>Gelen davet bulunmuyor.</p>
+        <p>{{ 'webBattleNoIncoming' | transloco }}</p>
       }
 
-      <h2>Gönderilen davetler</h2>
+      <h2>{{ 'webBattleOutgoingInvitations' | transloco }}</h2>
 
       @for (item of store.outgoingItems(); track item.invitationId) {
         <article class="list-item invitation-item">
           <div>
-            <strong>{{ item.durationSeconds / 60 }} dakika</strong>
+            <strong>{{ 'webMsgDuration' | transloco: { minutes: item.durationSeconds / 60 } }}</strong>
             <small>
-              {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+              {{ item.createdAtUtc | date:'short':undefined:w117Locale() }}
             </small>
           </div>
 
@@ -468,26 +468,26 @@
               [disabled]="locked()"
               (click)="cancelInvitation(item)"
             >
-              İptal et
+              {{ 'webBattleCancel' | transloco }}
             </button>
           }
         </article>
       } @empty {
-        <p>Gönderilen davet bulunmuyor.</p>
+        <p>{{ 'webBattleNoOutgoing' | transloco }}</p>
       }
     </section>
   }
 
   @if (tab() === 'history') {
     <section class="panel">
-      <h2>Karşılaşma geçmişi</h2>
+      <h2>{{ 'webBattleMatchHistory' | transloco }}</h2>
 
       @for (item of store.historyItems(); track item.matchId) {
         <article class="list-item">
           <div>
-            <strong>{{ item.opponentUsername || 'Rakip' }}</strong>
+            <strong>{{ item.opponentUsername || ('webBattleOpponent' | transloco) }}</strong>
             <small>
-              {{ item.completedAtUtc | date:'dd.MM.yyyy HH:mm' }}
+              {{ item.completedAtUtc | date:'short':undefined:w117Locale() }}
             </small>
           </div>
 
@@ -498,7 +498,7 @@
           </span>
         </article>
       } @empty {
-        <p>Henüz karşılaşma geçmişi bulunmuyor.</p>
+        <p>{{ 'webBattleNoHistory' | transloco }}</p>
       }
     </section>
   }

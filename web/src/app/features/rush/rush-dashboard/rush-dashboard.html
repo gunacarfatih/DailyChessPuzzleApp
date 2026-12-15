@@ -1,15 +1,15 @@
 <main class="rush-dashboard">
   <header class="rush-header">
     <span class="eyebrow">CHECKRIX · PUZZLE RUSH</span>
-    <h1>Puzzle Rush</h1>
-    <p>Süre dolmadan mümkün olduğunca fazla bulmaca çöz.</p>
+    <h1>{{ 'webHubRushTitle' | transloco }}</h1>
+    <p>{{ 'webRushIntro' | transloco }}</p>
   </header>
 
   <div class="rush-layout">
     <section class="rush-panel game-panel">
 
       @if (!active()) {
-        <h2>Oyun süresi</h2>
+        <h2>{{ 'webRushGameDuration' | transloco }}</h2>
 
         <div class="mode-grid">
           @for (duration of durations; track duration) {
@@ -24,7 +24,7 @@
               <strong>{{ duration / 60 }}</strong>
               <span>Dakika</span>
               <small>
-                {{ duration === 300 ? 5 : 3 }} yanlış hakkı
+                {{ 'webRushAllowedMistakes' | transloco: { count: duration === 300 ? 5 : 3 } }}
               </small>
             </button>
           }
@@ -34,19 +34,19 @@
       @if (active() || finished()) {
         <div class="game-metrics">
           <div>
-            <span>Kalan süre</span>
+            <span>{{ 'webRushRemainingTime' | transloco }}</span>
             <strong [class.danger]="remainingSeconds() <= 15">
               {{ timerText() }}
             </strong>
           </div>
 
           <div>
-            <span>Skor</span>
+            <span>{{ 'webGameScore' | transloco }}</span>
             <strong>{{ store.score() }}</strong>
           </div>
 
           <div>
-            <span>Yanlış hakkı</span>
+            <span>{{ 'webRushRemainingWrong' | transloco }}</span>
             <strong>{{ remainingWrongMoves() }}</strong>
           </div>
         </div>
@@ -69,46 +69,46 @@
         [class.correct]="feedbackKind() === 'correct'"
         [class.wrong]="feedbackKind() === 'wrong'"
       >
-        {{ feedback() }}
+        {{ feedback() ? (feedback() | transloco) : '' }}
       </div>
 
       @if (restoringSession()) {
         <p class="notice" role="status">
-          Aktif oyun oturumu kurtarılıyor...
+          {{ 'webRushRestoring' | transloco }}
         </p>
       }
 
       @if (recoveryRequired()) {
         <div class="notice error" role="alert">
-          <p>Aktif oyun oturumu kurtarılamadı.</p>
+          <p>{{ 'webRushRecoveryFailed' | transloco }}</p>
 
           <button
             type="button"
             [disabled]="restoringSession() || store.busy()"
             (click)="restoreActiveSession()"
           >
-            Tekrar dene
+            {{ 'webGameRetry' | transloco }}
           </button>
         </div>
       }
 
       @if (store.pending()) {
         <div class="notice">
-          <p>Doğrulanmayı bekleyen bir hamle mevcut.</p>
+          <p>{{ 'webRushPending' | transloco }}</p>
 
           <button
             type="button"
             [disabled]="working() || store.busy()"
             (click)="recoverPending()"
           >
-            Oturumu kurtar
+            {{ 'webGameRecoverSession' | transloco }}
           </button>
         </div>
       }
 
       @if (store.error(); as error) {
         <div class="notice error" role="alert">
-          {{ error.errorCode || 'İşlem tamamlanamadı.' }}
+          {{ w117ErrorKey(error) | transloco }}
 
           @if (active() && !store.pending()) {
             <button
@@ -116,7 +116,7 @@
               [disabled]="working() || store.busy()"
               (click)="refreshSession()"
             >
-              Yeniden bağlan
+              {{ 'webRushReconnect' | transloco }}
             </button>
           }
         </div>
@@ -124,10 +124,10 @@
 
       @if (finished()) {
         <div class="result">
-          <h2>Oyun tamamlandı</h2>
+          <h2>{{ 'webRushCompleted' | transloco }}</h2>
           <strong class="result-score">{{ store.score() }}</strong>
-          <p>Çözülen bulmaca</p>
-          <p>Yanlış hamle: {{ store.wrongMoves() }}</p>
+          <p>{{ 'webGameSolvedPuzzles' | transloco }}</p>
+          <p>{{ 'webGameWrongCount' | transloco: { count: store.wrongMoves() } }}</p>
         </div>
       }
 
@@ -139,31 +139,31 @@
           (click)="startGame()"
         >
           @if (working() || store.busy()) {
-            İşlem sürüyor...
+            {{ 'webGameWorking' | transloco }}
           } @else if (finished()) {
-            Tekrar oyna
+            {{ 'webRushPlayAgain' | transloco }}
           } @else {
-            Oyunu başlat
+            {{ 'webRushStart' | transloco }}
           }
         </button>
       }
 
       @if (active() && puzzle(); as currentPuzzle) {
         <p class="rating">
-          Bulmaca zorluğu: {{ currentPuzzle.rating }}
+          {{ 'webGamePuzzleRating' | transloco: { rating: currentPuzzle.rating } }}
         </p>
       }
 
       @if (active() && remainingSeconds() === 0) {
         <p class="notice" role="status">
-          Süre doldu. Sunucu sonucu doğrulanıyor.
+          {{ 'webRushTimeExpired' | transloco }}
         </p>
       }
     </section>
 
     <aside class="side-panels">
       <section class="rush-panel">
-        <h2>Liderlik tablosu</h2>
+        <h2>{{ 'webRushLeaderboard' | transloco }}</h2>
 
         <div class="period-grid">
           @for (item of periods; track item.value) {
@@ -173,17 +173,17 @@
               [attr.aria-pressed]="period() === item.value"
               (click)="selectPeriod(item.value)"
             >
-              {{ item.label }}
+              {{ item.label | transloco }}
             </button>
           }
         </div>
 
         <p class="muted">
-          {{ selectedDuration() / 60 }} dakikalık oyunlar
+          {{ 'webRushDurationGames' | transloco: { minutes: selectedDuration() / 60 } }}
         </p>
 
         @if (store.leaderboard.loading()) {
-          <p role="status">Sıralama güncelleniyor...</p>
+          <p role="status">{{ 'webRushLeaderboardLoading' | transloco }}</p>
         }
 
         @if (store.leaderboard.data(); as leaderboard) {
@@ -191,9 +191,9 @@
             <table>
               <thead>
                 <tr>
-                  <th>Sıra</th>
-                  <th>Oyuncu</th>
-                  <th>Skor</th>
+                  <th>{{ 'webGameRank' | transloco }}</th>
+                  <th>{{ 'webGamePlayer' | transloco }}</th>
+                  <th>{{ 'webGameScore' | transloco }}</th>
                 </tr>
               </thead>
 
@@ -209,7 +209,7 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="3">Henüz sonuç yok.</td>
+                    <td colspan="3">{{ 'webRushNoResults' | transloco }}</td>
                   </tr>
                 }
               </tbody>
@@ -218,59 +218,58 @@
 
           @if (leaderboard.currentUser; as currentUser) {
             <p class="notice">
-              Sıran: {{ currentUser.rank }}
-              · Skorun: {{ currentUser.score }}
+              {{ 'webRushPersonalRank' | transloco: { rank: currentUser.rank, score: currentUser.score } }}
             </p>
           }
         }
 
         @if (store.leaderboard.error()) {
-          <p class="error">Sıralama yüklenemedi.</p>
+          <p class="error">{{ 'webRushLeaderboardFailed' | transloco }}</p>
           <button type="button" (click)="refreshLeaderboard()">
-            Yenile
+            {{ 'webGameRefresh' | transloco }}
           </button>
         }
       </section>
 
       <section class="rush-panel">
-        <h2>İstatistiklerim</h2>
+        <h2>{{ 'webGameMyStats' | transloco }}</h2>
 
         @if (!auth.isAuthenticated()) {
           <p class="muted">
-            Kişisel istatistikler için giriş yapmalısın.
+            {{ 'webRushLoginStats' | transloco }}
           </p>
         } @else {
           @if (store.stats.loading()) {
-            <p role="status">Yükleniyor...</p>
+            <p role="status">{{ 'webGameLoading' | transloco }}</p>
           }
 
           @if (store.stats.data(); as stats) {
             <dl class="stats-grid">
-              <dt>Toplam oyun</dt>
+              <dt>{{ 'webRushTotalGames' | transloco }}</dt>
               <dd>{{ stats.totalGames }}</dd>
 
-              <dt>En iyi skor</dt>
+              <dt>{{ 'webRushBestScore' | transloco }}</dt>
               <dd>{{ stats.bestScore }}</dd>
 
-              <dt>Çözülen bulmaca</dt>
+              <dt>{{ 'webGameSolvedPuzzles' | transloco }}</dt>
               <dd>{{ stats.totalSolved }}</dd>
 
-              <dt>Yanlış hamle</dt>
+              <dt>{{ 'webGameWrongMove' | transloco }}</dt>
               <dd>{{ stats.totalWrongMoves }}</dd>
 
-              <dt>Ortalama skor</dt>
-              <dd>{{ stats.averageScore | number:'1.0-2' }}</dd>
+              <dt>{{ 'webRushAverageScore' | transloco }}</dt>
+              <dd>{{ stats.averageScore | number:'1.0-2':w117Locale() }}</dd>
             </dl>
           }
 
           @if (store.stats.error()) {
-            <p class="error">İstatistikler yüklenemedi.</p>
+            <p class="error">{{ 'webGameStatsFailed' | transloco }}</p>
 
             <button
               type="button"
               (click)="refreshPersonalData()"
             >
-              Tekrar dene
+              {{ 'webGameRetry' | transloco }}
             </button>
           }
         }
@@ -278,10 +277,10 @@
 
       @if (auth.isAuthenticated()) {
         <section class="rush-panel">
-          <h2>Oyun geçmişi</h2>
+          <h2>{{ 'webRushHistory' | transloco }}</h2>
 
           @if (store.history.loading()) {
-            <p role="status">Yükleniyor...</p>
+            <p role="status">{{ 'webGameLoading' | transloco }}</p>
           }
 
           @if (store.history.data(); as history) {
@@ -289,9 +288,9 @@
               <table>
                 <thead>
                   <tr>
-                    <th>Tarih</th>
-                    <th>Skor</th>
-                    <th>Yanlış</th>
+                    <th>{{ 'webGameDate' | transloco }}</th>
+                    <th>{{ 'webGameScore' | transloco }}</th>
+                    <th>{{ 'webGameWrong' | transloco }}</th>
                   </tr>
                 </thead>
 
@@ -299,14 +298,14 @@
                   @for (entry of history.entries; track entry.sessionId) {
                     <tr>
                       <td>
-                        {{ entry.completedAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                        {{ entry.completedAtUtc | date:'short':undefined:w117Locale() }}
                       </td>
                       <td>{{ entry.score }}</td>
                       <td>{{ entry.wrongMoves }}</td>
                     </tr>
                   } @empty {
                     <tr>
-                      <td colspan="3">Henüz oyun bulunmuyor.</td>
+                      <td colspan="3">{{ 'webRushNoHistory' | transloco }}</td>
                     </tr>
                   }
                 </tbody>
@@ -319,7 +318,7 @@
                 [disabled]="historyPage() <= 1 || store.history.loading()"
                 (click)="changeHistoryPage(-1)"
               >
-                Önceki
+                {{ 'webGamePrevious' | transloco }}
               </button>
 
               <span>{{ historyPage() }}</span>
@@ -329,19 +328,19 @@
                 [disabled]="!historyHasNext() || store.history.loading()"
                 (click)="changeHistoryPage(1)"
               >
-                Sonraki
+                {{ 'webGameNext' | transloco }}
               </button>
             </div>
           }
 
           @if (store.history.error()) {
-            <p class="error">Oyun geçmişi yüklenemedi.</p>
+            <p class="error">{{ 'webRushHistoryFailed' | transloco }}</p>
 
             <button
               type="button"
               (click)="refreshPersonalData()"
             >
-              Tekrar dene
+              {{ 'webGameRetry' | transloco }}
             </button>
           }
         </section>

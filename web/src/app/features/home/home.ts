@@ -32,22 +32,22 @@ import { AuthSessionStore } from '../../core/services/auth-session-store';
 export class Home {
   readonly additionalGameModes = [
     {
-      title: 'Puzzle Rush',
-      description: 'Süreye karşı mümkün olduğunca çok bulmaca çöz.',
+      title: 'webHubRushTitle',
+      description: 'webHomeRushDescription',
       icon: '⚡',
       route: '/rush',
       requiresAuth: false,
     },
     {
-      title: 'Puzzle Practice',
-      description: 'Kendi hızında, farklı temalarda pratik yap.',
+      title: 'webHubPracticeTitle',
+      description: 'webHomePracticeDescription',
       icon: '♞',
       route: '/practice',
       requiresAuth: false,
     },
     {
-      title: 'Puzzle Battle',
-      description: 'Rakiplerinle gerçek zamanlı mücadele et.',
+      title: 'webHubBattleTitle',
+      description: 'webHomeBattleDescription',
       icon: '⚔',
       route: '/battle',
       requiresAuth: true,

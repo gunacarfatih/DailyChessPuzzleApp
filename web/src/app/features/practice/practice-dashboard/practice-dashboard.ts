@@ -1,3 +1,9 @@
+import { inject as w117Inject } from '@angular/core';
+import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
+import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
+import { featureLocale } from '../../../core/i18n/feature-locale';
+import { featureErrorTranslationKey } from '../../../core/i18n/feature-error-localization';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -38,12 +44,26 @@ enum PracticeAction {
 @Component({
   selector: 'app-practice-dashboard',
   standalone: true,
-  imports: [Chessboard, DatePipe, DecimalPipe],
+  imports: [TranslocoPipe, Chessboard, DatePipe, DecimalPipe],
   templateUrl: './practice-dashboard.html',
   styleUrl: './practice-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PracticeDashboard {
+  private readonly w117Translation = w117Inject(W117TranslocoService);
+
+  private readonly w117Language = w117ToSignal(
+    this.w117Translation.langChanges$,
+    { initialValue: this.w117Translation.getActiveLang() },
+  );
+
+  readonly w117Locale = (): string =>
+    featureLocale(this.w117Language());
+
+  readonly w117ErrorKey = featureErrorTranslationKey;
+
+  private readonly w114Transloco = inject(TranslocoService);
+
   readonly store = inject(PracticeStore);
   readonly auth = inject(AuthSessionStore);
 
@@ -60,10 +80,10 @@ export class PracticeDashboard {
     value: number | null;
     label: string;
   }[] = [
-    { value: null, label: 'Tümü' },
-    { value: 1, label: 'Çözülen' },
-    { value: 2, label: 'Atlanan' },
-    { value: 3, label: 'Çözümü gösterilen' },
+    { value: null, label: 'webPracticeAll' },
+    { value: 1, label: 'webGameSolved' },
+    { value: 2, label: 'webGameSkipped' },
+    { value: 3, label: 'webGameRevealed' },
   ];
 
   private statisticsRevision = 0;
@@ -78,13 +98,13 @@ export class PracticeDashboard {
     value: Difficulty;
     label: string;
   }[] = [
-    { value: null, label: 'Karışık' },
-    { value: 1, label: 'Başlangıç' },
-    { value: 2, label: 'Kolay' },
-    { value: 3, label: 'Orta' },
-    { value: 4, label: 'Zor' },
-    { value: 5, label: 'Uzman' },
-    { value: 6, label: 'Usta' },
+    { value: null, label: 'webPracticeMixed' },
+    { value: 1, label: 'webPracticeBeginner' },
+    { value: 2, label: 'webPracticeEasy' },
+    { value: 3, label: 'webPracticeMedium' },
+    { value: 4, label: 'webPracticeHard' },
+    { value: 5, label: 'webPracticeExpert' },
+    { value: 6, label: 'webPracticeMaster' },
   ];
 
   readonly difficulty = signal<Difficulty>(null);
@@ -156,15 +176,15 @@ export class PracticeDashboard {
     switch (outcome) {
       case 1:
       case 'Solved':
-        return 'Bulmaca çözüldü!';
+        return 'webGamePuzzleSolved';
 
       case 2:
       case 'Skipped':
-        return 'Bulmaca atlandı.';
+        return 'webPracticePuzzleSkipped';
 
       case 3:
       case 'SolutionRevealed':
-        return 'Çözüm gösterildi.';
+        return 'webPracticeSolutionRevealed';
 
       default:
         return '';
@@ -175,11 +195,11 @@ export class PracticeDashboard {
     switch (this.session()?.status) {
       case 2:
       case 'PoolExhausted':
-        return 'Uygun bulmacalar tükendi.';
+        return 'webPracticePoolExhausted';
 
       case 3:
       case 'Completed':
-        return 'Antrenman tamamlandı.';
+        return 'webPracticeCompleted';
 
       case 4:
       case 'Abandoned':
@@ -330,7 +350,7 @@ export class PracticeDashboard {
     }
 
     if (selected.length >= this.maximumThemes) {
-      this.message.set('En fazla 10 tema seçebilirsin.');
+      this.message.set('webPracticeThemeLimit');
       return;
     }
 
@@ -385,7 +405,7 @@ export class PracticeDashboard {
       }
 
       if (!result) {
-        this.message.set('Antrenman başlatılamadı.');
+        this.message.set('webPracticeStartFailed');
         return;
       }
 
@@ -393,8 +413,8 @@ export class PracticeDashboard {
 
       this.message.set(
         result.puzzle
-          ? 'Antrenman oturumu hazır.'
-          : 'Seçilen kriterlere uygun bulmaca bulunamadı.',
+          ? 'webPracticeSessionReady'
+          : 'webPracticeNoMatchingPuzzles',
       );
     } finally {
       if (this.isCurrent(revision, generation)) {
@@ -424,8 +444,8 @@ export class PracticeDashboard {
       if (this.isCurrent(revision, generation)) {
         this.message.set(
           this.store.pending()
-            ? 'Bekleyen işlem henüz doğrulanamadı.'
-            : 'Oturum kurtarıldı.',
+            ? 'webPracticePendingUnconfirmed'
+            : 'webPracticeSessionRecovered',
         );
       }
     } finally {
@@ -452,7 +472,7 @@ export class PracticeDashboard {
   async skipPuzzle(): Promise<void> {
     if (
       this.canMove()
-      && window.confirm('Bu bulmacayı atlamak istiyor musun?')
+      && window.confirm(this.w114Transloco.translate('webPracticeConfirmSkip'))
     ) {
       await this.executeAction(PracticeAction.Skip);
     }
@@ -461,7 +481,7 @@ export class PracticeDashboard {
   async revealSolution(): Promise<void> {
     if (
       this.canMove()
-      && window.confirm('Bulmacanın çözümü gösterilsin mi?')
+      && window.confirm(this.w114Transloco.translate('webPracticeConfirmReveal'))
     ) {
       await this.executeAction(PracticeAction.RevealSolution);
     }
@@ -476,7 +496,7 @@ export class PracticeDashboard {
   async finishPractice(): Promise<void> {
     if (
       this.canFinish()
-      && window.confirm('Antrenmanı bitirmek istiyor musun?')
+      && window.confirm(this.w114Transloco.translate('webPracticeConfirmFinish'))
     ) {
       await this.executeAction(PracticeAction.Finish);
     }
@@ -507,7 +527,7 @@ export class PracticeDashboard {
           this.synchronizeBoard(result);
         } else {
           this.showFeedback(
-            'Oturum güncellenemedi.',
+            'webPracticeUpdateFailed',
             'wrong',
           );
         }
@@ -568,7 +588,7 @@ export class PracticeDashboard {
 
       if (!result) {
         this.showFeedback(
-          'İşlem doğrulanamadı. Oturumu kurtarmayı dene.',
+          'webPracticeOperationRecovery',
           'wrong',
         );
 
@@ -587,7 +607,7 @@ export class PracticeDashboard {
           );
 
           if (current()) {
-            this.showFeedback('Yanlış hamle', 'wrong');
+            this.showFeedback('webGameWrongMove', 'wrong');
           }
         } else if (result.isCorrect === true) {
           const positions: string[] = [preview];
@@ -609,22 +629,22 @@ export class PracticeDashboard {
             this.showFeedback(
               result.puzzle?.outcome === 1
                 || result.puzzle?.outcome === 'Solved'
-                ? 'Bulmaca çözüldü!'
-                : 'Doğru hamle',
+                ? 'webGamePuzzleSolved'
+                : 'webGameCorrectMove',
               'correct',
             );
           }
         }
       } else if (action === PracticeAction.Hint) {
-        this.showFeedback('İpucu gösterildi.', 'neutral');
+        this.showFeedback('webPracticeHintShown', 'neutral');
       } else if (action === PracticeAction.Skip) {
-        this.showFeedback('Bulmaca atlandı.', 'neutral');
+        this.showFeedback('webPracticePuzzleSkipped', 'neutral');
       } else if (action === PracticeAction.RevealSolution) {
-        this.showFeedback('Çözüm gösterildi.', 'neutral');
+        this.showFeedback('webPracticeSolutionRevealed', 'neutral');
       } else if (action === PracticeAction.NextPuzzle) {
-        this.showFeedback('Yeni bulmaca hazır.', 'neutral');
+        this.showFeedback('webPracticeNewPuzzleReady', 'neutral');
       } else if (action === PracticeAction.Finish) {
-        this.showFeedback('Antrenman tamamlandı.', 'correct');
+        this.showFeedback('webPracticeCompleted', 'correct');
       }
 
       if (current()) {
@@ -839,7 +859,7 @@ export class PracticeDashboard {
       this.recoveryRequired.set(true);
 
       this.message.set(
-        'Aktif oturum kurtarılamadı. Tekrar dene.',
+        'webGameRecoveryFailed',
       );
     } finally {
       if (this.isCurrent(revision, generation)) {
@@ -852,15 +872,15 @@ export class PracticeDashboard {
     switch (outcome) {
       case 1:
       case 'Solved':
-        return 'Çözüldü';
+        return 'webPracticeOutcomeSolved';
 
       case 2:
       case 'Skipped':
-        return 'Atlandı';
+        return 'webPracticeOutcomeSkipped';
 
       case 3:
       case 'SolutionRevealed':
-        return 'Çözüm gösterildi';
+        return 'webPracticeOutcomeRevealed';
 
       default:
         return 'Bilinmiyor';

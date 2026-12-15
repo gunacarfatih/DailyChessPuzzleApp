@@ -127,11 +127,11 @@
 >
   <header class="game-modes-heading">
     <h2 id="additional-game-modes-title">
-      Oyun Modları
+      {{ 'webHubGameModes' | transloco }}
     </h2>
 
     <a class="all-game-modes-link" routerLink="/puzzle">
-      Tümünü gör →
+      {{ 'webHubViewAll' | transloco }} →
     </a>
   </header>
 
@@ -145,12 +145,12 @@
           {{ mode.icon }}
         </span>
 
-        <h3>{{ mode.title }}</h3>
-        <p>{{ mode.description }}</p>
+        <h3>{{ mode.title | transloco }}</h3>
+        <p>{{ mode.description | transloco }}</p>
 
         @if (mode.requiresAuth && !auth.isAuthenticated()) {
           <span class="game-mode-auth-notice">
-            Giriş gerekli
+            {{ 'webHubLoginRequired' | transloco }}
           </span>
         }
 

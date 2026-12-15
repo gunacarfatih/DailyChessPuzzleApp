@@ -1,3 +1,4 @@
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,7 +10,7 @@ import { AuthSessionStore } from '../../../core/services/auth-session-store';
 
 @Component({
   selector: 'app-puzzle-hub',
-  imports: [RouterLink],
+  imports: [TranslocoPipe, RouterLink],
   templateUrl: './puzzle-hub.html',
   styleUrl: './puzzle-hub.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,36 +20,36 @@ export class PuzzleHub {
 
   readonly modes = [
     {
-      title: 'Günlük Bulmaca',
-      description: 'Her gün yeni bir satranç bulmacası çöz.',
+      title: 'webHubDailyTitle',
+      description: 'webHubDailyDescription',
       icon: '♟',
       route: '/puzzle/daily',
       requiresAuth: false,
     },
     {
-      title: 'Bonus Bulmaca',
-      description: 'Günlük bulmacanın ardından bonus mücadeleye katıl.',
+      title: 'webHubBonusTitle',
+      description: 'webHubBonusDescription',
       icon: '★',
       route: '/puzzle/bonus',
       requiresAuth: true,
     },
     {
-      title: 'Puzzle Rush',
-      description: 'Sınırlı sürede mümkün olduğunca çok bulmaca çöz.',
+      title: 'webHubRushTitle',
+      description: 'webHubRushDescription',
       icon: '⚡',
       route: '/rush',
       requiresAuth: false,
     },
     {
-      title: 'Puzzle Practice',
-      description: 'Farklı zorluk seviyelerinde ve temalarda pratik yap.',
+      title: 'webHubPracticeTitle',
+      description: 'webHubPracticeDescription',
       icon: '♞',
       route: '/practice',
       requiresAuth: false,
     },
     {
-      title: 'Puzzle Battle',
-      description: 'Diğer oyuncularla gerçek zamanlı mücadele et.',
+      title: 'webHubBattleTitle',
+      description: 'webHubBattleDescription',
       icon: '⚔',
       route: '/battle',
       requiresAuth: true,

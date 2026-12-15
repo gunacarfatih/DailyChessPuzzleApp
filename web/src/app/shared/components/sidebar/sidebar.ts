@@ -27,8 +27,7 @@ import {
 import {
   Router,
   RouterLink,
-  RouterLinkActive,
-} from '@angular/router';
+  } from '@angular/router';
 
 import {
   takeUntilDestroyed,
@@ -46,7 +45,7 @@ import {
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, TranslocoPipe],
+  imports: [RouterLink, TranslocoPipe],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
 })
@@ -60,22 +59,22 @@ export class Sidebar {
   readonly mainNavigation = [
     {
       path: '/',
-      label: 'Ana Sayfa',
+      label: 'webNavHome',
       icon: '⌂',
     },
     {
       path: '/puzzle',
-      label: 'Bulmaca',
+      label: 'webNavPuzzle',
       icon: '♞',
     },
     {
       path: '/leaderboard',
-      label: 'Liderlik Tablosu',
+      label: 'webNavLeaderboard',
       icon: '☆',
     },
     {
       path: '/more',
-      label: 'Diğer',
+      label: 'webNavMore',
       icon: '☰',
     },
   ] as const;

@@ -24,7 +24,7 @@
         </span>
 
         <span class="nav-label">
-          {{ item.label }}
+          {{ item.label | transloco }}
         </span>
 
         @if (
@@ -34,7 +34,7 @@
           <span
             class="navigation-badge"
             [attr.aria-label]="
-              navigationNotificationCount() + ' bildirim'
+              'webNavNotificationCount' | transloco: { count: navigationNotificationCount() }
             "
           >
             {{ navigationNotificationLabel() }}

@@ -336,7 +336,7 @@
       id="appearance-settings"
       class="section-content"
       [hidden]="!sections().appearance">
-      <div class="theme-options" role="group" aria-label="Tema">
+      <div class="theme-options" role="group" [attr.aria-label]="'webAccessibilityTheme' | transloco">
         <button
           type="button"
           class="theme-option"

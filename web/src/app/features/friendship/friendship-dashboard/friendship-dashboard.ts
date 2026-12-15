@@ -1,3 +1,9 @@
+import { inject as w117Inject } from '@angular/core';
+import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
+import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
+import { featureLocale } from '../../../core/i18n/feature-locale';
+import { featureErrorTranslationKey } from '../../../core/i18n/feature-error-localization';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -40,13 +46,26 @@ type FriendshipTab =
 @Component({
   selector: 'app-friendship-dashboard',
   standalone: true,
-  imports: [DatePipe, DecimalPipe],
+  imports: [TranslocoPipe, DatePipe, DecimalPipe],
   templateUrl: './friendship-dashboard.html',
   styleUrl: './friendship-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FriendshipDashboard {
+  private readonly w117Translation = w117Inject(W117TranslocoService);
+
+  private readonly w117Language = w117ToSignal(
+    this.w117Translation.langChanges$,
+    { initialValue: this.w117Translation.getActiveLang() },
+  );
+
+  readonly w117Locale = (): string =>
+    featureLocale(this.w117Language());
+
+  readonly w117ErrorKey = featureErrorTranslationKey;
+
   readonly store = inject(FriendshipStore);
+  private readonly transloco = inject(TranslocoService);
   readonly auth = inject(AuthSessionStore);
 
   private readonly destroyRef = inject(DestroyRef);
@@ -58,13 +77,13 @@ export class FriendshipDashboard {
     value: FriendshipTab;
     label: string;
   }[] = [
-    { value: 'friends', label: 'Arkadaşlarım' },
-    { value: 'search', label: 'Kullanıcı ara' },
-    { value: 'incoming', label: 'Gelen istekler' },
-    { value: 'outgoing', label: 'Gönderilen istekler' },
-    { value: 'blocked', label: 'Engellenenler' },
-    { value: 'privacy', label: 'Gizlilik' },
-    { value: 'leaderboard', label: 'Arkadaş sıralaması' },
+    { value: 'friends', label: 'webFriendMyFriends' },
+    { value: 'search', label: 'webFriendSearchUsers' },
+    { value: 'incoming', label: 'webFriendIncoming' },
+    { value: 'outgoing', label: 'webFriendOutgoing' },
+    { value: 'blocked', label: 'webFriendBlockedUsers' },
+    { value: 'privacy', label: 'webFriendPrivacy' },
+    { value: 'leaderboard', label: 'webFriendLeaderboard' },
   ];
 
   readonly tab = signal<FriendshipTab>('friends');
@@ -80,9 +99,9 @@ export class FriendshipDashboard {
   readonly privacySaving = signal(false);
 
   readonly audiences = [
-    { value: SocialAudience.Everyone, label: 'Herkes' },
-    { value: SocialAudience.FriendsOnly, label: 'Arkadaşlarım' },
-    { value: SocialAudience.Nobody, label: 'Hiç kimse' },
+    { value: SocialAudience.Everyone, label: 'webFriendEveryone' },
+    { value: SocialAudience.FriendsOnly, label: 'webFriendMyFriends' },
+    { value: SocialAudience.Nobody, label: 'webFriendNobody' },
   ] as const;
 
   readonly privacyFields: readonly {
@@ -92,28 +111,28 @@ export class FriendshipDashboard {
   }[] = [
     {
       key: 'friendRequests',
-      label: 'Arkadaşlık istekleri',
-      description: 'Kimler sana arkadaşlık isteği gönderebilir?',
+      label: 'webFriendFriendRequests',
+      description: 'webFriendFriendRequestsDescription',
     },
     {
       key: 'messages',
-      label: 'Mesajlar',
-      description: 'Kimler sana mesaj gönderebilir?',
+      label: 'webFriendMessages',
+      description: 'webFriendMessagesDescription',
     },
     {
       key: 'battleInvites',
-      label: 'Battle davetleri',
-      description: 'Kimler sana oyun daveti gönderebilir?',
+      label: 'webFriendBattleInvites',
+      description: 'webFriendBattleInvitesDescription',
     },
     {
       key: 'onlineStatus',
-      label: 'Çevrimiçi durum',
-      description: 'Çevrimiçi durumunu kimler görebilir?',
+      label: 'webFriendOnlineStatus',
+      description: 'webFriendOnlineDescription',
     },
     {
       key: 'lastSeen',
-      label: 'Son görülme',
-      description: 'Son görülme bilgini kimler görebilir?',
+      label: 'webFriendLastSeen',
+      description: 'webFriendLastSeenDescription',
     },
   ];
 
@@ -128,27 +147,27 @@ export class FriendshipDashboard {
   readonly reportReasons = [
     {
       value: UserReportReason.Harassment,
-      label: 'Taciz veya rahatsız etme',
+      label: 'webFriendHarassment',
     },
     {
       value: UserReportReason.Spam,
-      label: 'Spam',
+      label: 'webFriendSpam',
     },
     {
       value: UserReportReason.InappropriateContent,
-      label: 'Uygunsuz içerik',
+      label: 'webFriendInappropriate',
     },
     {
       value: UserReportReason.Impersonation,
-      label: 'Başkasını taklit etme',
+      label: 'webFriendImpersonation',
     },
     {
       value: UserReportReason.Cheating,
-      label: 'Hile',
+      label: 'webFriendCheating',
     },
     {
       value: UserReportReason.Other,
-      label: 'Diğer',
+      label: 'webFriendOther',
     },
   ] as const;
 
@@ -157,10 +176,10 @@ export class FriendshipDashboard {
   readonly leaderboardDuration = signal<180 | 300>(180);
 
   readonly leaderboardPeriods = [
-    { value: 'daily', label: 'Günlük' },
-    { value: 'weekly', label: 'Haftalık' },
-    { value: 'monthly', label: 'Aylık' },
-    { value: 'alltime', label: 'Tüm zamanlar' },
+    { value: 'daily', label: 'webFriendDaily' },
+    { value: 'weekly', label: 'webFriendWeekly' },
+    { value: 'monthly', label: 'webFriendMonthly' },
+    { value: 'alltime', label: 'webFriendAllTime' },
   ] as const;
 
   private destroyed = false;
@@ -479,28 +498,28 @@ export class FriendshipDashboard {
 
     await this.runAction(
       () => this.store.sendRequest(this.target(user)),
-      'Arkadaşlık isteği gönderildi.',
+      'webFriendRequestSent',
     );
   }
 
   async acceptRequest(requestId: string): Promise<void> {
     await this.runAction(
       () => this.store.acceptRequest(requestId),
-      'Arkadaşlık isteği kabul edildi.',
+      'webFriendRequestAccepted',
     );
   }
 
   async rejectRequest(requestId: string): Promise<void> {
     await this.runAction(
       () => this.store.rejectRequest(requestId),
-      'Arkadaşlık isteği reddedildi.',
+      'webFriendRequestRejected',
     );
   }
 
   async cancelRequest(requestId: string): Promise<void> {
     await this.runAction(
       () => this.store.cancelRequest(requestId),
-      'Arkadaşlık isteği iptal edildi.',
+      'webFriendRequestCancelled',
     );
   }
 
@@ -516,14 +535,14 @@ export class FriendshipDashboard {
     }
 
     if (!window.confirm(
-      `${user.username} arkadaş listenden çıkarılsın mı?`,
+      this.transloco.translate('webFriendRemoveConfirm', { username: user.username }),
     )) {
       return;
     }
 
     await this.runAction(
       () => this.store.removeFriend(this.target(user)),
-      'Kullanıcı arkadaş listesinden çıkarıldı.',
+      'webFriendFriendRemoved',
     );
   }
 
@@ -540,7 +559,7 @@ export class FriendshipDashboard {
     }
 
     if (!window.confirm(
-      `${user.username} engellensin mi?`,
+      this.transloco.translate('webFriendBlockConfirm', { username: user.username }),
     )) {
       return;
     }
@@ -549,7 +568,7 @@ export class FriendshipDashboard {
 
     await this.runAction(
       () => this.store.blockUser(this.target(user)),
-      'Kullanıcı engellendi.',
+      'webFriendUserBlocked',
     );
 
     if (
@@ -571,14 +590,14 @@ export class FriendshipDashboard {
     }
 
     if (!window.confirm(
-      `${user.username} kullanıcısının engeli kaldırılsın mı?`,
+      this.transloco.translate('webFriendUnblockConfirm', { username: user.username }),
     )) {
       return;
     }
 
     await this.runAction(
       () => this.store.unblockUser(this.target(user)),
-      'Kullanıcının engeli kaldırıldı.',
+      'webFriendUserUnblocked',
     );
   }
 
@@ -587,25 +606,25 @@ export class FriendshipDashboard {
   ): string {
     switch (status) {
       case SocialRelationshipStatus.None:
-        return 'Arkadaş değilsiniz';
+        return 'webFriendNotFriends';
 
       case SocialRelationshipStatus.Friends:
-        return 'Arkadaşınız';
+        return 'webFriendFriend';
 
       case SocialRelationshipStatus.OutgoingRequest:
-        return 'İstek gönderildi';
+        return 'webFriendPendingOutgoing';
 
       case SocialRelationshipStatus.IncomingRequest:
-        return 'Gelen arkadaşlık isteği';
+        return 'webFriendPendingIncoming';
 
       case SocialRelationshipStatus.Blocked:
-        return 'Engellenmiş';
+        return 'webFriendBlocked';
 
       case SocialRelationshipStatus.Unavailable:
-        return 'İşlem yapılamıyor';
+        return 'webFriendUnavailable';
 
       default:
-        return 'Bilinmiyor';
+        return 'webFriendUnknown';
     }
   }
 
@@ -717,12 +736,12 @@ export class FriendshipDashboard {
       }
 
       if (result === null) {
-        this.message.set('Gizlilik ayarları kaydedilemedi.');
+        this.message.set('webFriendPrivacyFailed');
         return;
       }
 
       this.privacyDirty.set(false);
-      this.message.set('Gizlilik ayarları kaydedildi.');
+      this.message.set('webFriendPrivacySaved');
 
       if (this.selectedUser()) {
         await this.refreshSelectedUser();
@@ -740,19 +759,19 @@ export class FriendshipDashboard {
   presenceLabel(status: SocialPresenceStatus): string {
     switch (status) {
       case SocialPresenceStatus.Online:
-        return 'Çevrimiçi';
+        return 'webFriendOnline';
 
       case SocialPresenceStatus.InGame:
-        return 'Oyunda';
+        return 'webFriendInGame';
 
       case SocialPresenceStatus.Offline:
-        return 'Çevrimdışı';
+        return 'webFriendOffline';
 
       case SocialPresenceStatus.Hidden:
-        return 'Durum gizli';
+        return 'webFriendHidden';
 
       default:
-        return 'Bilinmiyor';
+        return 'webFriendUnknown';
     }
   }
 
@@ -837,7 +856,7 @@ export class FriendshipDashboard {
       this.reportReason() === UserReportReason.Other
       && !description
     ) {
-      this.message.set('Lütfen raporlama nedenini açıkla.');
+      this.message.set('webFriendExplainReport');
       return;
     }
 
@@ -861,14 +880,14 @@ export class FriendshipDashboard {
       }
 
       if (result === null) {
-        this.message.set('Rapor gönderilemedi.');
+        this.message.set('webFriendReportFailed');
         return;
       }
 
       this.reportTarget.set(null);
       this.reportDescription.set('');
       this.reportReason.set(UserReportReason.Harassment);
-      this.message.set('Kullanıcı raporu gönderildi.');
+      this.message.set('webFriendReportSent');
     } finally {
       if (
         !this.destroyed
@@ -981,7 +1000,7 @@ export class FriendshipDashboard {
     }
 
     if (result === null) {
-      this.message.set('İşlem tamamlanamadı.');
+      this.message.set('webFriendOperationFailed');
       return;
     }
 

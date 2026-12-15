@@ -1,11 +1,11 @@
 <main class="friendship-dashboard">
   <header class="page-header">
     <span class="eyebrow">CHECKRIX · SOCIAL</span>
-    <h1>Arkadaşlar</h1>
-    <p>Satranç topluluğuyla bağlantı kur.</p>
+    <h1>{{ 'socialFriends' | transloco }}</h1>
+    <p>{{ 'webFriendDescription' | transloco }}</p>
   </header>
 
-  <nav class="tabs" aria-label="Arkadaşlık bölümleri">
+  <nav class="tabs" [attr.aria-label]="'webFriendSections' | transloco">
     @for (item of tabs; track item.value) {
       <button
         type="button"
@@ -14,18 +14,18 @@
         [disabled]="store.busy()"
         (click)="selectTab(item.value)"
       >
-        {{ item.label }}
+        {{ item.label | transloco }}
       </button>
     }
   </nav>
 
   <p class="feedback" role="status" aria-live="polite">
-    {{ message() }}
+    {{ message() ? (message() | transloco) : '' }}
   </p>
 
   @if (store.error(); as error) {
     <p class="notice error" role="alert">
-      {{ error.errorCode || 'İşlem tamamlanamadı.' }}
+      {{ w117ErrorKey(error) | transloco }}
     </p>
   }
 
@@ -34,19 +34,19 @@
       @switch (tab()) {
         @case ('friends') {
           <div class="section-heading">
-            <h2>Arkadaşlarım</h2>
+            <h2>{{ 'webFriendMyFriends' | transloco }}</h2>
 
             <button
               type="button"
               [disabled]="store.friends.loading()"
               (click)="store.loadFriends()"
             >
-              Yenile
+              {{ 'refresh' | transloco }}
             </button>
           </div>
 
           @if (store.friends.loading()) {
-            <p role="status">Arkadaşlar yükleniyor...</p>
+            <p role="status">{{ 'webFriendFriendsLoading' | transloco }}</p>
           }
 
           @for (item of store.friendItems(); track item.user.publicId) {
@@ -63,8 +63,7 @@
               <span class="user-info">
                 <strong>{{ item.user.username }}</strong>
                 <small>
-                  {{ item.friendsSinceUtc | date:'dd.MM.yyyy' }}
-                  tarihinden beri arkadaş
+                  {{ 'webFriendSinceDate' | transloco: { date: (item.friendsSinceUtc | date:'mediumDate':undefined:w117Locale()) } }}
                 </small>
               </span>
 
@@ -72,17 +71,17 @@
             </button>
           } @empty {
             @if (!store.friends.loading() && !store.friends.error()) {
-              <p class="muted">Henüz arkadaşın bulunmuyor.</p>
+              <p class="muted">{{ 'webFriendNoFriends' | transloco }}</p>
 
               <button type="button" (click)="selectTab('search')">
-                Arkadaş bul
+                {{ 'socialFindFriends' | transloco }}
               </button>
             }
           }
 
           @if (store.friends.error()) {
             <p class="error" role="alert">
-              Arkadaş listesi yüklenemedi.
+              {{ 'webFriendFriendsFailed' | transloco }}
             </p>
           }
 
@@ -93,19 +92,19 @@
               [disabled]="store.friends.loading()"
               (click)="store.loadMoreFriends()"
             >
-              Daha fazla göster
+              {{ 'webShowMore' | transloco }}
             </button>
           }
         }
 
         @case ('search') {
-          <h2>Kullanıcı ara</h2>
+          <h2>{{ 'webFriendSearchUsers' | transloco }}</h2>
 
           <form class="search-form" (submit)="searchUsers($event)">
             <input
               type="search"
-              aria-label="Kullanıcı adı"
-              placeholder="Kullanıcı adı ara..."
+              [attr.aria-label]="'username' | transloco"
+              [placeholder]="'webFriendSearchPlaceholder' | transloco"
               maxlength="100"
               [value]="query()"
               (input)="updateQuery($event)"
@@ -122,16 +121,16 @@
 
           @if (submittedQuery()) {
             <div class="section-heading">
-              <small>Arama: {{ submittedQuery() }}</small>
+              <small>{{ 'webFriendSearchQuery' | transloco: { query: submittedQuery() } }}</small>
 
               <button type="button" (click)="clearSearch()">
-                Temizle
+                {{ 'webFriendClear' | transloco }}
               </button>
             </div>
           }
 
           @if (store.searchResults.loading()) {
-            <p role="status">Kullanıcılar aranıyor...</p>
+            <p role="status">{{ 'webFriendSearching' | transloco }}</p>
           }
 
           @for (user of store.searchItems(); track user.publicId) {
@@ -154,12 +153,12 @@
               && !store.searchResults.loading()
               && !store.searchResults.error()
             ) {
-              <p class="muted">Kullanıcı bulunamadı.</p>
+              <p class="muted">{{ 'socialNoUsers' | transloco }}</p>
             }
           }
 
           @if (store.searchResults.error()) {
-            <p class="error" role="alert">Arama tamamlanamadı.</p>
+            <p class="error" role="alert">{{ 'webFriendSearchFailed' | transloco }}</p>
           }
 
           @if (store.hasNextSearchPage()) {
@@ -169,26 +168,26 @@
               [disabled]="store.searchResults.loading()"
               (click)="loadMoreSearch()"
             >
-              Daha fazla göster
+              {{ 'webShowMore' | transloco }}
             </button>
           }
         }
 
         @case ('incoming') {
           <div class="section-heading">
-            <h2>Gelen istekler</h2>
+            <h2>{{ 'webFriendIncoming' | transloco }}</h2>
 
             <button
               type="button"
               [disabled]="store.incomingRequests.loading()"
               (click)="store.loadIncomingRequests()"
             >
-              Yenile
+              {{ 'refresh' | transloco }}
             </button>
           </div>
 
           @if (store.incomingRequests.loading()) {
-            <p role="status">İstekler yükleniyor...</p>
+            <p role="status">{{ 'webFriendRequestsLoading' | transloco }}</p>
           }
 
           @for (item of store.incomingItems(); track item.requestId) {
@@ -206,7 +205,7 @@
                 <span class="user-info">
                   <strong>{{ item.user.username }}</strong>
                   <small>
-                    {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                    {{ item.createdAtUtc | date:'short':undefined:w117Locale() }}
                   </small>
                 </span>
               </button>
@@ -218,7 +217,7 @@
                   [disabled]="store.busy()"
                   (click)="acceptRequest(item.requestId)"
                 >
-                  Kabul et
+                  {{ 'messagingAccept' | transloco }}
                 </button>
 
                 <button
@@ -226,7 +225,7 @@
                   [disabled]="store.busy()"
                   (click)="rejectRequest(item.requestId)"
                 >
-                  Reddet
+                  {{ 'messagingReject' | transloco }}
                 </button>
               </div>
             </article>
@@ -235,12 +234,12 @@
               !store.incomingRequests.loading()
               && !store.incomingRequests.error()
             ) {
-              <p class="muted">Bekleyen gelen istek bulunmuyor.</p>
+              <p class="muted">{{ 'webFriendNoIncoming' | transloco }}</p>
             }
           }
 
           @if (store.incomingRequests.error()) {
-            <p class="error" role="alert">İstekler yüklenemedi.</p>
+            <p class="error" role="alert">{{ 'socialRequestsLoadFailed' | transloco }}</p>
           }
 
           @if (store.hasNextIncomingPage()) {
@@ -250,26 +249,26 @@
               [disabled]="store.incomingRequests.loading()"
               (click)="store.loadMoreIncomingRequests()"
             >
-              Daha fazla göster
+              {{ 'webShowMore' | transloco }}
             </button>
           }
         }
 
         @case ('outgoing') {
           <div class="section-heading">
-            <h2>Gönderilen istekler</h2>
+            <h2>{{ 'webFriendOutgoing' | transloco }}</h2>
 
             <button
               type="button"
               [disabled]="store.outgoingRequests.loading()"
               (click)="store.loadOutgoingRequests()"
             >
-              Yenile
+              {{ 'refresh' | transloco }}
             </button>
           </div>
 
           @if (store.outgoingRequests.loading()) {
-            <p role="status">İstekler yükleniyor...</p>
+            <p role="status">{{ 'webFriendRequestsLoading' | transloco }}</p>
           }
 
           @for (item of store.outgoingItems(); track item.requestId) {
@@ -287,7 +286,7 @@
                 <span class="user-info">
                   <strong>{{ item.user.username }}</strong>
                   <small>
-                    {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                    {{ item.createdAtUtc | date:'short':undefined:w117Locale() }}
                   </small>
                 </span>
               </button>
@@ -297,7 +296,7 @@
                 [disabled]="store.busy()"
                 (click)="cancelRequest(item.requestId)"
               >
-                İsteği iptal et
+                {{ 'messagingCancelRequest' | transloco }}
               </button>
             </article>
           } @empty {
@@ -305,12 +304,12 @@
               !store.outgoingRequests.loading()
               && !store.outgoingRequests.error()
             ) {
-              <p class="muted">Bekleyen gönderilmiş istek bulunmuyor.</p>
+              <p class="muted">{{ 'webFriendNoOutgoing' | transloco }}</p>
             }
           }
 
           @if (store.outgoingRequests.error()) {
-            <p class="error" role="alert">İstekler yüklenemedi.</p>
+            <p class="error" role="alert">{{ 'socialRequestsLoadFailed' | transloco }}</p>
           }
 
           @if (store.hasNextOutgoingPage()) {
@@ -320,25 +319,25 @@
               [disabled]="store.outgoingRequests.loading()"
               (click)="store.loadMoreOutgoingRequests()"
             >
-              Daha fazla göster
+              {{ 'webShowMore' | transloco }}
             </button>
           }
         }
         @case ('blocked') {
           <div class="section-heading">
-            <h2>Engellenen kullanıcılar</h2>
+            <h2>{{ 'socialBlockedUsers' | transloco }}</h2>
 
             <button
               type="button"
               [disabled]="store.blockedUsers.loading()"
               (click)="store.loadBlockedUsers()"
             >
-              Yenile
+              {{ 'refresh' | transloco }}
             </button>
           </div>
 
           @if (store.blockedUsers.loading()) {
-            <p role="status">Engellenenler yükleniyor...</p>
+            <p role="status">{{ 'webFriendBlockedLoading' | transloco }}</p>
           }
 
           @for (item of store.blockedItems(); track item.user.publicId) {
@@ -352,7 +351,7 @@
                   <strong>{{ item.user.username }}</strong>
 
                   <small>
-                    {{ item.blockedAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                    {{ item.blockedAtUtc | date:'short':undefined:w117Locale() }}
                   </small>
                 </span>
               </div>
@@ -363,7 +362,7 @@
                 [disabled]="store.busy()"
                 (click)="unblockUser(item.user)"
               >
-                Engeli kaldır
+                {{ 'socialUnblock' | transloco }}
               </button>
             </article>
           } @empty {
@@ -372,14 +371,14 @@
               && !store.blockedUsers.error()
             ) {
               <p class="muted">
-                Engellediğin kullanıcı bulunmuyor.
+                {{ 'webFriendNoBlocked' | transloco }}
               </p>
             }
           }
 
           @if (store.blockedUsers.error()) {
             <p class="error" role="alert">
-              Engellenen kullanıcılar yüklenemedi.
+              {{ 'socialBlockedLoadFailed' | transloco }}
             </p>
           }
 
@@ -390,21 +389,20 @@
               [disabled]="store.blockedUsers.loading()"
               (click)="store.loadMoreBlockedUsers()"
             >
-              Daha fazla göster
+              {{ 'webShowMore' | transloco }}
             </button>
           }
         }
 
         @case ('privacy') {
-          <h2>Gizlilik ayarları</h2>
+          <h2>{{ 'webFriendPrivacySettings' | transloco }}</h2>
 
           <p class="muted">
-            Diğer kullanıcıların seninle nasıl etkileşim
-            kurabileceğini belirle.
+            {{ 'webFriendPrivacyDescription' | transloco }}
           </p>
 
           @if (store.privacy.loading()) {
-            <p role="status">Gizlilik ayarları yükleniyor...</p>
+            <p role="status">{{ 'webFriendPrivacyLoading' | transloco }}</p>
           }
 
           @if (privacyDraft(); as draft) {
@@ -412,9 +410,9 @@
               @for (field of privacyFields; track field.key) {
                 <div class="privacy-field">
                   <label [attr.for]="'privacy-' + field.key">
-                    <strong>{{ field.label }}</strong>
+                    <strong>{{ field.label | transloco }}</strong>
 
-                    <small>{{ field.description }}</small>
+                    <small>{{ field.description | transloco }}</small>
                   </label>
 
                   <select
@@ -425,7 +423,7 @@
                   >
                     @for (audience of audiences; track audience.value) {
                       <option [value]="audience.value">
-                        {{ audience.label }}
+                        {{ audience.label | transloco }}
                       </option>
                     }
                   </select>
@@ -435,7 +433,7 @@
 
             @if (privacyDirty()) {
               <p class="muted">
-                Kaydedilmemiş değişikliklerin bulunuyor.
+                {{ 'webFriendUnsaved' | transloco }}
               </p>
             }
 
@@ -450,7 +448,7 @@
                 "
                 (click)="savePrivacy()"
               >
-                Kaydet
+                {{ 'save' | transloco }}
               </button>
 
               <button
@@ -462,14 +460,14 @@
                 "
                 (click)="discardPrivacyChanges()"
               >
-                Vazgeç
+                {{ 'webFriendCancel' | transloco }}
               </button>
             </div>
           }
 
           @if (store.privacy.error()) {
             <p class="error" role="alert">
-              Gizlilik ayarları yüklenemedi.
+              {{ 'socialPrivacyLoadFailed' | transloco }}
             </p>
 
             <button
@@ -484,14 +482,14 @@
 
         @case ('leaderboard') {
           <div class="section-heading">
-            <h2>Arkadaş sıralaması</h2>
+            <h2>{{ 'webFriendLeaderboard' | transloco }}</h2>
 
             <button
               type="button"
               [disabled]="store.leaderboard.loading()"
               (click)="loadLeaderboard()"
             >
-              Yenile
+              {{ 'refresh' | transloco }}
             </button>
           </div>
 
@@ -503,7 +501,7 @@
               [disabled]="store.leaderboard.loading()"
               (click)="selectLeaderboardMode('daily')"
             >
-              Günlük bulmaca
+              {{ 'webDailySolved' | transloco }}
             </button>
 
             <button
@@ -513,7 +511,7 @@
               [disabled]="store.leaderboard.loading()"
               (click)="selectLeaderboardMode('rush')"
             >
-              Puzzle Rush
+              {{ 'socialPuzzleRush' | transloco }}
             </button>
           </div>
 
@@ -526,7 +524,7 @@
                 [disabled]="store.leaderboard.loading()"
                 (click)="selectLeaderboardDuration(180)"
               >
-                3 dakika
+                {{ 'webFriendThreeMinutes' | transloco }}
               </button>
 
               <button
@@ -536,7 +534,7 @@
                 [disabled]="store.leaderboard.loading()"
                 (click)="selectLeaderboardDuration(300)"
               >
-                5 dakika
+                {{ 'webFriendFiveMinutes' | transloco }}
               </button>
             </div>
           }
@@ -550,18 +548,18 @@
                 [disabled]="store.leaderboard.loading()"
                 (click)="selectLeaderboardPeriod(period.value)"
               >
-                {{ period.label }}
+                {{ period.label | transloco }}
               </button>
             }
           </div>
 
           @if (store.leaderboard.loading()) {
-            <p role="status">Sıralama yükleniyor...</p>
+            <p role="status">{{ 'webLoadingRankings' | transloco }}</p>
           }
 
           @if (store.leaderboard.data(); as leaderboard) {
             <p class="muted">
-              Sıralamadaki oyuncu sayısı:
+              {{ 'webFriendPlayerCount' | transloco }}
               {{ leaderboard.rankedUserCount }}
             </p>
 
@@ -569,10 +567,10 @@
               <table class="leaderboard-table">
                 <thead>
                   <tr>
-                    <th>Sıra</th>
-                    <th>Oyuncu</th>
-                    <th>Skor</th>
-                    <th>Çözülen</th>
+                    <th>{{ 'webRankPosition' | transloco }}</th>
+                    <th>{{ 'player' | transloco }}</th>
+                    <th>{{ 'webGameScore' | transloco }}</th>
+                    <th>{{ 'solvedPuzzles' | transloco }}</th>
                   </tr>
                 </thead>
 
@@ -596,14 +594,14 @@
                         }
                       </td>
 
-                      <td>{{ entry.score | number:'1.0-0' }}</td>
+                      <td>{{ entry.score | number:'1.0-0':w117Locale() }}</td>
 
                       <td>{{ entry.solvedCount ?? '—' }}</td>
                     </tr>
                   } @empty {
                     <tr>
                       <td colspan="4">
-                        Henüz sıralama verisi bulunmuyor.
+                        {{ 'noRankingData' | transloco }}
                       </td>
                     </tr>
                   }
@@ -613,10 +611,10 @@
 
             @if (leaderboard.currentUser; as current) {
               <div class="own-ranking">
-                <strong>Senin sıran: {{ current.rank }}</strong>
+                <strong>{{ 'webFriendOwnRank' | transloco: { rank: current.rank } }}</strong>
 
                 <span>
-                  Skor: {{ current.score | number:'1.0-0' }}
+                  {{ 'webGameScore' | transloco }}: {{ current.score | number:'1.0-0':w117Locale() }}
                 </span>
               </div>
             }
@@ -624,7 +622,7 @@
 
           @if (store.leaderboard.error()) {
             <p class="error" role="alert">
-              Arkadaş sıralaması yüklenemedi.
+              {{ 'webFriendLeaderboardFailed' | transloco }}
             </p>
 
             <button
@@ -641,14 +639,14 @@
     <aside class="panel detail-panel">
       @if (selectedUser(); as user) {
         <div class="section-heading">
-          <h2>Kullanıcı detayları</h2>
+          <h2>{{ 'webFriendUserDetails' | transloco }}</h2>
 
           <button
             type="button"
-            aria-label="Kullanıcı detaylarını kapat"
+            [attr.aria-label]="'webFriendCloseDetails' | transloco"
             (click)="closeUser()"
           >
-            Kapat
+            {{ 'close' | transloco }}
           </button>
         </div>
 
@@ -662,7 +660,7 @@
         </div>
 
         @if (detailLoading()) {
-          <p role="status">Kullanıcı bilgileri yükleniyor...</p>
+          <p role="status">{{ 'webFriendUserLoading' | transloco }}</p>
         }
 
         @if (store.presence.data(); as presence) {
@@ -673,20 +671,20 @@
               [class.in-game]="presence.status === 2"
             ></span>
 
-            {{ presenceLabel(presence.status) }}
+            {{ presenceLabel(presence.status) | transloco }}
           </p>
 
           @if (presence.lastSeenAtUtc) {
             <p class="muted">
-              Son görülme:
-              {{ presence.lastSeenAtUtc | date:'dd.MM.yyyy HH:mm' }}
+              {{ 'webFriendLastSeenLabel' | transloco }}
+              {{ presence.lastSeenAtUtc | date:'short':undefined:w117Locale() }}
             </p>
           }
         }
 
         @if (store.relationship.data(); as relationship) {
           <p class="relationship">
-            {{ relationshipLabel(relationship.status) }}
+            {{ relationshipLabel(relationship.status) | transloco }}
           </p>
 
           @if (relationship.canSendFriendRequest) {
@@ -696,7 +694,7 @@
               [disabled]="store.busy() || detailLoading()"
               (click)="sendRequest()"
             >
-              Arkadaşlık isteği gönder
+              {{ 'socialSendFriendRequest' | transloco }}
             </button>
           }
 
@@ -711,7 +709,7 @@
                   [disabled]="store.busy() || detailLoading()"
                   (click)="acceptRequest(requestId)"
                 >
-                  Kabul et
+                  {{ 'messagingAccept' | transloco }}
                 </button>
 
                 <button
@@ -719,7 +717,7 @@
                   [disabled]="store.busy() || detailLoading()"
                   (click)="rejectRequest(requestId)"
                 >
-                  Reddet
+                  {{ 'messagingReject' | transloco }}
                 </button>
               </div>
             }
@@ -733,7 +731,7 @@
                 [disabled]="store.busy() || detailLoading()"
                 (click)="cancelRequest(requestId)"
               >
-                İsteği iptal et
+                {{ 'messagingCancelRequest' | transloco }}
               </button>
             }
           }
@@ -747,7 +745,7 @@
               [disabled]="store.busy() || detailLoading()"
               (click)="removeFriend()"
             >
-              Arkadaşlıktan çıkar
+              {{ 'socialRemoveFriend' | transloco }}
             </button>
           }
         }
@@ -764,7 +762,7 @@
                 [disabled]="store.busy() || detailLoading()"
                 (click)="blockSelectedUser()"
               >
-                Kullanıcıyı engelle
+                {{ 'socialBlockUser' | transloco }}
               </button>
             }
           }
@@ -775,13 +773,13 @@
             [disabled]="store.busy() || detailLoading()"
             (click)="openReport()"
           >
-            Kullanıcıyı raporla
+            {{ 'webFriendReportUser' | transloco }}
           </button>
         </div>
 
         @if (store.relationship.error() || store.presence.error()) {
           <p class="error" role="alert">
-            Bazı kullanıcı bilgileri yüklenemedi.
+            {{ 'webFriendPartialDetailsFailed' | transloco }}
           </p>
         }
 
@@ -791,13 +789,13 @@
           [disabled]="detailLoading() || store.busy()"
           (click)="refreshSelectedUser()"
         >
-          Bilgileri yenile
+          {{ 'webFriendRefreshDetails' | transloco }}
         </button>
       } @else {
-        <h2>Kullanıcı detayları</h2>
+        <h2>{{ 'webFriendUserDetails' | transloco }}</h2>
 
         <p class="muted">
-          Bilgilerini görüntülemek için listeden bir kullanıcı seç.
+          {{ 'webFriendSelectUser' | transloco }}
         </p>
       }
     </aside>
@@ -808,21 +806,21 @@
       aria-labelledby="report-title"
     >
       <div class="section-heading">
-        <h2 id="report-title">Kullanıcıyı raporla</h2>
+        <h2 id="report-title">{{ 'webFriendReportUser' | transloco }}</h2>
 
         <button
           type="button"
           [disabled]="reportSubmitting()"
           (click)="closeReport()"
         >
-          Kapat
+          {{ 'close' | transloco }}
         </button>
       </div>
 
-      <p>Raporlanan kullanıcı: <strong>{{ user.username }}</strong></p>
+      <p>{{ 'webFriendReportedUser' | transloco }} <strong>{{ user.username }}</strong></p>
 
       <form class="report-form" (submit)="submitReport($event)">
-        <label for="report-reason">Raporlama nedeni</label>
+        <label for="report-reason">{{ 'webFriendReportReason' | transloco }}</label>
 
         <select
           id="report-reason"
@@ -832,13 +830,13 @@
         >
           @for (reason of reportReasons; track reason.value) {
             <option [value]="reason.value">
-              {{ reason.label }}
+              {{ reason.label | transloco }}
             </option>
           }
         </select>
 
         <label for="report-description">
-          Açıklama
+          {{ 'messagingDescription' | transloco }}
         </label>
 
         <textarea
@@ -847,7 +845,7 @@
           [attr.maxlength]="reportMaximumLength"
           [value]="reportDescription()"
           [disabled]="reportSubmitting()"
-          placeholder="Raporlama nedenini açıklayabilirsin..."
+          [placeholder]="'webFriendReportPlaceholder' | transloco"
           (input)="updateReportDescription($event)"
         ></textarea>
 
@@ -857,11 +855,11 @@
         </small>
 
         <p class="muted">
-          Raporlar yalnızca gerçek ihlaller için gönderilmelidir.
+          {{ 'webFriendReportWarning' | transloco }}
         </p>
 
         @if (message()) {
-          <p role="status">{{ message() }}</p>
+          <p role="status">{{ message() ? (message() | transloco) : '' }}</p>
         }
 
         <div class="actions">
@@ -870,7 +868,7 @@
             class="primary"
             [disabled]="reportSubmitting() || store.busy()"
           >
-            Raporu gönder
+            {{ 'webFriendSubmitReport' | transloco }}
           </button>
 
           <button
@@ -878,7 +876,7 @@
             [disabled]="reportSubmitting()"
             (click)="closeReport()"
           >
-            Vazgeç
+            {{ 'webFriendCancel' | transloco }}
           </button>
         </div>
       </form>

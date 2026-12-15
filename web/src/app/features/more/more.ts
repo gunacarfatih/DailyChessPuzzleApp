@@ -1,3 +1,4 @@
+import { TranslocoPipe } from '@jsverse/transloco';
 import { computed } from '@angular/core';
 import { FriendshipStore } from '../../core/services/friendship-store';
 import { MessagingStore } from '../../core/services/messaging-store';
@@ -13,7 +14,7 @@ import { AuthSessionStore } from '../../core/services/auth-session-store';
 
 @Component({
   selector: 'app-more',
-  imports: [RouterLink],
+  imports: [TranslocoPipe, RouterLink],
   templateUrl: './more.html',
   styleUrl: './more.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,29 +52,29 @@ export class More {
 
   readonly items = [
     {
-      title: 'Profil',
-      description: 'Hesabın, başarıların ve oyuncu istatistiklerin.',
+      title: 'webMoreProfileTitle',
+      description: 'webMoreProfileDescription',
       icon: '♔',
       route: '/profile',
       requiresAuth: true,
     },
     {
-      title: 'Arkadaşlar',
-      description: 'Arkadaşlarını ve arkadaşlık isteklerini yönet.',
+      title: 'webMoreFriendsTitle',
+      description: 'webMoreFriendsDescription',
       icon: '♙',
       route: '/friends',
       requiresAuth: true,
     },
     {
-      title: 'Mesajlar',
-      description: 'Sohbetlerini ve mesaj isteklerini görüntüle.',
+      title: 'webMoreMessagesTitle',
+      description: 'webMoreMessagesDescription',
       icon: '✉',
       route: '/messages',
       requiresAuth: true,
     },
     {
-      title: 'Ayarlar',
-      description: 'Uygulama tercihlerini düzenle.',
+      title: 'webMoreSettingsTitle',
+      description: 'webMoreSettingsDescription',
       icon: '⚙',
       route: '/settings',
       requiresAuth: false,

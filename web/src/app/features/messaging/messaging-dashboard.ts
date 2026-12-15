@@ -1,3 +1,8 @@
+import { inject as w117Inject } from '@angular/core';
+import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
+import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
+import { featureLocale } from '../../core/i18n/feature-locale';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,6 +15,7 @@ import {
 } from '@angular/core';
 
 import { DatePipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 
 import { BattleStore } from '../../core/services/battle-store';
@@ -45,13 +51,33 @@ type MessagingTab = 'conversations' | 'incoming' | 'outgoing';
 @Component({
   selector: 'app-messaging-dashboard',
   standalone: true,
-  imports: [DatePipe],
+  imports: [TranslocoPipe, DatePipe],
   templateUrl: './messaging-dashboard.html',
   styleUrl: './messaging-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MessagingDashboard {
+  private readonly w117Translation = w117Inject(W117TranslocoService);
+
+  private readonly w117Language = w117ToSignal(
+    this.w117Translation.langChanges$,
+    { initialValue: this.w117Translation.getActiveLang() },
+  );
+
+  readonly w117Locale = (): string =>
+    featureLocale(this.w117Language());
+
   readonly store = inject(MessagingStore);
+  private readonly transloco = inject(TranslocoService);
+  private readonly activeLanguage = toSignal(
+    this.transloco.langChanges$,
+    { initialValue: this.transloco.getActiveLang() },
+  );
+
+  private translateUi(key: string): string {
+    this.activeLanguage();
+    return this.transloco.translate(key);
+  }
 
   private readonly realtime = inject(MessagingRealtime);
 
@@ -403,7 +429,7 @@ export class MessagingDashboard {
 
     if (query.length < 2 || query.length > 100) {
       this.userSearchError.set(
-        'Arama için 2 ile 100 arasında karakter gir.',
+        'webMsgSearchLength',
       );
       return;
     }
@@ -474,7 +500,7 @@ export class MessagingDashboard {
     } catch {
       if (current()) {
         this.userSearchError.set(
-          'Kullanıcılar yüklenemedi. Tekrar dene.',
+          'webMsgUsersFailed',
         );
       }
     } finally {
@@ -525,7 +551,7 @@ export class MessagingDashboard {
         this.store.activeConversationId() !== result.conversationId
       ) {
         this.userSearchError.set(
-          'Konuşma başlatılamadı. Kullanıcının gizlilik ayarlarını kontrol et.',
+          'webMsgOpenPrivacyFailed',
         );
         return;
       }
@@ -546,7 +572,7 @@ export class MessagingDashboard {
       ]);
     } catch {
       if (current()) {
-        this.userSearchError.set('Konuşma başlatılamadı.');
+        this.userSearchError.set('webMsgOpenFailed');
       }
     } finally {
       if (current()) {
@@ -849,14 +875,14 @@ export class MessagingDashboard {
     }
 
     if (receipt && message.sequence <= receipt.otherLastReadSequence) {
-      return 'Okundu';
+      return 'webMsgRead';
     }
 
     if (receipt && message.sequence <= receipt.otherLastDeliveredSequence) {
-      return 'Teslim edildi';
+      return 'webMsgDelivered';
     }
 
-    return 'Gönderildi';
+    return 'webMsgSent';
   }
 
   onComposerInput(event: Event): void {
@@ -959,7 +985,7 @@ export class MessagingDashboard {
       return;
     }
 
-    this.feedback.set(result ? 'Mesaj güncellendi.' : 'Mesaj güncellenemedi.');
+    this.feedback.set(result ? 'webMsgUpdated' : 'webMsgUpdateFailed');
 
     if (result) {
       this.cancelEditing();
@@ -979,7 +1005,7 @@ export class MessagingDashboard {
     }
 
     if (!window.confirm(
-      everyone ? 'Mesaj herkesten silinsin mi?' : 'Mesaj senden silinsin mi?',
+      everyone ? this.transloco.translate('webMsgConfirmDeleteEveryone') : this.transloco.translate('webMsgConfirmDeleteSelf'),
     )) {
       return;
     }
@@ -992,7 +1018,7 @@ export class MessagingDashboard {
       : await this.store.deleteForSelf(message.messageId);
 
     if (this.contextCurrent(id, generation)) {
-      this.feedback.set(result ? 'Silme işlemi tamamlandı.' : 'Mesaj silinemedi.');
+      this.feedback.set(result ? 'webMsgDeleteSuccess' : 'webMsgDeleteFailed');
       this.cancelEditing();
     }
   }
@@ -1024,12 +1050,12 @@ export class MessagingDashboard {
 
     const selection = window.prompt(
       [
-        'Şikâyet nedenini seç:',
-        '1 - Taciz',
-        '2 - Spam',
-        '3 - Uygunsuz içerik',
-        '4 - Tehdit',
-        '5 - Diğer',
+        this.transloco.translate('webMsgReportSelect'),
+        this.transloco.translate('webMsgReportHarassment'),
+        this.transloco.translate('webMsgReportSpam'),
+        this.transloco.translate('webMsgReportInappropriate'),
+        this.transloco.translate('webMsgReportThreat'),
+        this.transloco.translate('webMsgReportOther'),
       ].join('\n'),
       '1',
     );
@@ -1041,14 +1067,14 @@ export class MessagingDashboard {
     const reason = reasons.get(selection.trim());
 
     if (reason === undefined) {
-      this.feedback.set('Geçerli bir şikâyet nedeni seç.');
+      this.feedback.set('webMsgReportInvalid');
       return;
     }
 
     const description = window.prompt(
       reason === MessageReportReason.Other
-        ? 'Şikâyet açıklamasını gir (zorunlu):'
-        : 'Şikâyet açıklamasını gir (isteğe bağlı):',
+        ? this.transloco.translate('webMsgReportRequired')
+        : this.transloco.translate('webMsgReportOptional'),
       '',
     );
 
@@ -1062,13 +1088,13 @@ export class MessagingDashboard {
       reason === MessageReportReason.Other
       && !normalized
     ) {
-      this.feedback.set('Diğer nedeni için açıklama zorunludur.');
+      this.feedback.set('webMsgReportOtherRequired');
       return;
     }
 
     if (normalized.length > 500) {
       this.feedback.set(
-        'Şikâyet açıklaması en fazla 500 karakter olabilir.',
+        'webMsgReportLength',
       );
       return;
     }
@@ -1081,7 +1107,7 @@ export class MessagingDashboard {
       return;
     }
 
-    if (!window.confirm('Şikâyet gönderilsin mi?')) {
+    if (!window.confirm(this.transloco.translate('webMsgConfirmReport'))) {
       return;
     }
 
@@ -1093,8 +1119,8 @@ export class MessagingDashboard {
     if (this.contextCurrent(id, generation)) {
       this.feedback.set(
         result
-          ? 'Şikâyet gönderildi.'
-          : 'Şikâyet gönderilemedi.',
+          ? 'webMsgReportSent'
+          : 'webMsgReportFailed',
       );
     }
   }
@@ -1114,7 +1140,7 @@ export class MessagingDashboard {
     });
 
     if (this.contextCurrent(id, generation)) {
-      this.feedback.set(result ? 'Bildirim tercihi güncellendi.' : 'İşlem başarısız.');
+      this.feedback.set(result ? 'webMsgMuteUpdated' : 'webMsgOperationFailed');
       void this.store.loadConversations();
     }
   }
@@ -1123,7 +1149,7 @@ export class MessagingDashboard {
     if (
       this.store.busy() ||
       this.store.pendingSend() ||
-      !window.confirm('Konuşma geçmişin temizlensin mi?')
+      !window.confirm(this.transloco.translate('webMsgConfirmClear'))
     ) {
       return;
     }
@@ -1135,7 +1161,7 @@ export class MessagingDashboard {
 
     if (this.contextCurrent(id, generation)) {
       this.cancelEditing();
-      this.feedback.set(result ? 'Konuşma temizlendi.' : 'İşlem başarısız.');
+      this.feedback.set(result ? 'webMsgCleared' : 'webMsgOperationFailed');
     }
   }
 
@@ -1228,28 +1254,28 @@ export class MessagingDashboard {
     const invitation = this.battleInvitationState(message);
 
     if (!invitation) {
-      return 'Davet durumunu kontrol et.';
+      return 'webMsgInviteCheck';
     }
 
     if (
       invitation.status === BattleInvitationStatus.Pending
       && Date.parse(invitation.expiresAtUtc) <= Date.now()
     ) {
-      return 'Davetin süresi doldu.';
+      return 'webMsgInviteExpired';
     }
 
     switch (invitation.status) {
       case BattleInvitationStatus.Pending:
-        return 'Yanıt bekleniyor';
+        return 'webMsgInvitePending';
 
       case BattleInvitationStatus.Accepted:
-        return 'Davet kabul edildi';
+        return 'webMsgInviteAccepted';
 
       case BattleInvitationStatus.Rejected:
-        return 'Davet reddedildi';
+        return 'webMsgInviteRejected';
 
       default:
-        return 'Davet artık aktif değil';
+        return 'webMsgInviteInactive';
     }
   }
 
@@ -1325,7 +1351,7 @@ export class MessagingDashboard {
 
       if (!result) {
         this.battleInvitationFeedback.set(
-          'Davet gönderilemedi.',
+          'webMsgInviteSendFailed',
         );
         return;
       }
@@ -1333,14 +1359,14 @@ export class MessagingDashboard {
       this.battleInvitationOpen.set(false);
 
       this.battleInvitationFeedback.set(
-        'Puzzle Battle daveti gönderildi.',
+        'webMsgInviteSent',
       );
 
       await this.store.synchronizeAllMessages();
     } catch {
       if (current()) {
         this.battleInvitationFeedback.set(
-          'Davet işlemi tamamlanamadı. Tekrar göndermeden önce konuşmayı kontrol et.',
+          'webMsgInviteUnconfirmed',
         );
       }
     } finally {
@@ -1398,7 +1424,7 @@ export class MessagingDashboard {
     } catch {
       if (current()) {
         this.battleInvitationFeedback.set(
-          'Davet durumu alınamadı.',
+          'webMsgInviteStatusFailed',
         );
       }
     } finally {
@@ -1476,7 +1502,7 @@ export class MessagingDashboard {
           !== this.activeConversation()?.otherUser?.publicId
       ) {
         this.battleInvitationFeedback.set(
-          'Bu davet artık yanıtlanamaz.',
+          'webMsgInviteUnavailable',
         );
         return;
       }
@@ -1491,7 +1517,7 @@ export class MessagingDashboard {
 
       if (!result) {
         this.battleInvitationFeedback.set(
-          'Davet işlemi başarısız.',
+          'webMsgInviteActionFailed',
         );
         return;
       }
@@ -1515,7 +1541,7 @@ export class MessagingDashboard {
       this.saveBattleInvitation(updated);
 
       this.battleInvitationFeedback.set(
-        accept ? 'Davet kabul edildi.' : 'Davet reddedildi.',
+        accept ? 'webMsgInviteAcceptedFeedback' : 'webMsgInviteRejectedFeedback',
       );
 
       if (
@@ -1530,7 +1556,7 @@ export class MessagingDashboard {
     } catch {
       if (current()) {
         this.battleInvitationFeedback.set(
-          'Davet işleminin sonucu doğrulanamadı. Davet durumunu yeniden kontrol et.',
+          'webMsgInviteResultUnconfirmed',
         );
       }
     } finally {
@@ -1562,11 +1588,11 @@ export class MessagingDashboard {
 
   messageText(message: MessageResponse): string {
     if (message.type === MessageType.BattleInvite) {
-      return 'Puzzle Battle daveti';
+      return this.translateUi('webMsgBattleInvite');
     }
 
     if (message.type === MessageType.BattleResult) {
-      return 'Puzzle Battle sonucu';
+      return this.translateUi('webMsgBattleResult');
     }
 
     return message.content ?? '';
@@ -1580,7 +1606,7 @@ export class MessagingDashboard {
       || this.openingConversation()
     ) {
       this.feedback.set(
-        'Devam eden mesaj işleminin tamamlanmasını bekle.',
+        'webMsgWaitOperation',
       );
       return;
     }
@@ -1621,6 +1647,6 @@ export class MessagingDashboard {
   }
 
   getUserName(user: SocialUser | null): string {
-    return user?.username ?? 'Bilinmeyen kullanıcı';
+    return user?.username ?? this.translateUi('webMsgUnknownUser');
   }
 }

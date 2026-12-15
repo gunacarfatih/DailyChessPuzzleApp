@@ -3,13 +3,13 @@
   <header class="messaging-header">
     <div>
       <span class="eyebrow">CHECKRIX SOCIAL</span>
-      <h1>Mesajlar</h1>
-      <p>Arkadaşlarınla ve diğer oyuncularla iletişim kur.</p>
+      <h1>{{ 'socialMessages' | transloco }}</h1>
+      <p>{{ 'webMsgDescription' | transloco }}</p>
     </div>
 
     <div class="unread-indicator">
       <span class="unread-dot"></span>
-      {{ store.unreadCount() }} okunmamış mesaj
+      {{ 'webMsgUnreadCount' | transloco: { count: store.unreadCount() } }}
     </div>
   </header>
 
@@ -18,14 +18,14 @@
       type="button"
       [class.active]="tab() === 'conversations'"
       (click)="changeTab('conversations')">
-      Konuşmalar
+      {{ 'webMsgConversations' | transloco }}
     </button>
 
     <button
       type="button"
       [class.active]="tab() === 'incoming'"
       (click)="changeTab('incoming')">
-      Gelen istekler
+      {{ 'webMsgIncoming' | transloco }}
 
       @if (store.pendingRequestCount() > 0) {
         <span class="tab-count">
@@ -38,7 +38,7 @@
       type="button"
       [class.active]="tab() === 'outgoing'"
       (click)="changeTab('outgoing')">
-      Gönderilen istekler
+      {{ 'webFriendOutgoing' | transloco }}
     </button>
   </nav>
 
@@ -51,7 +51,7 @@
       <aside class="conversation-sidebar">
 
         <div class="sidebar-heading">
-          <h2>Konuşmalar</h2>
+          <h2>{{ 'webMsgConversations' | transloco }}</h2>
           <span>{{ conversations().length }}</span>
         </div>
 
@@ -61,11 +61,11 @@
           [disabled]="openingConversation() || !!store.pendingSend()"
           [attr.aria-expanded]="newConversationOpen()"
           (click)="toggleNewConversation()">
-          {{ newConversationOpen() ? 'Aramayı kapat' : '+ Yeni konuşma' }}
+          {{ newConversationOpen() ? ('webMsgCloseSearch' | transloco) : ('webMsgNewConversationButton' | transloco) }}
         </button>
 
         @if (newConversationOpen()) {
-          <section aria-label="Yeni konuşma">
+          <section [attr.aria-label]="'webMsgNewConversation' | transloco">
 
             <form
               (submit)="$event.preventDefault(); searchUsers()">
@@ -74,8 +74,8 @@
                 <input
                   type="search"
                   maxlength="100"
-                  aria-label="Kullanıcı adı"
-                  placeholder="Kullanıcı adı ara..."
+                  [attr.aria-label]="'username' | transloco"
+                  [placeholder]="'webFriendSearchPlaceholder' | transloco"
                   [value]="userQuery()"
                   [disabled]="openingConversation()"
                   (input)="onUserQueryInput($event)" />
@@ -85,13 +85,13 @@
                 type="submit"
                 class="load-history"
                 [disabled]="userSearchLoading() || openingConversation() || userQuery().trim().length < 2">
-                {{ userSearchLoading() ? 'Aranıyor...' : 'Kullanıcı ara' }}
+                {{ userSearchLoading() ? ('webMsgSearching' | transloco) : ('webMsgSearchUsers' | transloco) }}
               </button>
             </form>
 
             @if (userSearchError()) {
               <div class="chat-error" role="alert">
-                {{ userSearchError() }}
+                {{ userSearchError() | transloco }}
               </div>
             }
 
@@ -112,7 +112,7 @@
                       <strong>{{ user.username }}</strong>
                     </div>
                     <div class="conversation-bottom">
-                      <span>Konuşma başlat</span>
+                      <span>{{ 'webMsgStartConversation' | transloco }}</span>
                     </div>
                   </div>
                 </button>
@@ -125,7 +125,7 @@
               userResults().length === 0
             ) {
               <div class="empty-state">
-                Kullanıcı bulunamadı.
+                {{ 'socialNoUsers' | transloco }}
               </div>
             }
 
@@ -135,7 +135,7 @@
                 class="load-history"
                 [disabled]="userSearchLoading() || openingConversation()"
                 (click)="searchUsers(true)">
-                Daha fazla kullanıcı
+                {{ 'webMsgMoreUsers' | transloco }}
               </button>
             }
 
@@ -146,7 +146,7 @@
 
           <input
             type="search"
-            placeholder="Konuşmalarda ara..."
+            [placeholder]="'webMsgSearchConversations' | transloco"
             [value]="search()"
             (input)="search.set($any($event.target).value)" />
         </label>
@@ -158,8 +158,8 @@
         ) {
           <div class="empty-state">
             <span class="empty-icon">✉</span>
-            <h3>Henüz konuşma yok</h3>
-            <p>Bir kullanıcıyla konuşma başlattığında burada görünecek.</p>
+            <h3>{{ 'webMsgNoConversations' | transloco }}</h3>
+            <p>{{ 'webMsgNoConversationsDescription' | transloco }}</p>
           </div>
         }
 
@@ -189,7 +189,7 @@
 
                   @if (item.lastMessage) {
                     <time>
-                      {{ item.lastMessage.createdAtUtc | date:'HH:mm' }}
+                      {{ item.lastMessage.createdAtUtc | date:'HH:mm':undefined:w117Locale() }}
                     </time>
                   }
                 </div>
@@ -197,9 +197,9 @@
                 <div class="conversation-bottom">
                   <span>
                     @if (item.lastMessage) {
-                      {{ item.lastMessage.content ?? 'Mesaj' }}
+                      {{ item.lastMessage.content ?? ('webMsgMessage' | transloco) }}
                     } @else {
-                      Henüz mesaj yok
+                      {{ 'webMsgNoMessages' | transloco }}
                     }
                   </span>
 
@@ -220,13 +220,13 @@
 
         @if (store.conversations.loading()) {
           <div class="empty-state" role="status">
-            Konuşmalar yükleniyor...
+            {{ 'webMsgConversationsLoading' | transloco }}
           </div>
         }
 
         @if (store.conversations.error()) {
           <div class="chat-error" role="alert">
-            Konuşmalar yüklenemedi.
+            {{ 'webMsgConversationsFailed' | transloco }}
           </div>
 
           <button
@@ -234,7 +234,7 @@
             class="load-history"
             [disabled]="store.conversations.loading()"
             (click)="store.loadConversations()">
-            Tekrar dene
+            {{ 'webMsgRetry' | transloco }}
           </button>
         }
 
@@ -244,7 +244,7 @@
             class="load-history"
             [disabled]="store.conversations.loading()"
             (click)="loadMoreConversations()">
-            Daha fazla konuşma
+            {{ 'webMsgMoreConversations' | transloco }}
           </button>
         }
 
@@ -259,6 +259,7 @@
             <button
               type="button"
               class="mobile-back"
+              [attr.aria-label]="'webMsgBack' | transloco"
               (click)="closeMobileConversation()">
               ←
             </button>
@@ -282,21 +283,21 @@
                 }
               </strong>
 
-              <span>Mesajlaşma</span>
+              <span>{{ 'webMsgChat' | transloco }}</span>
 
               <div class="chat-actions">
                 <button
                   type="button"
                   [disabled]="store.busy() || !activeConversation()"
                   (click)="toggleMute()">
-                  {{ activeConversation()?.isMuted ? 'Sessizden çıkar' : 'Sessize al' }}
+                  {{ activeConversation()?.isMuted ? ('webMsgUnmute' | transloco) : ('webMsgMute' | transloco) }}
                 </button>
 
                 <button
                   type="button"
                   [disabled]="store.busy() || !!store.pendingSend()"
                   (click)="clearChat()">
-                  Geçmişi temizle
+                  {{ 'webMsgClearHistory' | transloco }}
                 </button>
               </div>
             </div>
@@ -305,7 +306,7 @@
 
           @if (feedback()) {
             <div class="chat-feedback" role="status">
-              {{ feedback() }}
+              {{ feedback() | transloco }}
             </div>
           }
 
@@ -323,7 +324,7 @@
                 class="load-history"
                 [disabled]="store.loadingHistory()"
                 (click)="loadMoreHistory()">
-                {{ store.loadingHistory() ? 'Yükleniyor...' : 'Önceki mesajları yükle' }}
+                {{ store.loadingHistory() ? ('webMsgLoading' | transloco) : ('webMsgLoadPrevious' | transloco) }}
               </button>
             }
 
@@ -333,7 +334,7 @@
                 [disabled]="battleInvitationLocked() || !activeConversation()?.otherUser"
                 (click)="toggleBattleInvitation()"
               >
-                Puzzle Battle daveti
+                {{ 'webMsgBattleInvite' | transloco }}
               </button>
 
               @if (battleInvitationOpen()) {
@@ -344,7 +345,7 @@
                     [attr.aria-pressed]="battleInvitationDuration() === 180"
                     (click)="selectBattleDuration(180)"
                   >
-                    3 dakika
+                    {{ 'webMsgThreeMinutes' | transloco }}
                     {{ battleInvitationDuration() === 180 ? '✓' : '' }}
                   </button>
 
@@ -354,7 +355,7 @@
                     [attr.aria-pressed]="battleInvitationDuration() === 300"
                     (click)="selectBattleDuration(300)"
                   >
-                    5 dakika
+                    {{ 'webMsgFiveMinutes' | transloco }}
                     {{ battleInvitationDuration() === 300 ? '✓' : '' }}
                   </button>
                 </div>
@@ -366,7 +367,7 @@
                     [attr.aria-pressed]="battleInvitationType() === battleInvitationTypes.Friendly"
                     (click)="selectBattleType(battleInvitationTypes.Friendly)"
                   >
-                    Arkadaşça
+                    {{ 'webMsgFriendly' | transloco }}
                     {{ battleInvitationType() === battleInvitationTypes.Friendly ? '✓' : '' }}
                   </button>
 
@@ -376,7 +377,7 @@
                     [attr.aria-pressed]="battleInvitationType() === battleInvitationTypes.RankedFriendly"
                     (click)="selectBattleType(battleInvitationTypes.RankedFriendly)"
                   >
-                    Dereceli
+                    {{ 'webMsgRanked' | transloco }}
                     {{ battleInvitationType() === battleInvitationTypes.RankedFriendly ? '✓' : '' }}
                   </button>
                 </div>
@@ -386,13 +387,13 @@
                   [disabled]="battleInvitationLocked()"
                   (click)="sendBattleInvitation()"
                 >
-                  {{ battleInvitationBusy() ? 'İşleniyor...' : 'Davet gönder' }}
+                  {{ battleInvitationBusy() ? ('webMsgProcessing' | transloco) : ('webMsgSendInvite' | transloco) }}
                 </button>
               }
 
               @if (battleInvitationFeedback()) {
                 <p role="status">
-                  {{ battleInvitationFeedback() }}
+                  {{ battleInvitationFeedback() | transloco }}
                 </p>
               }
             </section>
@@ -410,13 +411,13 @@
 
                   @if (message.deletedForEveryoneAtUtc) {
                     <span class="deleted-message">
-                      Bu mesaj silindi.
+                      {{ 'webMsgDeleted' | transloco }}
                     </span>
                   } @else if (editingId() === message.messageId) {
                     <textarea
                       class="edit-message-input"
                       maxlength="1000"
-                      aria-label="Mesajı düzenle"
+                      [attr.aria-label]="'messagingEditMessage' | transloco"
                       [value]="editDraft()"
                       (input)="editDraft.set($any($event.target).value)">
                     </textarea>
@@ -426,11 +427,11 @@
                         type="button"
                         [disabled]="store.busy() || !editDraft().trim()"
                         (click)="saveEdit(message)">
-                        Kaydet
+                        {{ 'messagingSave' | transloco }}
                       </button>
 
                       <button type="button" (click)="cancelEditing()">
-                        Vazgeç
+                        {{ 'webMsgCancel' | transloco }}
                       </button>
                     </div>
                   } @else {
@@ -442,17 +443,17 @@
                     ) {
                       <div class="battle-invitation-card">
                         <p role="status">
-                          {{ battleInvitationLabel(message) }}
+                          {{ battleInvitationLabel(message) | transloco }}
                         </p>
 
                         @if (battleInvitationState(message); as invitation) {
                           <p>
-                            {{ invitation.durationSeconds / 60 }} dakika
+                            {{ 'webMsgDuration' | transloco: { minutes: invitation.durationSeconds / 60 } }}
                             ·
                             {{
                               invitation.matchType === battleInvitationTypes.Friendly
-                                ? 'Arkadaşça'
-                                : 'Dereceli'
+                                ? ('webMsgFriendly' | transloco)
+                                : ('webMsgRanked' | transloco)
                             }}
                           </p>
                         }
@@ -463,7 +464,7 @@
                             [disabled]="battleInvitationLocked()"
                             (click)="refreshBattleInvitation(message)"
                           >
-                            Durumu kontrol et
+                            {{ 'webMsgCheckStatus' | transloco }}
                           </button>
 
                           @if (canRespondToBattleInvitation(message)) {
@@ -472,7 +473,7 @@
                               [disabled]="battleInvitationLocked()"
                               (click)="acceptBattleInvitation(message)"
                             >
-                              Kabul et
+                              {{ 'messagingAccept' | transloco }}
                             </button>
 
                             <button
@@ -480,7 +481,7 @@
                               [disabled]="battleInvitationLocked()"
                               (click)="rejectBattleInvitation(message)"
                             >
-                              Reddet
+                              {{ 'messagingReject' | transloco }}
                             </button>
                           }
 
@@ -494,7 +495,7 @@
                               [disabled]="battleInvitationLocked()"
                               (click)="openAcceptedBattle(message)"
                             >
-                              Karşılaşmaya git
+                              {{ 'webMsgOpenMatch' | transloco }}
                             </button>
                           }
                         </div>
@@ -503,14 +504,14 @@
                   }
 
                   <time>
-                    {{ message.createdAtUtc | date:'HH:mm' }}
+                    {{ message.createdAtUtc | date:'HH:mm':undefined:w117Locale() }}
 
                     @if (message.editedAtUtc) {
-                      · Düzenlendi
+                      · {{ 'webMsgEdited' | transloco }}
                     }
 
                     @if (message.isMine) {
-                      · {{ receiptLabel(message) }}
+                      · {{ receiptLabel(message) | transloco }}
                     }
                   </time>
 
@@ -521,7 +522,7 @@
                           type="button"
                           [disabled]="store.busy()"
                           (click)="startEditing(message)">
-                          Düzenle
+                          {{ 'webMsgEdit' | transloco }}
                         </button>
                       }
 
@@ -530,7 +531,7 @@
                           type="button"
                           [disabled]="store.busy()"
                           (click)="removeMessage(message, true)">
-                          Herkesten sil
+                          {{ 'webMsgDeleteEveryone' | transloco }}
                         </button>
                       }
 
@@ -538,7 +539,7 @@
                         type="button"
                         [disabled]="store.busy()"
                         (click)="removeMessage(message, false)">
-                        Benden sil
+                        {{ 'webMsgDeleteSelf' | transloco }}
                       </button>
 
                       @if (!message.isMine && !message.deletedForEveryoneAtUtc) {
@@ -546,7 +547,7 @@
                           type="button"
                           [disabled]="store.busy()"
                           (click)="reportMessage(message)">
-                          Şikâyet et
+                          {{ 'webMsgReport' | transloco }}
                         </button>
                       }
                     </div>
@@ -560,8 +561,8 @@
 
             @if (messages().length === 0) {
               <div class="empty-state">
-                <h3>Konuşma başladı</h3>
-                <p>İlk mesajı sen gönder.</p>
+                <h3>{{ 'webMsgConversationStarted' | transloco }}</h3>
+                <p>{{ 'webMsgFirstMessage' | transloco }}</p>
               </div>
             }
 
@@ -569,19 +570,19 @@
 
           <div class="typing-indicator" aria-live="polite">
             @if (typingStatus()?.isTyping) {
-              Karşı taraf yazıyor...
+              {{ 'webMsgTyping' | transloco }}
             }
           </div>
 
           @if (store.pendingSend()) {
             <div class="pending-send">
-              <span>Mesaj gönderilemedi.</span>
+              <span>{{ 'webMsgSendFailed' | transloco }}</span>
 
               <button
                 type="button"
                 (click)="retryMessage()"
                 [disabled]="!store.canRetrySend()">
-                Yeniden dene
+                {{ 'webMsgRetrySend' | transloco }}
               </button>
             </div>
           }
@@ -593,7 +594,7 @@
             <textarea
               maxlength="1000"
               rows="2"
-              placeholder="Mesajını yaz..."
+              [placeholder]="'webMsgComposer' | transloco"
               [value]="composer()"
               [disabled]="!store.canSend() || sending() || !!store.pendingSend()"
               (input)="onComposerInput($event)"
@@ -607,7 +608,7 @@
               <button
                 type="submit"
                 [disabled]="!store.canSend() || sending() || !composer().trim()">
-                {{ sending() ? 'Gönderiliyor...' : 'Gönder ↑' }}
+                {{ sending() ? ('webMsgSending' | transloco) : ('webMsgSend' | transloco) }}
               </button>
             </div>
 
@@ -617,8 +618,8 @@
 
           <div class="chat-placeholder">
             <div class="placeholder-icon">✉</div>
-            <h2>Mesajlarını burada gör</h2>
-            <p>Başlamak için sol taraftan bir konuşma seç.</p>
+            <h2>{{ 'webMsgPlaceholderTitle' | transloco }}</h2>
+            <p>{{ 'webMsgPlaceholderDescription' | transloco }}</p>
           </div>
 
         }
@@ -635,13 +636,13 @@
 
       <header>
         <h2>
-          {{ tab() === 'incoming' ? 'Gelen mesaj istekleri' : 'Gönderilen mesaj istekleri' }}
+          {{ tab() === 'incoming' ? ('webMsgIncomingRequests' | transloco) : ('webMsgOutgoingRequests' | transloco) }}
         </h2>
 
         <p>
           {{ tab() === 'incoming'
-            ? 'Diğer kullanıcıların mesajlaşma talepleri.'
-            : 'Gönderdiğin mesajlaşma talepleri.'
+            ? ('webMsgIncomingDescription' | transloco)
+            : ('webMsgOutgoingDescription' | transloco)
           }}
         </p>
       </header>
@@ -652,20 +653,20 @@
         && !requestListError()
       ) {
         <div class="empty-state">
-          <h3>İstek bulunamadı</h3>
-          <p>Şu anda görüntülenecek bir mesaj isteği yok.</p>
+          <h3>{{ 'webMsgNoRequests' | transloco }}</h3>
+          <p>{{ 'webMsgNoRequestsDescription' | transloco }}</p>
         </div>
       }
 
       @if (requestListLoading()) {
         <div class="empty-state" role="status">
-          Mesaj istekleri yükleniyor...
+          {{ 'webMsgRequestsLoading' | transloco }}
         </div>
       }
 
       @if (requestListError()) {
         <div class="chat-error" role="alert">
-          Mesaj istekleri yüklenemedi.
+          {{ 'webMsgRequestsFailed' | transloco }}
         </div>
 
         <button
@@ -673,7 +674,7 @@
           class="load-history"
           [disabled]="requestListLoading()"
           (click)="retryRequestList()">
-          Tekrar dene
+          {{ 'webMsgRetry' | transloco }}
         </button>
       }
 
@@ -692,7 +693,7 @@
 
             <div class="request-info">
               <strong>{{ request.user.username }}</strong>
-              <time>{{ request.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</time>
+              <time>{{ request.createdAtUtc | date:'short':undefined:w117Locale() }}</time>
             </div>
 
             @if (tab() === 'incoming') {
@@ -703,14 +704,14 @@
                   type="button"
                   class="accept-button"
                   (click)="acceptRequest(request)">
-                  Kabul et
+                  {{ 'messagingAccept' | transloco }}
                 </button>
 
                 <button
                   type="button"
                   class="reject-button"
                   (click)="rejectRequest(request)">
-                  Reddet
+                  {{ 'messagingReject' | transloco }}
                 </button>
 
               </div>
@@ -721,7 +722,7 @@
                 type="button"
                 class="reject-button"
                 (click)="cancelRequest(request)">
-                İptal et
+                {{ 'webMsgCancelRequest' | transloco }}
               </button>
 
             }
@@ -738,7 +739,7 @@
           class="load-history"
           [disabled]="requestListLoading()"
           (click)="loadMoreRequests()">
-          Daha fazla istek
+          {{ 'webMsgMoreRequests' | transloco }}
         </button>
       }
 

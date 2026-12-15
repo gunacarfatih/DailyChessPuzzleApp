@@ -1,7 +1,7 @@
 <section class="hub-page" aria-labelledby="puzzle-title">
   <header class="page-heading">
-    <h1 id="puzzle-title">Bulmaca</h1>
-    <p>Oynamak istediğin bulmaca modunu seç.</p>
+    <h1 id="puzzle-title">{{ 'webNavPuzzle' | transloco }}</h1>
+    <p>{{ 'webHubPuzzleDescription' | transloco }}</p>
   </header>
 
   <div class="hub-grid">
@@ -15,12 +15,12 @@
         </span>
 
         <div class="card-content">
-          <h2>{{ mode.title }}</h2>
-          <p>{{ mode.description }}</p>
+          <h2>{{ mode.title | transloco }}</h2>
+          <p>{{ mode.description | transloco }}</p>
 
           @if (mode.requiresAuth && !session.isAuthenticated()) {
             <span class="card-badge">
-              Giriş gerekli
+              {{ 'webHubLoginRequired' | transloco }}
             </span>
           }
         </div>

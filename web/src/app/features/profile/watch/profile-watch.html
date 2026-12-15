@@ -66,7 +66,7 @@
           <input
             type="range"
             class="seek"
-            aria-label="Hamle konumu"
+            [attr.aria-label]="'webAccessibilityMovePosition' | transloco"
             min="0"
             [max]="moveCount()"
             [value]="index()"
@@ -106,7 +106,7 @@
 
             <button
               type="button"
-              aria-label="Son hamleye git"
+              [attr.aria-label]="'webAccessibilityLastMove' | transloco"
               [disabled]="finished()"
               (click)="last()"
             >▶|</button>

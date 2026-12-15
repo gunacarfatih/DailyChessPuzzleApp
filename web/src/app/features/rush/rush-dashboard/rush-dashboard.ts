@@ -1,3 +1,9 @@
+import { inject as w117Inject } from '@angular/core';
+import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
+import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
+import { featureLocale } from '../../../core/i18n/feature-locale';
+import { featureErrorTranslationKey } from '../../../core/i18n/feature-error-localization';
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -35,12 +41,24 @@ type RushPeriod =
 @Component({
   selector: 'app-rush-dashboard',
   standalone: true,
-  imports: [Chessboard, DatePipe, DecimalPipe],
+  imports: [TranslocoPipe, Chessboard, DatePipe, DecimalPipe],
   templateUrl: './rush-dashboard.html',
   styleUrl: './rush-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RushDashboard {
+  private readonly w117Translation = w117Inject(W117TranslocoService);
+
+  private readonly w117Language = w117ToSignal(
+    this.w117Translation.langChanges$,
+    { initialValue: this.w117Translation.getActiveLang() },
+  );
+
+  readonly w117Locale = (): string =>
+    featureLocale(this.w117Language());
+
+  readonly w117ErrorKey = featureErrorTranslationKey;
+
   readonly store = inject(RushStore);
   readonly auth = inject(AuthSessionStore);
 
@@ -63,10 +81,10 @@ export class RushDashboard {
     value: RushPeriod;
     label: string;
   }[] = [
-    { value: 'daily', label: 'Günlük' },
-    { value: 'weekly', label: 'Haftalık' },
-    { value: 'monthly', label: 'Aylık' },
-    { value: 'alltime', label: 'Tüm zamanlar' },
+    { value: 'daily', label: 'webGameDaily' },
+    { value: 'weekly', label: 'webGameWeekly' },
+    { value: 'monthly', label: 'webGameMonthly' },
+    { value: 'alltime', label: 'webGameAllTime' },
   ];
 
   readonly selectedDuration = signal<RushDuration>(180);
@@ -345,7 +363,7 @@ export class RushDashboard {
       this.synchronizeBoard(result);
 
       if (!result) {
-        this.showFeedback('Oyun başlatılamadı.', 'wrong');
+        this.showFeedback('webRushStartFailed', 'wrong');
       }
     } finally {
       if (this.isCurrent(revision, generation)) {
@@ -391,7 +409,7 @@ export class RushDashboard {
 
       if (!result) {
         this.showFeedback(
-          'Hamle doğrulanamadı. Oturumu kurtarmayı dene.',
+          'webGameMoveRecovery',
           'wrong',
         );
 
@@ -405,7 +423,7 @@ export class RushDashboard {
         );
 
         if (current()) {
-          this.showFeedback('Yanlış hamle', 'wrong');
+          this.showFeedback('webGameWrongMove', 'wrong');
         }
       } else if (result.isCorrect === true) {
         const positions: string[] = [preview];
@@ -426,8 +444,8 @@ export class RushDashboard {
         if (current()) {
           this.showFeedback(
             result.puzzleSolved
-              ? 'Bulmaca çözüldü!'
-              : 'Doğru hamle',
+              ? 'webGamePuzzleSolved'
+              : 'webGameCorrectMove',
             'correct',
           );
         }
@@ -465,7 +483,7 @@ export class RushDashboard {
 
         if (this.store.pending()) {
           this.showFeedback(
-            'Bekleyen hamle henüz doğrulanamadı.',
+            'webGamePendingMove',
             'wrong',
           );
         }
@@ -742,7 +760,7 @@ export class RushDashboard {
       this.recoveryRequired.set(true);
 
       this.showFeedback(
-        'Aktif oturum kurtarılamadı. Tekrar dene.',
+        'webGameRecoveryFailed',
         'wrong',
       );
     } finally {
