@@ -8,7 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 
 import { MessagingApi } from './messaging-api';
 import { FeatureStoreScope } from './feature-store-scope';
@@ -60,10 +60,16 @@ export class MessagingStore {
   private readonly scope = new FeatureStoreScope();
 
   private conversationEpoch = 0;
+
+  private historyRefreshRunning = false;
   private messageReadEpoch = 0;
 
   private receiptQueue: Promise<unknown> = Promise.resolve();
   private typingQueue: Promise<unknown> = Promise.resolve();
+
+  get conversationContextVersion(): number {
+    return this.conversationEpoch;
+  }
 
   private captureConversationContext() {
     return {
@@ -90,8 +96,9 @@ export class MessagingStore {
   private invalidateConversationContext(): void {
     this.conversationEpoch++;
     this.messageReadEpoch++;
-    this.receiptQueue = Promise.resolve();
-    this.typingQueue = Promise.resolve();
+
+    // Preserve queue ordering while previous requests settle.
+    // Captured conversation contexts reject obsolete tasks.
   }
 
   private readonly action = new SocialActionResource(
@@ -357,6 +364,7 @@ export class MessagingStore {
 
     if (
       !id
+      || this.historyRefreshRunning
       || this.loadingHistory()
       || this.synchronizing()
       || this.busy()
@@ -435,6 +443,49 @@ export class MessagingStore {
     return result;
   }
 
+  async synchronizeAllMessages(): Promise<boolean> {
+    this.prepare();
+
+    const context = this.captureConversationContext();
+    const readEpoch = this.messageReadEpoch;
+
+    const current = () =>
+      this.isConversationContextCurrent(context)
+      && readEpoch === this.messageReadEpoch;
+
+    if (!context.conversationId || !current()) {
+      return false;
+    }
+
+    if (!this.state().historyLoaded) {
+      const loaded = await this.loadHistory();
+
+      if (!loaded || !current()) {
+        return false;
+      }
+    }
+
+    // Bound each synchronization pass.
+    // The next pass continues from the saved cursor.
+    for (let page = 0; page < 20; page++) {
+      if (!current() || this.busy()) {
+        return false;
+      }
+
+      const response = await this.syncMessages(50);
+
+      if (!response || !current()) {
+        return false;
+      }
+
+      if (!response.hasMore) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   async syncMessages(pageSize = 50) {
     this.prepare();
 
@@ -444,6 +495,7 @@ export class MessagingStore {
 
     if (
       !id
+      || this.historyRefreshRunning
       || this.synchronizing()
       || this.loadingHistory()
       || this.busy()
@@ -1008,6 +1060,130 @@ export class MessagingStore {
         void this.loadUnread();
       },
     );
+  }
+
+  async refreshLoadedMessages(): Promise<boolean> {
+    this.prepare();
+
+    const context = this.captureConversationContext();
+    const readEpoch = this.messageReadEpoch;
+    const id = context.conversationId;
+
+    if (
+      !id
+      || this.historyRefreshRunning
+      || this.loadingHistory()
+      || this.synchronizing()
+      || this.busy()
+    ) {
+      return false;
+    }
+
+    const snapshot = this.state();
+
+    if (!snapshot.historyLoaded) {
+      return (await this.loadHistory()) !== null;
+    }
+
+    const oldestSequence = snapshot.messages.reduce(
+      (oldest, message) =>
+        Math.min(oldest, message.sequence),
+      snapshot.nextAfterSequence + 1,
+    );
+
+    const incoming = new Map<string, MessageResponse>();
+
+    let beforeSequence: number | undefined;
+    let completed = false;
+
+    const current = () =>
+      this.isConversationContextCurrent(context)
+      && readEpoch === this.messageReadEpoch
+      && !this.busy();
+
+    this.historyRefreshRunning = true;
+
+    try {
+      while (current()) {
+        const response = await firstValueFrom(
+          this.api.getMessages(id, {
+            beforeSequence,
+            pageSize: 50,
+          }),
+        );
+
+        if (!current()) {
+          return false;
+        }
+
+        this.ensureConversation(
+          id,
+          response.conversationId,
+        );
+
+        for (const message of response.messages) {
+          this.ensureConversation(
+            id,
+            message.conversationId,
+          );
+
+          if (message.sequence >= oldestSequence) {
+            incoming.set(message.messageId, message);
+          }
+        }
+
+        const reachedOldest = response.messages.some(
+          message => message.sequence <= oldestSequence,
+        );
+
+        if (!response.hasMore || reachedOldest) {
+          completed = true;
+          break;
+        }
+
+        const next = response.nextBeforeSequence;
+
+        if (
+          next === null
+          || (
+            beforeSequence !== undefined
+            && next >= beforeSequence
+          )
+        ) {
+          return false;
+        }
+
+        beforeSequence = next;
+      }
+
+      if (!completed || !current()) {
+        return false;
+      }
+
+      // Only reconcile messages covered by the original
+      // snapshot. Preserve messages added during the request.
+      const originalIds = new Set(
+        snapshot.messages.map(message => message.messageId),
+      );
+
+      this.internalState.update(state => ({
+        ...state,
+        messages: state.messages.filter(message =>
+          !originalIds.has(message.messageId)
+          || message.sequence < oldestSequence
+          || incoming.has(message.messageId),
+        ),
+      }));
+
+      // Preserve version checks and pagination cursors.
+      this.mergeMessages(id, [...incoming.values()]);
+
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.historyRefreshRunning = false;
+    }
   }
 
   private mergeMessages(

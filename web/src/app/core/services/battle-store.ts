@@ -716,10 +716,12 @@ export class BattleStore {
     const revision = this.scope.revision();
     const operationId = pending.request.operationId;
 
-    await this.loadMatch(pending.matchId);
+    const recovered = await this.loadMatch(pending.matchId);
 
     if (
-      generation !== this.scope.generation()
+      !recovered
+      || recovered.matchId !== pending.matchId
+      || generation !== this.scope.generation()
       || revision !== this.scope.revision()
       || !this.isCurrentOwner()
       || !this.scope.authenticated()

@@ -39,7 +39,6 @@ import {
   imports: [LocalizedText, TranslocoPipe, RouterLink],
   providers: [
     LeaderboardStore,
-    LeaderboardSignalr,
   ],
   templateUrl: './leaderboard.html',
   styleUrl: './leaderboard.scss',
@@ -142,6 +141,10 @@ export class Leaderboard {
   });
 
   constructor() {
+    const releaseLive = this.live.acquireDaily();
+
+    this.destroyRef.onDestroy(releaseLive);
+
     this.live.updates$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {

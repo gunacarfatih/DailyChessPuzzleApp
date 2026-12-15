@@ -346,6 +346,18 @@ export class FriendshipStore {
     this.presence.reset();
   }
 
+  invalidatePresence(): void {
+    this.presence.reset();
+  }
+
+  invalidateLeaderboard(): void {
+    this.leaderboard.reset();
+  }
+
+  invalidateSearch(): void {
+    this.searchResults.reset();
+  }
+
   reset(): void {
     this.scope.reset();
 

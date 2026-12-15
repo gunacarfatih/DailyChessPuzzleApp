@@ -35,7 +35,16 @@ export interface LeaderboardUpdate {
   readonly periodKey: string;
 }
 
-@Injectable()
+export interface RushLeaderboardSubscription {
+  readonly durationSeconds: number;
+  readonly period: LeaderboardPeriod;
+  readonly countryCode: string | null;
+}
+
+export type RushLeaderboardUpdate =
+  RushLeaderboardSubscription;
+
+@Injectable({ providedIn: 'root' })
 export class LeaderboardSignalr {
   private readonly destroyRef = inject(DestroyRef);
 
@@ -48,9 +57,26 @@ export class LeaderboardSignalr {
   private readonly reconnectSubject =
     new Subject<void>();
 
+  private readonly rushUpdateSubject =
+    new Subject<RushLeaderboardUpdate>();
+
+  private readonly desiredRushGroups =
+    new Map<string, RushLeaderboardSubscription>();
+
+  private readonly subscribedRushGroups =
+    new Map<string, RushLeaderboardSubscription>();
+
+  readonly rushUpdates$ =
+    this.rushUpdateSubject.asObservable();
+
   private connection: HubConnection | null = null;
 
   private destroyed = false;
+  private dailyConsumers = 0;
+  private rushConsumers = 0;
+
+  private idleTimer:
+    ReturnType<typeof setTimeout> | null = null;
   private desiredCountry: string | null = null;
   private subscribedCountry: string | null | undefined = undefined;
   private generation = 0;
@@ -73,12 +99,92 @@ export class LeaderboardSignalr {
       this.generation++;
 
       this.cancelRetry();
+      this.cancelIdleDisconnect();
 
       this.updateSubject.complete();
       this.reconnectSubject.complete();
+      this.rushUpdateSubject.complete();
+
+      this.desiredRushGroups.clear();
+      this.subscribedRushGroups.clear();
 
       void this.disconnect();
     });
+  }
+
+  acquireDaily(): () => void {
+    this.dailyConsumers++;
+    this.cancelIdleDisconnect();
+
+    let released = false;
+
+    return () => {
+      if (released) {
+        return;
+      }
+
+      released = true;
+      this.dailyConsumers = Math.max(
+        0,
+        this.dailyConsumers - 1,
+      );
+
+      this.scheduleIdleDisconnect();
+    };
+  }
+
+  acquireRush(): () => void {
+    this.rushConsumers++;
+    this.cancelIdleDisconnect();
+
+    let released = false;
+
+    return () => {
+      if (released) {
+        return;
+      }
+
+      released = true;
+      this.rushConsumers = Math.max(
+        0,
+        this.rushConsumers - 1,
+      );
+
+      if (this.rushConsumers === 0) {
+        void this.clearRushSubscriptions();
+      }
+
+      this.scheduleIdleDisconnect();
+    };
+  }
+
+  private scheduleIdleDisconnect(): void {
+    if (
+      this.destroyed
+      || this.dailyConsumers > 0
+      || this.rushConsumers > 0
+      || this.idleTimer !== null
+    ) {
+      return;
+    }
+
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+
+      if (
+        this.dailyConsumers === 0
+        && this.rushConsumers === 0
+      ) {
+        void this.disconnect();
+      }
+    }, 1000);
+  }
+
+  private cancelIdleDisconnect(): void {
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
   }
 
   setCountry(country: string | null): Promise<void> {
@@ -104,6 +210,7 @@ export class LeaderboardSignalr {
 
       try {
         await this.subscribe(connection);
+        await this.subscribeRush(connection);
 
         if (this.isCurrent(connection, generation)) {
           this.reconnectSubject.next();
@@ -115,6 +222,69 @@ export class LeaderboardSignalr {
         }
       }
     });
+  }
+
+  setRushSubscriptions(
+    subscriptions: readonly RushLeaderboardSubscription[],
+  ): Promise<void> {
+    if (this.destroyed) {
+      return Promise.resolve();
+    }
+
+    const normalized =
+      new Map<string, RushLeaderboardSubscription>();
+
+    for (const subscription of subscriptions) {
+      const group = this.normalizeRushGroup(subscription);
+
+      normalized.set(this.rushGroupKey(group), group);
+    }
+
+    if (
+      normalized.size === this.desiredRushGroups.size
+      && [...normalized.keys()].every(
+        key => this.desiredRushGroups.has(key),
+      )
+    ) {
+      return Promise.resolve();
+    }
+
+    this.desiredRushGroups.clear();
+
+    for (const [key, group] of normalized) {
+      this.desiredRushGroups.set(key, group);
+    }
+
+    return this.enqueue(async () => {
+      const connection = this.connection;
+      const generation = this.generation;
+
+      if (
+        !connection
+        || !this.isCurrent(connection, generation)
+        || connection.state !== HubConnectionState.Connected
+      ) {
+        return;
+      }
+
+      try {
+        await this.subscribeRush(connection);
+
+        if (this.isCurrent(connection, generation)) {
+          this.reconnectSubject.next();
+        }
+      } catch {
+        if (this.isCurrent(connection, generation)) {
+          this.connectionStatus.set('error');
+
+          void this.recover(connection, generation);
+        }
+      }
+    });
+  }
+
+  clearRushSubscriptions(): Promise<void> {
+    return this.setRushSubscriptions([]);
   }
 
   connect(): Promise<void> {
@@ -146,6 +316,7 @@ export class LeaderboardSignalr {
       const connection = this.connection;
 
       this.connection = null;
+      this.subscribedRushGroups.clear();
 
       if (connection) {
         try {
@@ -186,6 +357,27 @@ export class LeaderboardSignalr {
 
     this.connection = connection;
     this.subscribedCountry = undefined;
+    this.subscribedRushGroups.clear();
+
+    connection.on(
+      'RushLeaderboardUpdated',
+      (payload: unknown) => {
+        if (!this.isCurrent(connection, generation)) {
+          return;
+        }
+
+        const update = this.parseRushUpdate(payload);
+
+        if (
+          update
+          && this.desiredRushGroups.has(
+            this.rushGroupKey(update),
+          )
+        ) {
+          this.rushUpdateSubject.next(update);
+        }
+      },
+    );
 
     connection.on(
       'LeaderboardUpdated',
@@ -205,6 +397,7 @@ export class LeaderboardSignalr {
     connection.onreconnecting(() => {
       if (this.isCurrent(connection, generation)) {
         this.subscribedCountry = undefined;
+        this.subscribedRushGroups.clear();
         this.connectionStatus.set('reconnecting');
       }
     });
@@ -216,6 +409,7 @@ export class LeaderboardSignalr {
 
       try {
         await this.subscribe(connection);
+        await this.subscribeRush(connection);
 
         if (!this.isCurrent(connection, generation)) {
           return;
@@ -238,6 +432,7 @@ export class LeaderboardSignalr {
       }
 
       this.connection = null;
+      this.subscribedRushGroups.clear();
       this.connectionStatus.set('disconnected');
 
       this.scheduleRetry();
@@ -254,6 +449,7 @@ export class LeaderboardSignalr {
       }
 
       await this.subscribe(connection);
+      await this.subscribeRush(connection);
 
       if (!this.isCurrent(connection, generation)) {
         await connection.stop();
@@ -323,6 +519,134 @@ export class LeaderboardSignalr {
 
       this.subscribedCountry = target;
     }
+  }
+
+  private async subscribeRush(
+    connection: HubConnection,
+  ): Promise<void> {
+    const generation = this.generation;
+
+    const current = () =>
+      this.isCurrent(connection, generation)
+      && connection.state === HubConnectionState.Connected;
+
+    while (current()) {
+      const obsolete = [...this.subscribedRushGroups]
+        .find(([key]) => !this.desiredRushGroups.has(key));
+
+      if (obsolete) {
+        const [key, group] = obsolete;
+
+        await connection.invoke<void>(
+          'LeaveRushLeaderboard',
+          group.durationSeconds,
+          group.period,
+          group.countryCode,
+        );
+
+        if (!current()) {
+          return;
+        }
+
+        this.subscribedRushGroups.delete(key);
+        continue;
+      }
+
+      const missing = [...this.desiredRushGroups]
+        .find(([key]) => !this.subscribedRushGroups.has(key));
+
+      if (!missing) {
+        return;
+      }
+
+      const [key, group] = missing;
+
+      await connection.invoke<void>(
+        'JoinRushLeaderboard',
+        group.durationSeconds,
+        group.period,
+        group.countryCode,
+      );
+
+      if (!current()) {
+        return;
+      }
+
+      this.subscribedRushGroups.set(key, group);
+    }
+  }
+
+  private normalizeRushGroup(
+    group: RushLeaderboardSubscription,
+  ): RushLeaderboardSubscription {
+    if (
+      (
+        group.durationSeconds !== 180
+        && group.durationSeconds !== 300
+      )
+      || !isLeaderboardPeriod(group.period)
+    ) {
+      throw new Error('INVALID_RUSH_LEADERBOARD_GROUP');
+    }
+
+    return {
+      durationSeconds: group.durationSeconds,
+      period: group.period,
+      countryCode: normalizeLeaderboardCountry(
+        group.countryCode,
+      ),
+    };
+  }
+
+  private rushGroupKey(
+    group: RushLeaderboardSubscription,
+  ): string {
+    return JSON.stringify([
+      group.durationSeconds,
+      group.period,
+      group.countryCode,
+    ]);
+  }
+
+  private parseRushUpdate(
+    payload: unknown,
+  ): RushLeaderboardUpdate | null {
+    if (
+      typeof payload !== 'object'
+      || payload === null
+    ) {
+      return null;
+    }
+
+    const data = payload as Record<string, unknown>;
+
+    const durationSeconds = data['durationSeconds'];
+    const period = data['period'];
+    const countryCode = data['countryCode'];
+
+    if (
+      typeof durationSeconds !== 'number'
+      || (
+        durationSeconds !== 180
+        && durationSeconds !== 300
+      )
+      || !isLeaderboardPeriod(period)
+      || (
+        countryCode !== null
+        && (
+          typeof countryCode !== 'string'
+          || !/^[A-Za-z]{2}$/.test(countryCode)
+        )
+      )
+    ) {
+      return null;
+    }
+
+    return {
+      durationSeconds,
+      period,
+      countryCode: normalizeLeaderboardCountry(countryCode),
+    };
   }
 
   private recover(

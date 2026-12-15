@@ -198,9 +198,13 @@ export class RushStore {
     );
   }
 
-  loadLeaderboard(request: RushLeaderboardRequest = {}) {
+  loadLeaderboard(
+    request: RushLeaderboardRequest = {},
+    preserveData = false,
+  ) {
     return this.leaderboard.load(
       () => this.api.getLeaderboard(request),
+      { preserveData },
     );
   }
 

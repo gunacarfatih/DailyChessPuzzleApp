@@ -79,15 +79,14 @@ describe('Leaderboard', () => {
       ],
     })
       .overrideComponent(Leaderboard, {
-        remove: {
-          providers: [LeaderboardSignalr],
-        },
+
         add: {
           providers: [{
             provide: LeaderboardSignalr,
             useValue: {
               status,
               connect,
+              acquireDaily: vi.fn(() => vi.fn()),
               setCountry: vi.fn().mockResolvedValue(undefined),
               updates$: updates.asObservable(),
               reconnected$: reconnected.asObservable(),

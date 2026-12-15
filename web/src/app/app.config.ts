@@ -1,4 +1,7 @@
 import { TokenRefresh } from './core/services/token-refresh';
+import { SocialSignalr } from './core/services/social-signalr';
+import { FriendshipRealtime } from './core/services/friendship-realtime';
+import { MessagingRealtime } from './core/services/messaging-realtime';
 import {
   ApplicationConfig,
   inject,
@@ -47,9 +50,20 @@ export const appConfig: ApplicationConfig = {
 
     provideRouter(routes),
 
-    provideAppInitializer(() =>
-      inject(TokenRefresh).restoreSession(),
-    ),
+    provideAppInitializer(() => {
+      const tokenRefresh = inject(TokenRefresh);
+
+      // Instantiate realtime consumers before connecting.
+      inject(FriendshipRealtime);
+      inject(MessagingRealtime);
+
+      const socialSignalr = inject(SocialSignalr);
+
+      return tokenRefresh.restoreSession().then(() => {
+        // SignalR availability must not block application startup.
+        void socialSignalr.start().catch(() => undefined);
+      });
+    }),
 
     provideHttpClient(
       withInterceptors([
