@@ -1,0 +1,654 @@
+<main class="practice-dashboard">
+  <header class="practice-header">
+    <span class="eyebrow">CHECKRIX · PUZZLE PRACTICE</span>
+
+    <h1>Puzzle Practice</h1>
+
+    <p>
+      İstediğin zorlukta ve temada satranç bulmacaları çöz.
+    </p>
+  </header>
+
+  <div class="practice-layout">
+    <section class="panel configuration-panel">
+      @if (active()) {
+        <div class="game-metrics">
+          <div>
+            <span>Çözülen</span>
+            <strong>{{ store.solvedCount() }}</strong>
+          </div>
+
+          <div>
+            <span>Yanlış hamle</span>
+            <strong>{{ session()?.totalWrongMoves ?? 0 }}</strong>
+          </div>
+
+          <div>
+            <span>İpucu</span>
+            <strong>{{ session()?.totalHints ?? 0 }}</strong>
+          </div>
+        </div>
+
+        @if (store.puzzle(); as puzzle) {
+          <p class="rating">
+            Bulmaca zorluğu: {{ puzzle.rating }}
+          </p>
+        }
+
+        <div class="board-wrapper">
+          <app-chessboard
+            [fen]="boardFen()"
+            [flipped]="flipped()"
+            [interactive]="canMove()"
+            [disabled]="!canMove()"
+            [hintMove]="store.hintMove()"
+            (moveRequested)="submitMove($event)"
+          />
+        </div>
+
+        <div
+          class="game-feedback"
+          role="status"
+          aria-live="polite"
+          [class.correct]="feedbackKind() === 'correct'"
+          [class.wrong]="feedbackKind() === 'wrong'"
+        >
+          {{ message() }}
+        </div>
+
+        @if (outcomeLabel()) {
+          <p class="outcome">{{ outcomeLabel() }}</p>
+        }
+
+        @if (store.solution(); as solution) {
+          @if (solution.length > 0) {
+            <div class="solution">
+              <h3>Bulmacanın çözümü</h3>
+
+              <p>{{ solution.join(' · ') }}</p>
+            </div>
+          }
+        }
+
+        <div class="game-actions">
+          <button
+            type="button"
+            [disabled]="!canMove()"
+            (click)="useHint()"
+          >
+            İpucu
+          </button>
+
+          <button
+            type="button"
+            [disabled]="!canMove()"
+            (click)="skipPuzzle()"
+          >
+            Atla
+          </button>
+
+          <button
+            type="button"
+            [disabled]="!canMove()"
+            (click)="revealSolution()"
+          >
+            Çözümü göster
+          </button>
+        </div>
+
+        @if (puzzleCompleted()) {
+          <button
+            type="button"
+            class="primary next-button"
+            [disabled]="!canNext()"
+            (click)="nextPuzzle()"
+          >
+            Sonraki bulmaca
+          </button>
+        }
+
+        <div class="game-actions secondary-actions">
+          <button
+            type="button"
+            [disabled]="working() || store.busy()"
+            (click)="refreshSession()"
+          >
+            Oturumu yenile
+          </button>
+
+          <button
+            type="button"
+            [disabled]="!canFinish()"
+            (click)="finishPractice()"
+          >
+            Antrenmanı bitir
+          </button>
+        </div>
+      } @else {
+        @if (completionLabel()) {
+          <div class="result">
+            <h2>{{ completionLabel() }}</h2>
+
+            <strong class="result-score">
+              {{ store.solvedCount() }}
+            </strong>
+
+            <p>Çözülen bulmaca</p>
+
+            <p>
+              Kusursuz: {{ store.perfectCount() }}
+              · Atlanan: {{ store.skippedCount() }}
+              · Çözüm: {{ store.revealedCount() }}
+            </p>
+          </div>
+        }
+
+      <h2>Zorluk seviyesi</h2>
+
+      <div class="difficulty-grid">
+        @for (item of difficulties; track item.value) {
+          <button
+            type="button"
+            [class.selected]="difficulty() === item.value"
+            [attr.aria-pressed]="difficulty() === item.value"
+            [disabled]="configurationLocked()"
+            (click)="selectDifficulty(item.value)"
+          >
+            {{ item.label }}
+          </button>
+        }
+      </div>
+
+      <div class="section-heading">
+        <h2>Bulmaca temaları</h2>
+
+        <span class="selection-count">
+          {{ selectedThemes().length }} / {{ maximumThemes }}
+        </span>
+      </div>
+
+      <p class="muted">
+        Tema seçmezsen tüm uygun temalardan bulmacalar gelir.
+      </p>
+
+      <input
+        type="search"
+        class="theme-search"
+        placeholder="Tema ara..."
+        aria-label="Bulmaca teması ara"
+        [value]="themeQuery()"
+        (input)="updateThemeQuery($event)"
+      />
+
+      @if (selectedThemes().length > 0) {
+        <div class="selected-themes">
+          @for (theme of selectedThemes(); track theme) {
+            <button
+              type="button"
+              class="theme-chip selected"
+              [disabled]="configurationLocked()"
+              [attr.aria-label]="themeLabel(theme) + ' temasını kaldır'"
+              (click)="toggleTheme(theme)"
+            >
+              {{ themeLabel(theme) }} ×
+            </button>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="clear-button"
+          [disabled]="configurationLocked()"
+          (click)="clearThemes()"
+        >
+          Seçimleri temizle
+        </button>
+      }
+
+      @if (store.themes.loading()) {
+        <p role="status">Temalar yükleniyor...</p>
+      }
+
+      @if (store.themes.error()) {
+        <div class="notice error" role="alert">
+          <p>Temalar yüklenemedi.</p>
+
+          <button
+            type="button"
+            (click)="reloadThemes()"
+          >
+            Tekrar dene
+          </button>
+        </div>
+      }
+
+      <div class="theme-grid">
+        @for (theme of filteredThemes(); track theme) {
+          <button
+            type="button"
+            class="theme-chip"
+            [class.selected]="isThemeSelected(theme)"
+            [attr.aria-pressed]="isThemeSelected(theme)"
+            [disabled]="
+              configurationLocked()
+              || (
+                !isThemeSelected(theme)
+                && selectedThemes().length >= maximumThemes
+              )
+            "
+            (click)="toggleTheme(theme)"
+          >
+            {{ themeLabel(theme) }}
+          </button>
+        } @empty {
+          @if (!store.themes.loading()) {
+            <p class="muted">Uygun tema bulunamadı.</p>
+          }
+        }
+      </div>
+
+      }
+
+      @if (restoringSession()) {
+        <p class="notice" role="status">
+          Aktif antrenman kurtarılıyor...
+        </p>
+      }
+
+      @if (recoveryRequired()) {
+        <div class="notice error" role="alert">
+          <p>Aktif antrenman kurtarılamadı.</p>
+
+          <button
+            type="button"
+            [disabled]="restoringSession() || store.busy()"
+            (click)="restoreActiveSession()"
+          >
+            Tekrar dene
+          </button>
+        </div>
+      }
+
+      @if (store.pending()) {
+        <div class="notice" role="status">
+          <p>Doğrulanmayı bekleyen bir işlem mevcut.</p>
+
+          <button
+            type="button"
+            [disabled]="working() || store.busy()"
+            (click)="recoverPending()"
+          >
+            Oturumu kurtar
+          </button>
+        </div>
+      }
+
+      @if (store.error(); as error) {
+        <p class="notice error" role="alert">
+          {{ error.errorCode || 'İşlem tamamlanamadı.' }}
+        </p>
+      }
+
+      @if (!active()) {
+      <p class="feedback" role="status" aria-live="polite">
+        {{ message() }}
+      </p>
+
+      <button
+        type="button"
+        class="primary"
+        [disabled]="!canStart()"
+        (click)="startPractice()"
+      >
+        @if (working() || store.busy()) {
+          İşlem sürüyor...
+        } @else if (active()) {
+          Antrenman devam ediyor
+        } @else {
+          Antrenmanı başlat
+        }
+      </button>
+      }
+    </section>
+
+    <aside class="side-panels">
+      <section class="panel">
+        <h2>Antrenman kuralları</h2>
+
+        <ul class="rules">
+          <li>Süre sınırı olmadan bulmaca çöz.</li>
+          <li>İstediğin zorluk seviyesini seç.</li>
+          <li>En fazla 10 bulmaca teması belirle.</li>
+          <li>İpucu ve çözüm gösterme seçeneklerini kullan.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Oturum özeti</h2>
+
+        <dl class="session-summary">
+          <dt>Çözülen</dt>
+          <dd>{{ store.solvedCount() }}</dd>
+
+          <dt>Kusursuz çözülen</dt>
+          <dd>{{ store.perfectCount() }}</dd>
+
+          <dt>Atlanan</dt>
+          <dd>{{ store.skippedCount() }}</dd>
+
+          <dt>Çözümü gösterilen</dt>
+          <dd>{{ store.revealedCount() }}</dd>
+        </dl>
+
+        @if (store.puzzle(); as puzzle) {
+          <p class="muted">
+            Mevcut bulmaca zorluğu: {{ puzzle.rating }}
+          </p>
+        }
+      </section>
+
+      @if (auth.isAuthenticated()) {
+        <section class="panel">
+          <div class="section-heading">
+            <h2>İstatistiklerim</h2>
+
+            <button
+              type="button"
+              class="small-button"
+              [disabled]="store.stats.loading()"
+              (click)="refreshPersonalData()"
+            >
+              Yenile
+            </button>
+          </div>
+
+          @if (store.stats.loading()) {
+            <p role="status">İstatistikler yükleniyor...</p>
+          }
+
+          @if (store.stats.data(); as stats) {
+            <dl class="session-summary">
+              <dt>Toplam deneme</dt>
+              <dd>{{ stats.totalAttempts }}</dd>
+
+              <dt>Çözülen</dt>
+              <dd>{{ stats.solvedCount }}</dd>
+
+              <dt>Kusursuz</dt>
+              <dd>{{ stats.perfectCount }}</dd>
+
+              <dt>Atlanan</dt>
+              <dd>{{ stats.skippedCount }}</dd>
+
+              <dt>Çözümü gösterilen</dt>
+              <dd>{{ stats.revealedCount }}</dd>
+
+              <dt>Doğru hamle</dt>
+              <dd>{{ stats.correctMoves }}</dd>
+
+              <dt>Yanlış hamle</dt>
+              <dd>{{ stats.wrongMoves }}</dd>
+
+              <dt>Kullanılan ipucu</dt>
+              <dd>{{ stats.hintCount }}</dd>
+
+              <dt>Hamle doğruluğu</dt>
+              <dd>{{ stats.accuracy | number:'1.0-2' }}</dd>
+
+              <dt>Çözüm oranı</dt>
+              <dd>{{ stats.solveRate | number:'1.0-2' }}</dd>
+
+              <dt>Ortalama çözüm süresi</dt>
+              <dd>
+                {{ formatDuration(stats.averageSolveSeconds) }}
+              </dd>
+
+              <dt>Toplam antrenman süresi</dt>
+              <dd>
+                {{ formatDuration(stats.totalPracticeSeconds) }}
+              </dd>
+            </dl>
+          }
+
+          @if (store.stats.error()) {
+            <p class="error" role="alert">
+              İstatistikler yüklenemedi.
+            </p>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Güçlü ve zayıf temalar</h2>
+
+          @if (store.insights.loading()) {
+            <p role="status">Tema analizi hazırlanıyor...</p>
+          }
+
+          @if (store.insights.data(); as insights) {
+            @if (!insights.hasSufficientData) {
+              <p class="muted">
+                Tema analizi için yeterli veri bulunmuyor.
+                Tema başına en az
+                {{ insights.minimumAttempts }}
+                deneme gerekiyor.
+              </p>
+            } @else {
+              <h3 class="insight-heading correct">
+                Güçlü temalar
+              </h3>
+
+              @for (
+                theme of insights.strongestThemes;
+                track theme.theme
+              ) {
+                <div class="insight-row">
+                  <span>{{ themeLabel(theme.theme) }}</span>
+
+                  <strong>
+                    {{ theme.solveRate | number:'1.0-2' }}
+                  </strong>
+                </div>
+              }
+
+              <h3 class="insight-heading wrong">
+                Geliştirilmesi gereken temalar
+              </h3>
+
+              @for (
+                theme of insights.weakestThemes;
+                track theme.theme
+              ) {
+                <div class="insight-row">
+                  <span>{{ themeLabel(theme.theme) }}</span>
+
+                  <strong>
+                    {{ theme.solveRate | number:'1.0-2' }}
+                  </strong>
+                </div>
+              }
+            }
+          }
+
+          @if (store.insights.error()) {
+            <p class="error" role="alert">
+              Tema analizi yüklenemedi.
+            </p>
+
+            <button
+              type="button"
+              (click)="refreshStatistics()"
+            >
+              Tekrar dene
+            </button>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Tema performansı</h2>
+
+          @if (store.themeStats.loading()) {
+            <p role="status">Yükleniyor...</p>
+          }
+
+          @if (store.themeStats.data(); as themes) {
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tema</th>
+                    <th>Deneme</th>
+                    <th>Çözülen</th>
+                    <th>Oran</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (theme of themes; track theme.theme) {
+                    <tr>
+                      <td>{{ themeLabel(theme.theme) }}</td>
+                      <td>{{ theme.attempts }}</td>
+                      <td>{{ theme.solved }}</td>
+                      <td>
+                        {{ theme.solveRate | number:'1.0-2' }}
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="4">
+                        Henüz tema performansı bulunmuyor.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (store.themeStats.error()) {
+            <p class="error" role="alert">
+              Tema performansı yüklenemedi.
+            </p>
+          }
+        </section>
+
+        <section class="panel">
+          <h2>Antrenman geçmişi</h2>
+
+          <div class="history-filters">
+            @for (filter of historyFilters; track filter.value) {
+              <button
+                type="button"
+                [class.selected]="historyOutcome() === filter.value"
+                [attr.aria-pressed]="historyOutcome() === filter.value"
+                [disabled]="store.history.loading()"
+                (click)="selectHistoryOutcome(filter.value)"
+              >
+                {{ filter.label }}
+              </button>
+            }
+          </div>
+
+          @if (store.history.loading()) {
+            <p role="status">Geçmiş yükleniyor...</p>
+          }
+
+          @if (store.history.data(); as history) {
+            <p class="muted">
+              Toplam {{ history.totalCount }} deneme
+            </p>
+
+            <div class="history-items">
+              @for (item of history.items; track item.attemptId) {
+                <article class="history-item">
+                  <div class="history-heading">
+                    <strong>
+                      {{ outcomeText(item.outcome) }}
+                    </strong>
+
+                    <span>{{ item.rating }} Elo</span>
+                  </div>
+
+                  <p class="muted">
+                    {{ item.completedAtUtc | date:'dd.MM.yyyy HH:mm' }}
+                  </p>
+
+                  <div class="history-metrics">
+                    <span>
+                      Doğru: {{ item.correctMoves }}
+                    </span>
+
+                    <span>
+                      Yanlış: {{ item.wrongMoves }}
+                    </span>
+
+                    <span>
+                      İpucu: {{ item.hintCount }}
+                    </span>
+
+                    <span>
+                      {{ formatDuration(item.durationMilliseconds / 1000) }}
+                    </span>
+                  </div>
+
+                  @if (item.themes) {
+                    <p class="history-themes muted">
+                      {{ item.themes }}
+                    </p>
+                  }
+                </article>
+              } @empty {
+                <p class="muted">
+                  Bu filtreye uygun antrenman bulunmuyor.
+                </p>
+              }
+            </div>
+
+            <div class="pagination">
+              <button
+                type="button"
+                [disabled]="historyPage() <= 1 || store.history.loading()"
+                (click)="changeHistoryPage(-1)"
+              >
+                Önceki
+              </button>
+
+              <span>{{ historyPage() }}</span>
+
+              <button
+                type="button"
+                [disabled]="!history.hasNextPage || store.history.loading()"
+                (click)="changeHistoryPage(1)"
+              >
+                Sonraki
+              </button>
+            </div>
+          }
+
+          @if (store.history.error()) {
+            <p class="error" role="alert">
+              Antrenman geçmişi yüklenemedi.
+            </p>
+
+            <button
+              type="button"
+              (click)="loadHistoryPage(historyPage())"
+            >
+              Tekrar dene
+            </button>
+          }
+        </section>
+      }
+
+      @if (!auth.isAuthenticated()) {
+        <section class="panel">
+          <h2>Misafir modu</h2>
+
+          <p class="muted">
+            Kişisel antrenman istatistiklerini görüntülemek
+            için giriş yap.
+          </p>
+        </section>
+      }
+    </aside>
+  </div>
+</main>
