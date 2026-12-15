@@ -327,6 +327,76 @@
               </button>
             }
 
+            <section class="battle-invitation-panel">
+              <button
+                type="button"
+                [disabled]="battleInvitationLocked() || !activeConversation()?.otherUser"
+                (click)="toggleBattleInvitation()"
+              >
+                Puzzle Battle daveti
+              </button>
+
+              @if (battleInvitationOpen()) {
+                <div class="message-actions">
+                  <button
+                    type="button"
+                    [disabled]="battleInvitationLocked()"
+                    [attr.aria-pressed]="battleInvitationDuration() === 180"
+                    (click)="selectBattleDuration(180)"
+                  >
+                    3 dakika
+                    {{ battleInvitationDuration() === 180 ? '✓' : '' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    [disabled]="battleInvitationLocked()"
+                    [attr.aria-pressed]="battleInvitationDuration() === 300"
+                    (click)="selectBattleDuration(300)"
+                  >
+                    5 dakika
+                    {{ battleInvitationDuration() === 300 ? '✓' : '' }}
+                  </button>
+                </div>
+
+                <div class="message-actions">
+                  <button
+                    type="button"
+                    [disabled]="battleInvitationLocked()"
+                    [attr.aria-pressed]="battleInvitationType() === battleInvitationTypes.Friendly"
+                    (click)="selectBattleType(battleInvitationTypes.Friendly)"
+                  >
+                    Arkadaşça
+                    {{ battleInvitationType() === battleInvitationTypes.Friendly ? '✓' : '' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    [disabled]="battleInvitationLocked()"
+                    [attr.aria-pressed]="battleInvitationType() === battleInvitationTypes.RankedFriendly"
+                    (click)="selectBattleType(battleInvitationTypes.RankedFriendly)"
+                  >
+                    Dereceli
+                    {{ battleInvitationType() === battleInvitationTypes.RankedFriendly ? '✓' : '' }}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  [disabled]="battleInvitationLocked()"
+                  (click)="sendBattleInvitation()"
+                >
+                  {{ battleInvitationBusy() ? 'İşleniyor...' : 'Davet gönder' }}
+                </button>
+              }
+
+              @if (battleInvitationFeedback()) {
+                <p role="status">
+                  {{ battleInvitationFeedback() }}
+                </p>
+              }
+            </section>
+
             @for (
               message of messages();
               track trackMessage($index, message)
@@ -365,6 +435,71 @@
                     </div>
                   } @else {
                     <p>{{ messageText(message) }}</p>
+
+                    @if (
+                      message.type === messageType.BattleInvite
+                      && battleInvitationId(message)
+                    ) {
+                      <div class="battle-invitation-card">
+                        <p role="status">
+                          {{ battleInvitationLabel(message) }}
+                        </p>
+
+                        @if (battleInvitationState(message); as invitation) {
+                          <p>
+                            {{ invitation.durationSeconds / 60 }} dakika
+                            ·
+                            {{
+                              invitation.matchType === battleInvitationTypes.Friendly
+                                ? 'Arkadaşça'
+                                : 'Dereceli'
+                            }}
+                          </p>
+                        }
+
+                        <div class="message-actions">
+                          <button
+                            type="button"
+                            [disabled]="battleInvitationLocked()"
+                            (click)="refreshBattleInvitation(message)"
+                          >
+                            Durumu kontrol et
+                          </button>
+
+                          @if (canRespondToBattleInvitation(message)) {
+                            <button
+                              type="button"
+                              [disabled]="battleInvitationLocked()"
+                              (click)="acceptBattleInvitation(message)"
+                            >
+                              Kabul et
+                            </button>
+
+                            <button
+                              type="button"
+                              [disabled]="battleInvitationLocked()"
+                              (click)="rejectBattleInvitation(message)"
+                            >
+                              Reddet
+                            </button>
+                          }
+
+                          @if (
+                            battleInvitationState(message)?.status
+                              === battleInvitationStatuses.Accepted
+                            && battleInvitationState(message)?.matchId
+                          ) {
+                            <button
+                              type="button"
+                              [disabled]="battleInvitationLocked()"
+                              (click)="openAcceptedBattle(message)"
+                            >
+                              Karşılaşmaya git
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    }
                   }
 
                   <time>

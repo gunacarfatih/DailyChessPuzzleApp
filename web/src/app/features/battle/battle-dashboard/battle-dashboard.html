@@ -1,0 +1,505 @@
+<main class="battle-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">CHECKRIX</span>
+      <h1>Puzzle Battle</h1>
+      <p>Rakibinden daha fazla bulmaca çöz.</p>
+    </div>
+
+    <button
+      type="button"
+      [disabled]="locked()"
+      (click)="refresh()"
+    >
+      Yenile
+    </button>
+  </header>
+
+  @if (profile(); as stats) {
+    <section class="stats">
+      <article>
+        <span>Battle reytingi</span>
+        <strong>{{ stats.rating }}</strong>
+      </article>
+
+      <article>
+        <span>En yüksek reyting</span>
+        <strong>{{ stats.peakRating }}</strong>
+      </article>
+
+      <article>
+        <span>Dereceli galibiyet</span>
+        <strong>{{ stats.rankedWins }}</strong>
+      </article>
+
+      <article>
+        <span>Dereceli maç</span>
+        <strong>{{ stats.rankedMatches }}</strong>
+      </article>
+    </section>
+  }
+
+  <nav class="tabs" aria-label="Battle bölümleri">
+    <button
+      type="button"
+      [class.selected]="tab() === 'play'"
+      [attr.aria-pressed]="tab() === 'play'"
+      (click)="changeTab('play')"
+    >
+      Oyna
+    </button>
+
+    <button
+      type="button"
+      [class.selected]="tab() === 'invitations'"
+      [attr.aria-pressed]="tab() === 'invitations'"
+      (click)="changeTab('invitations')"
+    >
+      Davetler
+    </button>
+
+    <button
+      type="button"
+      [class.selected]="tab() === 'history'"
+      [attr.aria-pressed]="tab() === 'history'"
+      (click)="changeTab('history')"
+    >
+      Geçmiş
+    </button>
+  </nav>
+
+  @if (initializing()) {
+    <p role="status">Battle bilgileri yükleniyor...</p>
+  }
+
+  @if (
+    feedback()
+    || store.error()
+    || store.queueError()
+    || store.recoveryError()
+  ) {
+    <p class="error" role="alert">
+      {{ feedback() || 'İşlem tamamlanamadı. Tekrar deneyebilirsin.' }}
+    </p>
+  }
+
+  @if (store.pending()) {
+    <section class="panel">
+      <h2>Bekleyen işlem</h2>
+
+      <p>Önceki işlemin sunucuyla doğrulanması gerekiyor.</p>
+
+      <button
+        type="button"
+        [disabled]="!store.canRetry()"
+        (click)="retryPending()"
+      >
+        Tekrar dene
+      </button>
+    </section>
+  }
+
+  @if (tab() === 'play') {
+    <section class="panel">
+      @if (store.terminal()) {
+        <section class="result-panel">
+          <h2>{{ resultLabel() }}</h2>
+
+          <div class="scoreboard">
+            <div>
+              <span>Sen</span>
+              <strong>{{ store.score() }}</strong>
+            </div>
+            <span>—</span>
+            <div>
+              <span>Rakip</span>
+              <strong>{{ store.opponentScore() }}</strong>
+            </div>
+          </div>
+
+          <div class="match-details">
+            <span>
+              Çözülen: {{ store.player()?.solvedCount ?? 0 }}
+            </span>
+            <span>
+              Geçilen: {{ store.player()?.skippedCount ?? 0 }}
+            </span>
+            <span>
+              Yanlış: {{ store.player()?.wrongMoves ?? 0 }}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            class="primary"
+            [disabled]="locked()"
+            (click)="newMatch()"
+          >
+            Yeni karşılaşma
+          </button>
+        </section>
+      } @else if (hasMatch()) {
+        <div class="match-heading">
+          <h2>Aktif karşılaşma</h2>
+
+          <strong
+            class="match-clock"
+            [class.clock-warning]="remainingSeconds() <= 30"
+          >
+            {{ remainingLabel() }}
+          </strong>
+        </div>
+
+        <div class="scoreboard">
+          <div>
+            <span>Sen</span>
+            <strong>{{ store.score() }}</strong>
+            <small>
+              {{ store.player()?.solvedCount ?? 0 }} bulmaca
+            </small>
+          </div>
+
+          <span>VS</span>
+
+          <div>
+            <span>Rakip</span>
+            <strong>{{ store.opponentScore() }}</strong>
+            <small>
+              {{ store.opponent()?.solvedCount ?? 0 }} bulmaca
+            </small>
+          </div>
+        </div>
+
+        @if (store.opponent()?.isConnected === false) {
+          <p class="connection-warning" role="status">
+            Rakibin bağlantısı kesildi.
+            @if (reconnectSeconds() !== null) {
+              Kalan süre: {{ reconnectSeconds() }} sn.
+            }
+          </p>
+        }
+
+        @if (store.waiting()) {
+          <p role="status">
+            Karşılaşmanın başlaması için hazır ol.
+          </p>
+
+          <button
+            type="button"
+            class="primary"
+            [disabled]="!store.canReady()"
+            (click)="ready()"
+          >
+            Hazırım
+          </button>
+        } @else {
+          <div class="game-area">
+            <div class="board-container">
+              @if (boardFen(); as fen) {
+                <app-chessboard
+                  [fen]="fen"
+                  [flipped]="boardFlipped()"
+                  [interactive]="boardInteractive()"
+                  [disabled]="!boardInteractive()"
+                  [lastMove]="boardLastMove()"
+                  (moveRequested)="submitMove($event)"
+                />
+              } @else {
+                <p role="status">
+                  Bulmaca bilgileri bekleniyor...
+                </p>
+              }
+            </div>
+
+            <aside class="game-information">
+              <div class="game-feedback" role="status">
+                {{ gameplayFeedback() }}
+              </div>
+
+              @if (store.puzzle(); as puzzle) {
+                <p>Bulmaca: {{ puzzle.position + 1 }}</p>
+                <p>Reyting: {{ puzzle.rating }}</p>
+                <p>Kalan puan: {{ puzzle.remainingScore }}</p>
+                <p>Yanlış hamle: {{ puzzle.wrongMoves }}</p>
+              }
+
+              @if (remainingSeconds() === 0) {
+                <p role="status">
+                  Sunucudan karşılaşma sonucu bekleniyor.
+                </p>
+              }
+
+              <button
+                type="button"
+                [disabled]="!boardInteractive() || !store.canSkip()"
+                (click)="skipPuzzle()"
+              >
+                Bulmacayı geç
+              </button>
+
+              <button
+                type="button"
+                class="danger"
+                [disabled]="!store.canForfeit()"
+                (click)="forfeit()"
+              >
+                Karşılaşmadan çekil
+              </button>
+            </aside>
+          </div>
+        }
+      } @else if (store.queued()) {
+        <h2>Rakip aranıyor...</h2>
+
+        <p>Uygun bir oyuncuyla eşleşmen bekleniyor.</p>
+
+        <button
+          type="button"
+          [disabled]="locked()"
+          (click)="cancelQueue()"
+        >
+          Aramayı iptal et
+        </button>
+      } @else {
+        <h2>Dereceli karşılaşma</h2>
+
+        <p>Karşılaşma süresini seç.</p>
+
+        <div class="duration-options">
+          @for (option of durations; track option) {
+            <button
+              type="button"
+              [class.selected]="duration() === option"
+              [attr.aria-pressed]="duration() === option"
+              [disabled]="locked()"
+              (click)="selectDuration(option)"
+            >
+              {{ option / 60 }} dakika
+            </button>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="primary"
+          [disabled]="locked() || !store.canJoinQueue()"
+          (click)="joinQueue()"
+        >
+          Rakip bul
+        </button>
+      }
+    </section>
+  }
+
+  @if (tab() === 'invitations') {
+    <section class="panel">
+      <h2>Oyuncu davet et</h2>
+
+      <form
+        class="invitation-form"
+        (submit)="sendInvitation($event)"
+      >
+        <label for="battle-user-query">Rakibini ara</label>
+
+        <div class="user-search">
+          <input
+            id="battle-user-query"
+            type="search"
+            maxlength="100"
+            placeholder="Kullanıcı adı"
+            autocomplete="off"
+            [value]="invitationQuery()"
+            [disabled]="locked()"
+            (input)="updateInvitationQuery($event)"
+            (keydown.enter)="$event.preventDefault(); searchInvitationUsers()"
+          />
+
+          <button
+            type="button"
+            [disabled]="locked() || invitationSearchLoading()"
+            (click)="searchInvitationUsers()"
+          >
+            Ara
+          </button>
+        </div>
+
+        @if (invitationSearchLoading()) {
+          <p role="status">Kullanıcılar aranıyor...</p>
+        }
+
+        @if (invitationSearchError()) {
+          <p class="error" role="alert">
+            {{ invitationSearchError() }}
+          </p>
+        }
+
+        <div class="user-results">
+          @for (user of invitationUsers(); track user.publicId) {
+            <button
+              type="button"
+              class="user-result"
+              [class.selected]="invitationSelectedUser()?.publicId === user.publicId"
+              [attr.aria-pressed]="invitationSelectedUser()?.publicId === user.publicId"
+              [disabled]="locked() || hasMatch() || store.queued()"
+              (click)="selectInvitationUser(user)"
+            >
+              {{ user.username }}
+            </button>
+          }
+        </div>
+
+        @if (invitationSearchHasNext()) {
+          <button
+            type="button"
+            [disabled]="invitationSearchLoading()"
+            (click)="searchInvitationUsers(true)"
+          >
+            Daha fazla kullanıcı
+          </button>
+        }
+
+        @if (
+          invitationSearchPage() > 0
+          && !invitationSearchLoading()
+          && invitationUsers().length === 0
+        ) {
+          <p>Kullanıcı bulunamadı.</p>
+        }
+
+        @if (invitationSelectedUser(); as user) {
+          <div class="selected-user">
+            <span>Seçilen rakip: <strong>{{ user.username }}</strong></span>
+
+            <button
+              type="button"
+              [disabled]="locked()"
+              (click)="clearInvitationSelection()"
+            >
+              Kaldır
+            </button>
+          </div>
+        }
+
+        <label for="battle-match-type">Karşılaşma türü</label>
+        <select
+          id="battle-match-type"
+          [value]="invitationType()"
+          (change)="updateInvitationType($event)"
+        >
+          <option [value]="matchType.Friendly">
+            Arkadaşça
+          </option>
+          <option [value]="matchType.RankedFriendly">
+            Dereceli arkadaşça
+          </option>
+        </select>
+
+        <div class="duration-options">
+          @for (option of durations; track option) {
+            <button
+              type="button"
+              [class.selected]="duration() === option"
+              [disabled]="locked() || hasMatch() || store.queued()"
+              (click)="selectDuration(option)"
+            >
+              {{ option / 60 }} dakika
+            </button>
+          }
+        </div>
+
+        <button
+          type="submit"
+          class="primary"
+          [disabled]="locked() || hasMatch() || store.queued() || !invitationSelectedUser()"
+        >
+          Davet gönder
+        </button>
+      </form>
+
+      <h2>Gelen davetler</h2>
+
+      @for (item of store.incomingItems(); track item.invitationId) {
+        <article class="list-item invitation-item">
+          <div>
+            <strong>{{ item.durationSeconds / 60 }} dakika</strong>
+            <small>
+              {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+            </small>
+          </div>
+
+          @if (item.status === invitationStatus.Pending) {
+            <div class="invitation-actions">
+              <button
+                type="button"
+                [disabled]="locked() || hasMatch() || store.queued()"
+                (click)="acceptInvitation(item)"
+              >
+                Kabul et
+              </button>
+
+              <button
+                type="button"
+                [disabled]="locked()"
+                (click)="rejectInvitation(item)"
+              >
+                Reddet
+              </button>
+            </div>
+          }
+        </article>
+      } @empty {
+        <p>Gelen davet bulunmuyor.</p>
+      }
+
+      <h2>Gönderilen davetler</h2>
+
+      @for (item of store.outgoingItems(); track item.invitationId) {
+        <article class="list-item invitation-item">
+          <div>
+            <strong>{{ item.durationSeconds / 60 }} dakika</strong>
+            <small>
+              {{ item.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}
+            </small>
+          </div>
+
+          @if (item.status === invitationStatus.Pending) {
+            <button
+              type="button"
+              [disabled]="locked()"
+              (click)="cancelInvitation(item)"
+            >
+              İptal et
+            </button>
+          }
+        </article>
+      } @empty {
+        <p>Gönderilen davet bulunmuyor.</p>
+      }
+    </section>
+  }
+
+  @if (tab() === 'history') {
+    <section class="panel">
+      <h2>Karşılaşma geçmişi</h2>
+
+      @for (item of store.historyItems(); track item.matchId) {
+        <article class="list-item">
+          <div>
+            <strong>{{ item.opponentUsername || 'Rakip' }}</strong>
+            <small>
+              {{ item.completedAtUtc | date:'dd.MM.yyyy HH:mm' }}
+            </small>
+          </div>
+
+          <strong>{{ item.score }} - {{ item.opponentScore }}</strong>
+
+          <span>
+            {{ item.ratingChange > 0 ? '+' : '' }}{{ item.ratingChange }}
+          </span>
+        </article>
+      } @empty {
+        <p>Henüz karşılaşma geçmişi bulunmuyor.</p>
+      }
+    </section>
+  }
+</main>

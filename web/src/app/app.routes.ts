@@ -37,6 +37,13 @@ export const routes: Routes = [
             .then(m => m.RushDashboard),
       },
       {
+        path: 'battle',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/battle/battle-dashboard/battle-dashboard')
+            .then(m => m.BattleDashboard),
+      },
+      {
         path: 'practice',
         loadComponent: () =>
           import('./features/practice/practice-dashboard/practice-dashboard')
@@ -55,7 +62,8 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/messaging/messaging-dashboard')
             .then(m => m.MessagingDashboard),
-      },      {
+      },
+      {
         path: 'leaderboard',
         loadComponent: () =>
           import('./features/leaderboard/leaderboard')

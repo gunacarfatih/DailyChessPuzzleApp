@@ -10,6 +10,20 @@ import {
 } from '@angular/core';
 
 import { DatePipe } from '@angular/common';
+import { Router } from '@angular/router';
+
+import { BattleStore } from '../../core/services/battle-store';
+import { BattleApi } from '../../core/services/battle-api';
+
+import {
+  BattleMatchType,
+  BattleInvitationStatus,
+} from '../../core/models/battle';
+
+import type {
+  BattleDuration,
+  BattleInvitationDto,
+} from '../../core/models/battle';
 import { firstValueFrom } from 'rxjs';
 import { FriendshipApi } from '../../core/services/friendship-api';
 import { MessageType, MessageReportReason } from '../../core/models/messaging';
@@ -67,6 +81,35 @@ export class MessagingDashboard {
   readonly editingId = signal<string | null>(null);
   readonly editDraft = signal('');
   readonly messageType = MessageType;
+
+  private readonly battleStore = inject(BattleStore);
+  private readonly battleApi = inject(BattleApi);
+  private readonly router = inject(Router);
+
+  readonly battleInvitationOpen = signal(false);
+  readonly battleInvitationBusy = signal(false);
+  readonly battleInvitationFeedback = signal('');
+  readonly battleInvitationDuration = signal<BattleDuration>(180);
+  readonly battleInvitationType = signal<BattleMatchType>(
+    BattleMatchType.Friendly,
+  );
+
+  readonly battleInvitationTypes = BattleMatchType;
+  readonly battleInvitationStatuses = BattleInvitationStatus;
+
+  readonly battleInvitationStates = signal<
+    Record<string, BattleInvitationDto>
+  >({});
+
+  readonly battleInvitationLocked = computed(() =>
+    this.battleInvitationBusy()
+    || this.store.busy()
+    || this.sending()
+    || !!this.store.pendingSend()
+    || this.openingConversation(),
+  );
+
+  private battleInvitationRevision = 0;
 
   readonly receipts = this.store.receipts.data;
   readonly typingStatus = this.store.typing.data;
@@ -150,6 +193,22 @@ export class MessagingDashboard {
 
   constructor() {
     void this.realtime;
+
+    effect(() => {
+      const generation = this.auth.generation();
+      const conversationId = this.store.activeConversationId();
+
+      untracked(() => {
+        void generation;
+        void conversationId;
+
+        this.battleInvitationRevision++;
+        this.battleInvitationOpen.set(false);
+        this.battleInvitationBusy.set(false);
+        this.battleInvitationFeedback.set('');
+        this.battleInvitationStates.set({});
+      });
+    });
 
     effect(() => {
       const generation = this.auth.generation();
@@ -1078,6 +1137,427 @@ export class MessagingDashboard {
       this.cancelEditing();
       this.feedback.set(result ? 'Konuşma temizlendi.' : 'İşlem başarısız.');
     }
+  }
+
+  toggleBattleInvitation(): void {
+    if (
+      this.battleInvitationLocked()
+      || !this.activeConversation()?.otherUser
+    ) {
+      return;
+    }
+
+    this.battleInvitationFeedback.set('');
+    this.battleInvitationOpen.update(value => !value);
+  }
+
+  selectBattleDuration(duration: BattleDuration): void {
+    if (
+      !this.battleInvitationLocked()
+      && (duration === 180 || duration === 300)
+    ) {
+      this.battleInvitationDuration.set(duration);
+    }
+  }
+
+  selectBattleType(type: BattleMatchType): void {
+    if (
+      !this.battleInvitationLocked()
+      && (
+        type === BattleMatchType.Friendly
+        || type === BattleMatchType.RankedFriendly
+      )
+    ) {
+      this.battleInvitationType.set(type);
+    }
+  }
+
+  private battleInvitationContextCurrent(
+    conversationId: string,
+    generation: number,
+    revision: number,
+  ): boolean {
+    return this.contextCurrent(conversationId, generation)
+      && this.battleInvitationRevision === revision;
+  }
+
+  battleInvitationId(message: MessageResponse): string | null {
+    if (
+      message.type !== MessageType.BattleInvite
+      || message.deletedForEveryoneAtUtc
+      || !message.systemPayloadJson
+    ) {
+      return null;
+    }
+
+    try {
+      const payload: unknown = JSON.parse(
+        message.systemPayloadJson,
+      );
+
+      if (
+        typeof payload !== 'object'
+        || payload === null
+        || !('invitationId' in payload)
+      ) {
+        return null;
+      }
+
+      const id = payload.invitationId;
+
+      return typeof id === 'string'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+        ? id
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  battleInvitationState(
+    message: MessageResponse,
+  ): BattleInvitationDto | null {
+    const id = this.battleInvitationId(message);
+
+    return id
+      ? this.battleInvitationStates()[id] ?? null
+      : null;
+  }
+
+  battleInvitationLabel(message: MessageResponse): string {
+    const invitation = this.battleInvitationState(message);
+
+    if (!invitation) {
+      return 'Davet durumunu kontrol et.';
+    }
+
+    if (
+      invitation.status === BattleInvitationStatus.Pending
+      && Date.parse(invitation.expiresAtUtc) <= Date.now()
+    ) {
+      return 'Davetin süresi doldu.';
+    }
+
+    switch (invitation.status) {
+      case BattleInvitationStatus.Pending:
+        return 'Yanıt bekleniyor';
+
+      case BattleInvitationStatus.Accepted:
+        return 'Davet kabul edildi';
+
+      case BattleInvitationStatus.Rejected:
+        return 'Davet reddedildi';
+
+      default:
+        return 'Davet artık aktif değil';
+    }
+  }
+
+  canRespondToBattleInvitation(
+    message: MessageResponse,
+  ): boolean {
+    const invitation = this.battleInvitationState(message);
+
+    return !this.battleInvitationLocked()
+      && !!invitation
+      && invitation.status === BattleInvitationStatus.Pending
+      && invitation.conversationId === message.conversationId
+      && Date.parse(invitation.expiresAtUtc) > Date.now()
+      && invitation.senderPublicId
+        === this.activeConversation()?.otherUser?.publicId;
+  }
+
+  private saveBattleInvitation(
+    invitation: BattleInvitationDto,
+  ): void {
+    this.battleInvitationStates.update(previous => ({
+      ...previous,
+      [invitation.invitationId]: invitation,
+    }));
+  }
+
+  async sendBattleInvitation(): Promise<void> {
+    const conversation = this.activeConversation();
+    const target = conversation?.otherUser;
+
+    if (
+      this.battleInvitationLocked()
+      || !conversation
+      || !target
+      || conversation.conversationId
+        !== this.store.activeConversationId()
+    ) {
+      return;
+    }
+
+    const id = conversation.conversationId;
+    const generation = this.auth.generation();
+    const revision = this.battleInvitationRevision;
+
+    const current = () =>
+      this.battleInvitationContextCurrent(
+        id,
+        generation,
+        revision,
+      );
+
+    this.battleInvitationBusy.set(true);
+    this.battleInvitationFeedback.set('');
+
+    try {
+      const result = await this.battleStore.sendInvitation({
+        target: {
+          username: target.username,
+          publicId: target.publicId,
+        },
+        invitation: {
+          username: target.username,
+          publicId: target.publicId,
+          conversationId: id,
+          durationSeconds: this.battleInvitationDuration(),
+          matchType: this.battleInvitationType(),
+        },
+      });
+
+      if (!current()) {
+        return;
+      }
+
+      if (!result) {
+        this.battleInvitationFeedback.set(
+          'Davet gönderilemedi.',
+        );
+        return;
+      }
+
+      this.battleInvitationOpen.set(false);
+
+      this.battleInvitationFeedback.set(
+        'Puzzle Battle daveti gönderildi.',
+      );
+
+      await this.store.synchronizeAllMessages();
+    } catch {
+      if (current()) {
+        this.battleInvitationFeedback.set(
+          'Davet işlemi tamamlanamadı. Tekrar göndermeden önce konuşmayı kontrol et.',
+        );
+      }
+    } finally {
+      if (current()) {
+        this.battleInvitationBusy.set(false);
+      }
+    }
+  }
+
+  async refreshBattleInvitation(
+    message: MessageResponse,
+  ): Promise<void> {
+    const invitationId = this.battleInvitationId(message);
+    const conversationId = this.store.activeConversationId();
+
+    if (
+      !invitationId
+      || !conversationId
+      || message.conversationId !== conversationId
+      || this.battleInvitationLocked()
+    ) {
+      return;
+    }
+
+    const generation = this.auth.generation();
+    const revision = this.battleInvitationRevision;
+
+    const current = () =>
+      this.battleInvitationContextCurrent(
+        conversationId,
+        generation,
+        revision,
+      );
+
+    this.battleInvitationBusy.set(true);
+    this.battleInvitationFeedback.set('');
+
+    try {
+      const result = await firstValueFrom(
+        this.battleApi.getInvitation(invitationId),
+      );
+
+      if (!current()) {
+        return;
+      }
+
+      if (
+        result.invitationId !== invitationId
+        || result.conversationId !== conversationId
+      ) {
+        throw new Error('INVALID_BATTLE_INVITATION');
+      }
+
+      this.saveBattleInvitation(result);
+    } catch {
+      if (current()) {
+        this.battleInvitationFeedback.set(
+          'Davet durumu alınamadı.',
+        );
+      }
+    } finally {
+      if (current()) {
+        this.battleInvitationBusy.set(false);
+      }
+    }
+  }
+
+  async acceptBattleInvitation(
+    message: MessageResponse,
+  ): Promise<void> {
+    await this.respondToBattleInvitation(message, true);
+  }
+
+  async rejectBattleInvitation(
+    message: MessageResponse,
+  ): Promise<void> {
+    await this.respondToBattleInvitation(message, false);
+  }
+
+  private async respondToBattleInvitation(
+    message: MessageResponse,
+    accept: boolean,
+  ): Promise<void> {
+    const invitationId = this.battleInvitationId(message);
+    const conversationId = this.store.activeConversationId();
+
+    if (
+      !invitationId
+      || !conversationId
+      || message.conversationId !== conversationId
+      || !this.canRespondToBattleInvitation(message)
+    ) {
+      return;
+    }
+
+    const generation = this.auth.generation();
+    const revision = this.battleInvitationRevision;
+
+    const current = () =>
+      this.battleInvitationContextCurrent(
+        conversationId,
+        generation,
+        revision,
+      );
+
+    this.battleInvitationBusy.set(true);
+    this.battleInvitationFeedback.set('');
+
+    try {
+      // Mesajdaki eski davet bilgisine güvenme.
+      // İşlemden hemen önce sunucudaki durumu doğrula.
+      const invitation = await firstValueFrom(
+        this.battleApi.getInvitation(invitationId),
+      );
+
+      if (!current()) {
+        return;
+      }
+
+      if (
+        invitation.invitationId !== invitationId
+        || invitation.conversationId !== conversationId
+      ) {
+        throw new Error('INVALID_BATTLE_INVITATION');
+      }
+
+      this.saveBattleInvitation(invitation);
+
+      if (
+        invitation.status !== BattleInvitationStatus.Pending
+        || Date.parse(invitation.expiresAtUtc) <= Date.now()
+        || invitation.senderPublicId
+          !== this.activeConversation()?.otherUser?.publicId
+      ) {
+        this.battleInvitationFeedback.set(
+          'Bu davet artık yanıtlanamaz.',
+        );
+        return;
+      }
+
+      const result = accept
+        ? await this.battleStore.acceptInvitation(invitationId)
+        : await this.battleStore.rejectInvitation(invitationId);
+
+      if (!current()) {
+        return;
+      }
+
+      if (!result) {
+        this.battleInvitationFeedback.set(
+          'Davet işlemi başarısız.',
+        );
+        return;
+      }
+
+      // Son durumu sunucudan tekrar al.
+      const updated = await firstValueFrom(
+        this.battleApi.getInvitation(invitationId),
+      );
+
+      if (!current()) {
+        return;
+      }
+
+      if (
+        updated.invitationId !== invitationId
+        || updated.conversationId !== conversationId
+      ) {
+        throw new Error('INVALID_BATTLE_INVITATION');
+      }
+
+      this.saveBattleInvitation(updated);
+
+      this.battleInvitationFeedback.set(
+        accept ? 'Davet kabul edildi.' : 'Davet reddedildi.',
+      );
+
+      if (
+        accept
+        && updated.status === BattleInvitationStatus.Accepted
+        && updated.matchId
+      ) {
+        this.stopTyping();
+
+        await this.router.navigate(['/battle']);
+      }
+    } catch {
+      if (current()) {
+        this.battleInvitationFeedback.set(
+          'Davet işleminin sonucu doğrulanamadı. Davet durumunu yeniden kontrol et.',
+        );
+      }
+    } finally {
+      if (current()) {
+        this.battleInvitationBusy.set(false);
+      }
+    }
+  }
+
+  async openAcceptedBattle(
+    message: MessageResponse,
+  ): Promise<void> {
+    const invitation = this.battleInvitationState(message);
+
+    if (
+      this.battleInvitationLocked()
+      || !invitation
+      || invitation.status !== BattleInvitationStatus.Accepted
+      || !invitation.matchId
+      || invitation.conversationId
+        !== this.store.activeConversationId()
+    ) {
+      return;
+    }
+
+    this.stopTyping();
+    await this.router.navigate(['/battle']);
   }
 
   messageText(message: MessageResponse): string {
