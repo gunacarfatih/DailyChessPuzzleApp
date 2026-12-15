@@ -122,6 +122,15 @@ export class AuthSessionStore {
       );
     }
 
+    const previousUserId = this.userId();
+
+    if (
+      previousUserId !== null &&
+      previousUserId !== session.userId
+    ) {
+      this.clearPendingGameOperations();
+    }
+
     this.generationState.update(value => value + 1);
     this.state.set(Object.freeze({ ...session }));
   }
@@ -153,6 +162,36 @@ export class AuthSessionStore {
     this.state.set(Object.freeze({ ...session }));
   }
 
+  private clearPendingGameOperations(): void {
+    try {
+      const prefix = 'checkrix-pending-v1:';
+
+      for (let index = sessionStorage.length - 1; index >= 0; index--) {
+        const key = sessionStorage.key(index);
+
+        if (!key?.startsWith(prefix)) {
+          continue;
+        }
+
+        const ownerSeparator = key.indexOf(
+          ':',
+          prefix.length,
+        );
+
+        if (ownerSeparator < 0) {
+          continue;
+        }
+
+        const owner = key.slice(ownerSeparator + 1);
+
+        if (owner.startsWith('user%3A')) {
+          sessionStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Storage may be unavailable.
+    }
+  }
   clearSession(
     expectedGeneration = this.generation(),
   ): boolean {
@@ -162,6 +201,7 @@ export class AuthSessionStore {
 
     this.generationState.update(value => value + 1);
     this.state.set(null);
+    this.clearPendingGameOperations();
 
     return true;
   }

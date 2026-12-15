@@ -1,3 +1,4 @@
+import { createOperationId } from './operation-id';
 import { Injectable } from '@angular/core';
 
 @Injectable({
@@ -24,7 +25,7 @@ export class ClientId {
       // Storage may be unavailable.
     }
 
-    const generated = crypto.randomUUID();
+    const generated = createOperationId();
 
     this.cachedId = generated;
 
