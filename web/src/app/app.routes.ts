@@ -50,6 +50,12 @@ export const routes: Routes = [
             .then(m => m.FriendshipDashboard),
       },
       {
+        path: 'messages',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/messaging/messaging-dashboard')
+            .then(m => m.MessagingDashboard),
+      },      {
         path: 'leaderboard',
         loadComponent: () =>
           import('./features/leaderboard/leaderboard')

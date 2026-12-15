@@ -8,7 +8,14 @@ import {
   untracked,
 } from '@angular/core';
 
-import { firstValueFrom, map } from 'rxjs';
+import {
+  firstValueFrom,
+  map,
+  Observable,
+  expand,
+  reduce,
+  EMPTY,
+} from 'rxjs';
 
 import { MessagingApi } from './messaging-api';
 import { FeatureStoreScope } from './feature-store-scope';
@@ -34,6 +41,13 @@ import type {
   UnreadMessagesResponse,
   UpdateConversationMuteRequest,
 } from '../models/messaging';
+
+interface MessagingPage<T> {
+  page: number;
+  pageSize: number;
+  hasNextPage: boolean;
+  items: T[];
+}
 
 interface PendingSend {
   readonly conversationId: string;
@@ -122,6 +136,10 @@ export class MessagingStore {
       'messaging.conversations',
     );
 
+  readonly hasMoreConversations = computed(() =>
+    this.conversations.data()?.hasNextPage ?? false,
+  );
+
   readonly conversation =
     new FeatureResource<ConversationResponse>(
       this.scope,
@@ -151,6 +169,14 @@ export class MessagingStore {
       this.scope,
       'messaging.outgoing',
     );
+
+  readonly hasMoreIncomingRequests = computed(() =>
+    this.incomingRequests.data()?.hasNextPage ?? false,
+  );
+
+  readonly hasMoreOutgoingRequests = computed(() =>
+    this.outgoingRequests.data()?.hasNextPage ?? false,
+  );
 
   readonly receipts =
     new FeatureResource<ConversationReceiptResponse>(
@@ -251,9 +277,141 @@ export class MessagingStore {
     });
   }
 
+  private loadPagedList<T, P extends MessagingPage<T>>(
+    resource: FeatureResource<P>,
+    request: (page: number, pageSize: number) => Observable<P>,
+    identity: (item: T) => string,
+    page: number,
+    pageSize: number,
+  ): Promise<P | null> {
+    this.scope.synchronize();
+
+    if (
+      !this.scope.authenticated()
+      || !Number.isSafeInteger(page)
+      || page < 1
+      || !Number.isSafeInteger(pageSize)
+      || pageSize < 1
+      || pageSize > 100
+    ) {
+      return Promise.resolve(null);
+    }
+
+    const previous = resource.data();
+
+    if (
+      page > 1
+      && (
+        resource.loading()
+        || !previous
+        || !previous.hasNextPage
+        || previous.pageSize !== pageSize
+        || page !== previous.page + 1
+      )
+    ) {
+      return Promise.resolve(null);
+    }
+
+    const targetPage = page === 1
+      ? previous?.pageSize === pageSize
+        ? Math.max(1, previous.page)
+        : 1
+      : page;
+
+    const readPage = (requestedPage: number) =>
+      request(requestedPage, pageSize).pipe(
+        map(response => {
+          if (
+            response.page !== requestedPage
+            || response.pageSize !== pageSize
+            || response.items.length > pageSize
+            || (
+              response.hasNextPage
+              && response.items.length === 0
+            )
+          ) {
+            throw new ApiError(
+              'invalidResponse',
+              null,
+              'INVALID_PAGINATION_RESPONSE',
+            );
+          }
+
+          return response;
+        }),
+      );
+
+    return resource.load(
+      () => readPage(1).pipe(
+        expand(response =>
+          response.hasNextPage
+          && response.page < targetPage
+            ? readPage(response.page + 1)
+            : EMPTY,
+          1,
+        ),
+        reduce(
+          (accumulator: P | null, response: P): P => {
+            const items = new Map<string, T>();
+
+            for (const item of accumulator?.items ?? []) {
+              items.set(identity(item), item);
+            }
+
+            for (const item of response.items) {
+              items.set(identity(item), item);
+            }
+
+            return {
+              ...response,
+              items: [...items.values()],
+            } as P;
+          },
+          null as P | null,
+        ),
+        map(response => {
+          if (!response) {
+            throw new ApiError(
+              'invalidResponse',
+              null,
+              'INVALID_PAGINATION_RESPONSE',
+            );
+          }
+
+          return response;
+        }),
+      ),
+      { preserveData: true },
+    );
+  }
+
   loadConversations(page = 1, pageSize = 20) {
-    return this.conversations.load(() =>
-      this.api.getConversations({ page, pageSize }),
+    return this.loadPagedList<
+      ConversationListResponse['items'][number],
+      ConversationListResponse
+    >(
+      this.conversations,
+      (requestedPage, size) =>
+        this.api.getConversations({
+          page: requestedPage,
+          pageSize: size,
+        }),
+      item => item.conversationId,
+      page,
+      pageSize,
+    );
+  }
+
+  loadMoreConversations() {
+    const current = this.conversations.data();
+
+    if (!current?.hasNextPage || this.conversations.loading()) {
+      return Promise.resolve(null);
+    }
+
+    return this.loadConversations(
+      current.page + 1,
+      current.pageSize,
     );
   }
 
@@ -264,14 +422,56 @@ export class MessagingStore {
   }
 
   loadIncomingRequests(page = 1, pageSize = 20) {
-    return this.incomingRequests.load(() =>
-      this.api.getIncomingRequests(page, pageSize),
+    return this.loadPagedList<
+      MessageRequestListResponse['items'][number],
+      MessageRequestListResponse
+    >(
+      this.incomingRequests,
+      (requestedPage, size) =>
+        this.api.getIncomingRequests(requestedPage, size),
+      item => item.requestId,
+      page,
+      pageSize,
+    );
+  }
+
+  loadMoreIncomingRequests() {
+    const current = this.incomingRequests.data();
+
+    if (!current?.hasNextPage || this.incomingRequests.loading()) {
+      return Promise.resolve(null);
+    }
+
+    return this.loadIncomingRequests(
+      current.page + 1,
+      current.pageSize,
     );
   }
 
   loadOutgoingRequests(page = 1, pageSize = 20) {
-    return this.outgoingRequests.load(() =>
-      this.api.getOutgoingRequests(page, pageSize),
+    return this.loadPagedList<
+      MessageRequestListResponse['items'][number],
+      MessageRequestListResponse
+    >(
+      this.outgoingRequests,
+      (requestedPage, size) =>
+        this.api.getOutgoingRequests(requestedPage, size),
+      item => item.requestId,
+      page,
+      pageSize,
+    );
+  }
+
+  loadMoreOutgoingRequests() {
+    const current = this.outgoingRequests.data();
+
+    if (!current?.hasNextPage || this.outgoingRequests.loading()) {
+      return Promise.resolve(null);
+    }
+
+    return this.loadOutgoingRequests(
+      current.page + 1,
+      current.pageSize,
     );
   }
 
@@ -1260,9 +1460,6 @@ export class MessagingStore {
   }
 
   private refreshAfterRequestChange(): void {
-    this.incomingRequests.reset();
-    this.outgoingRequests.reset();
-
     void this.loadIncomingRequests();
     void this.loadOutgoingRequests();
     void this.loadConversations();

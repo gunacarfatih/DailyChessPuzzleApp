@@ -1,0 +1,614 @@
+<main class="messaging-page">
+
+  <header class="messaging-header">
+    <div>
+      <span class="eyebrow">CHECKRIX SOCIAL</span>
+      <h1>Mesajlar</h1>
+      <p>Arkadaşlarınla ve diğer oyuncularla iletişim kur.</p>
+    </div>
+
+    <div class="unread-indicator">
+      <span class="unread-dot"></span>
+      {{ store.unreadCount() }} okunmamış mesaj
+    </div>
+  </header>
+
+  <nav class="messaging-tabs">
+    <button
+      type="button"
+      [class.active]="tab() === 'conversations'"
+      (click)="changeTab('conversations')">
+      Konuşmalar
+    </button>
+
+    <button
+      type="button"
+      [class.active]="tab() === 'incoming'"
+      (click)="changeTab('incoming')">
+      Gelen istekler
+
+      @if (store.pendingRequestCount() > 0) {
+        <span class="tab-count">
+          {{ store.pendingRequestCount() }}
+        </span>
+      }
+    </button>
+
+    <button
+      type="button"
+      [class.active]="tab() === 'outgoing'"
+      (click)="changeTab('outgoing')">
+      Gönderilen istekler
+    </button>
+  </nav>
+
+  @if (tab() === 'conversations') {
+
+    <section
+      class="messaging-workspace"
+      [class.conversation-open]="mobileConversationOpen()">
+
+      <aside class="conversation-sidebar">
+
+        <div class="sidebar-heading">
+          <h2>Konuşmalar</h2>
+          <span>{{ conversations().length }}</span>
+        </div>
+
+        <button
+          type="button"
+          class="load-history"
+          [disabled]="openingConversation() || !!store.pendingSend()"
+          [attr.aria-expanded]="newConversationOpen()"
+          (click)="toggleNewConversation()">
+          {{ newConversationOpen() ? 'Aramayı kapat' : '+ Yeni konuşma' }}
+        </button>
+
+        @if (newConversationOpen()) {
+          <section aria-label="Yeni konuşma">
+
+            <form
+              (submit)="$event.preventDefault(); searchUsers()">
+
+              <label class="search-box">
+                <input
+                  type="search"
+                  maxlength="100"
+                  aria-label="Kullanıcı adı"
+                  placeholder="Kullanıcı adı ara..."
+                  [value]="userQuery()"
+                  [disabled]="openingConversation()"
+                  (input)="onUserQueryInput($event)" />
+              </label>
+
+              <button
+                type="submit"
+                class="load-history"
+                [disabled]="userSearchLoading() || openingConversation() || userQuery().trim().length < 2">
+                {{ userSearchLoading() ? 'Aranıyor...' : 'Kullanıcı ara' }}
+              </button>
+            </form>
+
+            @if (userSearchError()) {
+              <div class="chat-error" role="alert">
+                {{ userSearchError() }}
+              </div>
+            }
+
+            <div class="conversation-list">
+              @for (user of userResults(); track user.publicId) {
+                <button
+                  type="button"
+                  class="conversation-item"
+                  [disabled]="openingConversation() || store.busy() || !!store.pendingSend()"
+                  (click)="startConversation(user)">
+
+                  <div class="user-avatar">
+                    {{ user.username.charAt(0).toUpperCase() }}
+                  </div>
+
+                  <div class="conversation-info">
+                    <div class="conversation-top">
+                      <strong>{{ user.username }}</strong>
+                    </div>
+                    <div class="conversation-bottom">
+                      <span>Konuşma başlat</span>
+                    </div>
+                  </div>
+                </button>
+              }
+            </div>
+
+            @if (
+              userSearchPage() > 0 &&
+              !userSearchLoading() &&
+              userResults().length === 0
+            ) {
+              <div class="empty-state">
+                Kullanıcı bulunamadı.
+              </div>
+            }
+
+            @if (userSearchHasNext()) {
+              <button
+                type="button"
+                class="load-history"
+                [disabled]="userSearchLoading() || openingConversation()"
+                (click)="searchUsers(true)">
+                Daha fazla kullanıcı
+              </button>
+            }
+
+          </section>
+        }
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+
+          <input
+            type="search"
+            placeholder="Konuşmalarda ara..."
+            [value]="search()"
+            (input)="search.set($any($event.target).value)" />
+        </label>
+
+        @if (
+          conversations().length === 0
+          && !store.conversations.loading()
+          && !store.conversations.error()
+        ) {
+          <div class="empty-state">
+            <span class="empty-icon">✉</span>
+            <h3>Henüz konuşma yok</h3>
+            <p>Bir kullanıcıyla konuşma başlattığında burada görünecek.</p>
+          </div>
+        }
+
+        <div class="conversation-list">
+
+          @for (
+            item of filteredConversations();
+            track trackConversation($index, item)
+          ) {
+
+            <button
+              type="button"
+              class="conversation-item"
+              [class.selected]="selectedConversation() === item.conversationId"
+              (click)="selectConversation(item)">
+
+              <div class="user-avatar">
+                {{ getUserName(item.otherUser).charAt(0).toUpperCase() }}
+              </div>
+
+              <div class="conversation-info">
+
+                <div class="conversation-top">
+                  <strong>
+                    {{ getUserName(item.otherUser) }}
+                  </strong>
+
+                  @if (item.lastMessage) {
+                    <time>
+                      {{ item.lastMessage.createdAtUtc | date:'HH:mm' }}
+                    </time>
+                  }
+                </div>
+
+                <div class="conversation-bottom">
+                  <span>
+                    @if (item.lastMessage) {
+                      {{ item.lastMessage.content ?? 'Mesaj' }}
+                    } @else {
+                      Henüz mesaj yok
+                    }
+                  </span>
+
+                  @if (item.unreadCount > 0) {
+                    <span class="unread-badge">
+                      {{ item.unreadCount }}
+                    </span>
+                  }
+                </div>
+
+              </div>
+
+            </button>
+
+          }
+
+        </div>
+
+        @if (store.conversations.loading()) {
+          <div class="empty-state" role="status">
+            Konuşmalar yükleniyor...
+          </div>
+        }
+
+        @if (store.conversations.error()) {
+          <div class="chat-error" role="alert">
+            Konuşmalar yüklenemedi.
+          </div>
+
+          <button
+            type="button"
+            class="load-history"
+            [disabled]="store.conversations.loading()"
+            (click)="store.loadConversations()">
+            Tekrar dene
+          </button>
+        }
+
+        @if (store.hasMoreConversations()) {
+          <button
+            type="button"
+            class="load-history"
+            [disabled]="store.conversations.loading()"
+            (click)="loadMoreConversations()">
+            Daha fazla konuşma
+          </button>
+        }
+
+      </aside>
+
+      <section class="chat-panel">
+
+        @if (store.activeConversationId()) {
+
+          <header class="chat-header">
+
+            <button
+              type="button"
+              class="mobile-back"
+              (click)="closeMobileConversation()">
+              ←
+            </button>
+
+            <div class="user-avatar">
+              {{
+                getUserName(activeConversation()?.otherUser ?? null)
+                  .charAt(0).toUpperCase()
+              }}
+            </div>
+
+            <div>
+              <strong>
+                @for (
+                  item of conversations();
+                  track item.conversationId
+                ) {
+                  @if (item.conversationId === store.activeConversationId()) {
+                    {{ getUserName(item.otherUser) }}
+                  }
+                }
+              </strong>
+
+              <span>Mesajlaşma</span>
+
+              <div class="chat-actions">
+                <button
+                  type="button"
+                  [disabled]="store.busy() || !activeConversation()"
+                  (click)="toggleMute()">
+                  {{ activeConversation()?.isMuted ? 'Sessizden çıkar' : 'Sessize al' }}
+                </button>
+
+                <button
+                  type="button"
+                  [disabled]="store.busy() || !!store.pendingSend()"
+                  (click)="clearChat()">
+                  Geçmişi temizle
+                </button>
+              </div>
+            </div>
+
+          </header>
+
+          @if (feedback()) {
+            <div class="chat-feedback" role="status">
+              {{ feedback() }}
+            </div>
+          }
+
+          @if (store.error(); as error) {
+            <div class="chat-error" role="alert">
+              {{ error.message }}
+            </div>
+          }
+
+          <div class="message-history">
+
+            @if (store.hasMoreHistory()) {
+              <button
+                type="button"
+                class="load-history"
+                [disabled]="store.loadingHistory()"
+                (click)="loadMoreHistory()">
+                {{ store.loadingHistory() ? 'Yükleniyor...' : 'Önceki mesajları yükle' }}
+              </button>
+            }
+
+            @for (
+              message of messages();
+              track trackMessage($index, message)
+            ) {
+
+              <article
+                class="message-row"
+                [class.mine]="message.isMine">
+
+                <div class="message-bubble">
+
+                  @if (message.deletedForEveryoneAtUtc) {
+                    <span class="deleted-message">
+                      Bu mesaj silindi.
+                    </span>
+                  } @else if (editingId() === message.messageId) {
+                    <textarea
+                      class="edit-message-input"
+                      maxlength="1000"
+                      aria-label="Mesajı düzenle"
+                      [value]="editDraft()"
+                      (input)="editDraft.set($any($event.target).value)">
+                    </textarea>
+
+                    <div class="message-actions">
+                      <button
+                        type="button"
+                        [disabled]="store.busy() || !editDraft().trim()"
+                        (click)="saveEdit(message)">
+                        Kaydet
+                      </button>
+
+                      <button type="button" (click)="cancelEditing()">
+                        Vazgeç
+                      </button>
+                    </div>
+                  } @else {
+                    <p>{{ messageText(message) }}</p>
+                  }
+
+                  <time>
+                    {{ message.createdAtUtc | date:'HH:mm' }}
+
+                    @if (message.editedAtUtc) {
+                      · Düzenlendi
+                    }
+
+                    @if (message.isMine) {
+                      · {{ receiptLabel(message) }}
+                    }
+                  </time>
+
+                  @if (editingId() !== message.messageId) {
+                    <div class="message-actions">
+                      @if (canEdit(message)) {
+                        <button
+                          type="button"
+                          [disabled]="store.busy()"
+                          (click)="startEditing(message)">
+                          Düzenle
+                        </button>
+                      }
+
+                      @if (message.isMine && !message.deletedForEveryoneAtUtc) {
+                        <button
+                          type="button"
+                          [disabled]="store.busy()"
+                          (click)="removeMessage(message, true)">
+                          Herkesten sil
+                        </button>
+                      }
+
+                      <button
+                        type="button"
+                        [disabled]="store.busy()"
+                        (click)="removeMessage(message, false)">
+                        Benden sil
+                      </button>
+
+                      @if (!message.isMine && !message.deletedForEveryoneAtUtc) {
+                        <button
+                          type="button"
+                          [disabled]="store.busy()"
+                          (click)="reportMessage(message)">
+                          Şikâyet et
+                        </button>
+                      }
+                    </div>
+                  }
+
+                </div>
+
+              </article>
+
+            }
+
+            @if (messages().length === 0) {
+              <div class="empty-state">
+                <h3>Konuşma başladı</h3>
+                <p>İlk mesajı sen gönder.</p>
+              </div>
+            }
+
+          </div>
+
+          <div class="typing-indicator" aria-live="polite">
+            @if (typingStatus()?.isTyping) {
+              Karşı taraf yazıyor...
+            }
+          </div>
+
+          @if (store.pendingSend()) {
+            <div class="pending-send">
+              <span>Mesaj gönderilemedi.</span>
+
+              <button
+                type="button"
+                (click)="retryMessage()"
+                [disabled]="!store.canRetrySend()">
+                Yeniden dene
+              </button>
+            </div>
+          }
+
+          <form
+            class="message-composer"
+            (submit)="$event.preventDefault(); sendMessage()">
+
+            <textarea
+              maxlength="1000"
+              rows="2"
+              placeholder="Mesajını yaz..."
+              [value]="composer()"
+              [disabled]="!store.canSend() || sending() || !!store.pendingSend()"
+              (input)="onComposerInput($event)"
+              (blur)="stopTyping()"
+              (keydown.enter)="onComposerEnter($event)">
+            </textarea>
+
+            <div class="composer-footer">
+              <span>{{ composer().length }}/1000</span>
+
+              <button
+                type="submit"
+                [disabled]="!store.canSend() || sending() || !composer().trim()">
+                {{ sending() ? 'Gönderiliyor...' : 'Gönder ↑' }}
+              </button>
+            </div>
+
+          </form>
+
+        } @else {
+
+          <div class="chat-placeholder">
+            <div class="placeholder-icon">✉</div>
+            <h2>Mesajlarını burada gör</h2>
+            <p>Başlamak için sol taraftan bir konuşma seç.</p>
+          </div>
+
+        }
+
+      </section>
+
+    </section>
+
+  }
+
+  @if (tab() === 'incoming' || tab() === 'outgoing') {
+
+    <section class="request-panel">
+
+      <header>
+        <h2>
+          {{ tab() === 'incoming' ? 'Gelen mesaj istekleri' : 'Gönderilen mesaj istekleri' }}
+        </h2>
+
+        <p>
+          {{ tab() === 'incoming'
+            ? 'Diğer kullanıcıların mesajlaşma talepleri.'
+            : 'Gönderdiğin mesajlaşma talepleri.'
+          }}
+        </p>
+      </header>
+
+      @if (
+        (tab() === 'incoming' ? incomingRequests() : outgoingRequests()).length === 0
+        && !requestListLoading()
+        && !requestListError()
+      ) {
+        <div class="empty-state">
+          <h3>İstek bulunamadı</h3>
+          <p>Şu anda görüntülenecek bir mesaj isteği yok.</p>
+        </div>
+      }
+
+      @if (requestListLoading()) {
+        <div class="empty-state" role="status">
+          Mesaj istekleri yükleniyor...
+        </div>
+      }
+
+      @if (requestListError()) {
+        <div class="chat-error" role="alert">
+          Mesaj istekleri yüklenemedi.
+        </div>
+
+        <button
+          type="button"
+          class="load-history"
+          [disabled]="requestListLoading()"
+          (click)="retryRequestList()">
+          Tekrar dene
+        </button>
+      }
+
+      <div class="request-list">
+
+        @for (
+          request of (tab() === 'incoming' ? incomingRequests() : outgoingRequests());
+          track trackRequest($index, request)
+        ) {
+
+          <article class="request-item">
+
+            <div class="user-avatar">
+              {{ request.user.username.charAt(0).toUpperCase() }}
+            </div>
+
+            <div class="request-info">
+              <strong>{{ request.user.username }}</strong>
+              <time>{{ request.createdAtUtc | date:'dd.MM.yyyy HH:mm' }}</time>
+            </div>
+
+            @if (tab() === 'incoming') {
+
+              <div class="request-actions">
+
+                <button
+                  type="button"
+                  class="accept-button"
+                  (click)="acceptRequest(request)">
+                  Kabul et
+                </button>
+
+                <button
+                  type="button"
+                  class="reject-button"
+                  (click)="rejectRequest(request)">
+                  Reddet
+                </button>
+
+              </div>
+
+            } @else {
+
+              <button
+                type="button"
+                class="reject-button"
+                (click)="cancelRequest(request)">
+                İptal et
+              </button>
+
+            }
+
+          </article>
+
+        }
+
+      </div>
+
+      @if (requestListHasMore()) {
+        <button
+          type="button"
+          class="load-history"
+          [disabled]="requestListLoading()"
+          (click)="loadMoreRequests()">
+          Daha fazla istek
+        </button>
+      }
+
+    </section>
+
+  }
+
+</main>
