@@ -87,6 +87,29 @@ public sealed class RushController(
             response));
     }
 
+    [HttpPost("{sessionId:guid}/abandon")]
+    [EnableRateLimiting("puzzle-write")]
+    public async Task<IActionResult> Abandon(
+        Guid sessionId,
+        [FromQuery] string? clientId,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetUserId();
+
+        clientId = ValidateClientId(userId, clientId);
+
+        var response = await rushService.AbandonAsync(
+            sessionId,
+            userId,
+            clientId,
+            cancellationToken);
+
+        return Ok(ResponseFactory.Success(
+            HttpContext,
+            "Rush session ended successfully.",
+            response));
+    }
+
     [HttpGet("leaderboard")]
     [EnableRateLimiting("puzzle-read")]
     public async Task<IActionResult> GetLeaderboard(

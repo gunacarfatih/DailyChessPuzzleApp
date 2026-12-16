@@ -21,8 +21,9 @@
               [disabled]="working() || store.busy() || !!store.pending() || restoringSession() || recoveryRequired()"
               (click)="selectDuration(duration)"
             >
-              <strong>{{ duration / 60 }}</strong>
-              <span>Dakika</span>
+              <strong>
+                {{ 'webMsgDuration' | transloco: { minutes: duration / 60 } }}
+              </strong>
               <small>
                 {{ 'webRushAllowedMistakes' | transloco: { count: duration === 300 ? 5 : 3 } }}
               </small>
@@ -244,21 +245,36 @@
           }
 
           @if (store.stats.data(); as stats) {
-            <dl class="stats-grid">
-              <dt>{{ 'webRushTotalGames' | transloco }}</dt>
-              <dd>{{ stats.totalGames }}</dd>
+            <div class="rush-record">
+              <span>{{ 'webRushBestScore' | transloco }}</span>
+              <strong>{{ stats.bestScore }}</strong>
+              <small>
+                {{ 'webRushDurationGames' | transloco: { minutes: selectedDuration() / 60 } }}
+              </small>
+            </div>
 
-              <dt>{{ 'webRushBestScore' | transloco }}</dt>
-              <dd>{{ stats.bestScore }}</dd>
+            <dl class="rush-stat-cards">
+              <div>
+                <dt>{{ 'webRushTotalGames' | transloco }}</dt>
+                <dd>{{ stats.totalGames }}</dd>
+              </div>
 
-              <dt>{{ 'webGameSolvedPuzzles' | transloco }}</dt>
-              <dd>{{ stats.totalSolved }}</dd>
+              <div>
+                <dt>{{ 'webGameSolvedPuzzles' | transloco }}</dt>
+                <dd>{{ stats.totalSolved }}</dd>
+              </div>
 
-              <dt>{{ 'webGameWrongMove' | transloco }}</dt>
-              <dd>{{ stats.totalWrongMoves }}</dd>
+              <div>
+                <dt>{{ 'webGameWrongMove' | transloco }}</dt>
+                <dd>{{ stats.totalWrongMoves }}</dd>
+              </div>
 
-              <dt>{{ 'webRushAverageScore' | transloco }}</dt>
-              <dd>{{ stats.averageScore | number:'1.0-2':w117Locale() }}</dd>
+              <div>
+                <dt>{{ 'webRushAverageScore' | transloco }}</dt>
+                <dd>
+                  {{ stats.averageScore | number:'1.0-2':w117Locale() }}
+                </dd>
+              </div>
             </dl>
           }
 
@@ -284,32 +300,31 @@
           }
 
           @if (store.history.data(); as history) {
-            <div class="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{{ 'webGameDate' | transloco }}</th>
-                    <th>{{ 'webGameScore' | transloco }}</th>
-                    <th>{{ 'webGameWrong' | transloco }}</th>
-                  </tr>
-                </thead>
+            <div class="rush-history-list">
+              @for (entry of history.entries; track entry.sessionId) {
+                <article class="rush-history-card">
+                  <div>
+                    <small>{{ 'webGameDate' | transloco }}</small>
+                    <strong>
+                      {{ entry.completedAtUtc | date:'short':undefined:w117Locale() }}
+                    </strong>
+                  </div>
 
-                <tbody>
-                  @for (entry of history.entries; track entry.sessionId) {
-                    <tr>
-                      <td>
-                        {{ entry.completedAtUtc | date:'short':undefined:w117Locale() }}
-                      </td>
-                      <td>{{ entry.score }}</td>
-                      <td>{{ entry.wrongMoves }}</td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="3">{{ 'webRushNoHistory' | transloco }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+                  <div>
+                    <small>{{ 'webGameScore' | transloco }}</small>
+                    <strong class="rush-history-score">
+                      {{ entry.score }}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <small>{{ 'webGameWrong' | transloco }}</small>
+                    <strong>{{ entry.wrongMoves }}</strong>
+                  </div>
+                </article>
+              } @empty {
+                <p class="muted">{{ 'webRushNoHistory' | transloco }}</p>
+              }
             </div>
 
             <div class="pagination">

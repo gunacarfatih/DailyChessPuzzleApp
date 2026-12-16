@@ -403,3 +403,92 @@ textarea:disabled {
     padding-inline: 4px;
   }
 }
+
+/* W12_UI_POLISH_START */
+.social-layout > *,
+.section-heading > *,
+.blocked-user-row > *,
+.actions > * {
+  min-width: 0;
+}
+
+.panel {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.selected {
+  border-color: var(--primary);
+  background: var(--surface-elevated);
+}
+
+.error,
+.danger {
+  color: var(--error);
+}
+
+.presence-dot.online {
+  background: var(--success);
+}
+
+.presence-dot.in-game {
+  background: var(--secondary);
+}
+
+.section-heading,
+.blocked-user-row {
+  flex-wrap: wrap;
+}
+
+button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-table-wrapper {
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  button:not(.leaderboard-user) {
+    min-height: 44px;
+  }
+
+  .search-form {
+    flex-wrap: wrap;
+  }
+
+  .search-form input {
+    flex-basis: 100%;
+  }
+
+  .tabs button {
+    flex-basis: 120px;
+  }
+}
+/* W12_UI_POLISH_END */
+
+/* W16_D10_ONLINE_PRESENCE */
+.presence-online {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: #22c55e;
+    pointer-events: none;
+  }
+}

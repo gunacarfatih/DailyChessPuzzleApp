@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class GamePuzzleBoard extends StatefulWidget {
@@ -76,10 +77,14 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
       return;
     }
 
-    if (oldWidget.fen != widget.fen ||
-        oldWidget.playedMoves != widget.playedMoves ||
-        oldWidget.enabled != widget.enabled) {
+    final positionChanged =
+        oldWidget.fen != widget.fen ||
+        !listEquals(oldWidget.playedMoves, widget.playedMoves);
+
+    if (positionChanged) {
       _syncPosition();
+    } else if (oldWidget.enabled != widget.enabled) {
+      _syncInteraction();
     }
   }
 
@@ -121,6 +126,15 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
       _invalidPosition = true;
       _position = null;
     }
+  }
+
+  // W16_D8_1_5_INTERACTION
+  void _syncInteraction() {
+    if (_invalidPosition || _position == null || _controller == null) {
+      return;
+    }
+
+    _controller!.updatePosition(_buildGame(), resetPremove: true);
   }
 
   GameData _buildGame() {
@@ -169,12 +183,14 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
     });
 
     try {
+      final optimisticPosition = position.play(move);
+
       _controller?.updatePosition(
         GameData(
-          fen: position.play(move).fen,
+          fen: optimisticPosition.fen,
           lastMove: widget.enhancedFeedback ? move : null,
           playerSide: PlayerSide.none,
-          sideToMove: position.play(move).turn,
+          sideToMove: optimisticPosition.turn,
           validMoves: const {},
         ),
         resetPremove: true,
@@ -259,14 +275,16 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
               children: [
                 AbsorbPointer(
                   absorbing: !widget.enabled || _submitting,
-                  child: Chessboard(
-                    controller: _controller!,
-                    size: size,
-                    orientation: _playerSide,
-                    settings: const ChessboardSettings(
-                      animationDuration: Duration(milliseconds: 120),
+                  child: RepaintBoundary(
+                    child: Chessboard(
+                      controller: _controller!,
+                      size: size,
+                      orientation: _playerSide,
+                      settings: const ChessboardSettings(
+                        animationDuration: Duration(milliseconds: 120),
+                      ),
+                      onMove: _onMove,
                     ),
-                    onMove: _onMove,
                   ),
                 ),
                 if (widget.enhancedFeedback && _moveFeedback != null)

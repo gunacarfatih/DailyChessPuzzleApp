@@ -2196,6 +2196,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get rushMistakes => 'Hatalar';
 
   @override
+  String get rushRemainingMistakes => 'Kalan hatalar';
+
+  @override
   String get rushSolved => 'Bulmaca çözüldü!';
 
   @override
@@ -3037,4 +3040,128 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get navigationMore => 'Diğer';
+
+  @override
+  String get battleTitle => 'Battle';
+
+  @override
+  String get battleWhiteToMove => 'Beyazın hamlesi';
+
+  @override
+  String get battleBlackToMove => 'Siyahın hamlesi';
+
+  @override
+  String get battleStatistics => 'Battle istatistikleri';
+
+  @override
+  String get battleChallenge => 'Rakibine meydan oku';
+
+  @override
+  String get battleChallengeDescription =>
+      'Süre bitmeden rakibinden daha yüksek puan topla.';
+
+  @override
+  String get battleThreeMinutes => '3 dakika';
+
+  @override
+  String get battleFiveMinutes => '5 dakika';
+
+  @override
+  String get battleFindOpponent => 'Rakip bul';
+
+  @override
+  String get battleInvitations => 'Battle davetleri';
+
+  @override
+  String get battleRankedGames => 'Dereceli maçlar';
+
+  @override
+  String get battleRankedSection => 'Dereceli karşılaşmalar';
+
+  @override
+  String get battleWins => 'Galibiyet';
+
+  @override
+  String get battleLosses => 'Mağlubiyet';
+
+  @override
+  String get battleDraws => 'Beraberlik';
+
+  @override
+  String get battleFriendlyGames => 'Arkadaş maçları';
+
+  @override
+  String get battleRankedFriendlyGames => 'Dereceli arkadaş maçları';
+
+  @override
+  String get battleWinStreak => 'Galibiyet serisi';
+
+  @override
+  String get battleBestStreak => 'En iyi seri';
+
+  @override
+  String get battleStreaksSection => 'Seriler ve arkadaş maçları';
+
+  @override
+  String get battlePuzzlePerformance => 'Bulmaca performansı';
+
+  @override
+  String get battleSolvedPuzzles => 'Çözülen bulmaca';
+
+  @override
+  String get battleSkippedPuzzles => 'Atlanan bulmaca';
+
+  @override
+  String get battleWrongMoves => 'Yanlış hamle';
+
+  @override
+  String get battleCorrectMoves => 'Doğru hamle';
+
+  @override
+  String get battleHistory => 'Karşılaşma geçmişi';
+
+  @override
+  String get battleAllMatches => 'Tüm karşılaşmalar';
+
+  @override
+  String get battleClearFilter => 'Filtreyi temizle';
+
+  @override
+  String get battleNoMatches => 'Karşılaşma bulunamadı.';
+
+  @override
+  String get battleLoadMore => 'Daha fazla göster';
+
+  @override
+  String get battleCompleted => 'Karşılaşma tamamlandı';
+
+  @override
+  String get battleYou => 'Sen';
+
+  @override
+  String get battleOpponent => 'Rakip';
+
+  @override
+  String get battleSolved => 'Çözülen';
+
+  @override
+  String get battleWrong => 'Yanlış';
+
+  @override
+  String get battleSkipped => 'Atlanan';
+
+  @override
+  String get battlePeakRating => 'En yüksek Elo';
+
+  @override
+  String get battleWinRate => 'Galibiyet oranı';
+
+  @override
+  String get battleRatingChange => 'Elo değişimi';
+
+  @override
+  String get battleCurrentRating => 'Güncel Elo';
+
+  @override
+  String get battleRatingPending => 'Elo sonucu kesinleşiyor...';
 }

@@ -122,3 +122,23 @@
 }
 
 /* W10_BOTTOM_NAVIGATION_END */
+
+/* W12_UI_POLISH_START */
+.layout,
+.content-area,
+.content,
+.header-area {
+  min-width: 0;
+}
+
+.content {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+@media (max-width: 1199px) {
+  .sidebar-area {
+    align-self: end;
+  }
+}
+/* W12_UI_POLISH_END */

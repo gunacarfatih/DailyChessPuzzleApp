@@ -39,11 +39,21 @@ class _FriendLeaderboardPageState extends State<FriendLeaderboardPage> {
   }
 
   Widget _filters(bool loading) {
-    return Padding(
+    final colors = Theme.of(context).colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SegmentedButton<String>(
+            showSelectedIcon: false,
             segments: [
               ButtonSegment(
                 value: 'daily',
@@ -65,6 +75,7 @@ class _FriendLeaderboardPageState extends State<FriendLeaderboardPage> {
           if (_mode == 'rush') ...[
             const SizedBox(height: 12),
             SegmentedButton<int>(
+              showSelectedIcon: false,
               segments: [
                 ButtonSegment(
                   value: 180,
@@ -89,7 +100,13 @@ class _FriendLeaderboardPageState extends State<FriendLeaderboardPage> {
             initialValue: _period,
             decoration: InputDecoration(
               labelText: AppLocalizations.of(context).socialPeriod,
-              border: OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.calendar_today_outlined),
+              filled: true,
+              fillColor: colors.surface,
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             items: [
               DropdownMenuItem(
@@ -122,37 +139,198 @@ class _FriendLeaderboardPageState extends State<FriendLeaderboardPage> {
     );
   }
 
-  Widget _entry(FriendLeaderboardEntry entry) {
-    final colors = Theme.of(context).colorScheme;
+  Color _rankColor(int rank) {
+    return switch (rank) {
+      1 => const Color(0xFFD4AF37),
+      2 => const Color(0xFF94A3B8),
+      3 => const Color(0xFFCD7F32),
+      _ => Theme.of(context).colorScheme.primary,
+    };
+  }
+
+  String _score(FriendLeaderboardEntry entry) {
     final locale = Localizations.localeOf(context).toString();
 
-    final score = NumberFormat.decimalPattern(locale)
-        .format(entry.score.round());
+    return NumberFormat.decimalPattern(locale).format(entry.score.round());
+  }
 
-    return Card(
-      color: entry.isCurrentUser ? colors.primaryContainer : null,
-      child: ListTile(
-        leading: CircleAvatar(child: Text('${entry.rank}')),
-        title: Text(
-          entry.user.username,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: entry.isCurrentUser
-                ? FontWeight.bold
-                : FontWeight.normal,
+  Widget _avatar(FriendLeaderboardEntry entry, {double radius = 22}) {
+    final colors = Theme.of(context).colorScheme;
+    final name = entry.user.username.trim();
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: colors.primaryContainer,
+      foregroundColor: colors.onPrimaryContainer,
+      child: Text(
+        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+        style: TextStyle(fontSize: radius * 0.85, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
+  Widget _podiumCard(FriendLeaderboardEntry entry) {
+    final colors = Theme.of(context).colorScheme;
+    final accent = _rankColor(entry.rank);
+    final first = entry.rank == 1;
+
+    return Container(
+      height: first ? 210 : 184,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [accent.withValues(alpha: 0.22), colors.surfaceContainerLow],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: entry.isCurrentUser
+              ? colors.primary
+              : accent.withValues(alpha: 0.55),
+          width: entry.isCurrentUser ? 2 : 1,
+        ),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            first ? Icons.emoji_events : Icons.military_tech,
+            color: accent,
+            size: first ? 32 : 25,
           ),
+          const SizedBox(height: 8),
+          _avatar(entry, radius: first ? 25 : 21),
+          const SizedBox(height: 8),
+          Text(
+            entry.user.username,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            _score(entry),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: colors.onSurface,
+              fontWeight: FontWeight.bold,
+              fontSize: first ? 18 : 15,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '#${entry.rank}',
+            style: TextStyle(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _podium(List<FriendLeaderboardEntry> entries) {
+    final ordered = [...entries]..sort((a, b) => a.rank.compareTo(b.rank));
+
+    final top = ordered.take(3).toList();
+
+    final displayed = top.length == 3 ? [top[1], top[0], top[2]] : top;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var index = 0; index < displayed.length; index++) ...[
+            if (index > 0) const SizedBox(width: 8),
+            Expanded(child: _podiumCard(displayed[index])),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _entry(FriendLeaderboardEntry entry) {
+    final colors = Theme.of(context).colorScheme;
+    final accent = _rankColor(entry.rank);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: entry.isCurrentUser
+            ? colors.primaryContainer
+            : colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: entry.isCurrentUser ? colors.primary : colors.outlineVariant,
+          width: entry.isCurrentUser ? 1.5 : 1,
         ),
-        subtitle: entry.solvedCount == null
-            ? null
-            : Text(
-                AppLocalizations.of(context)
-                    .socialSolvedCount(entry.solvedCount!),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 32,
+            child: Text(
+              '${entry.rank}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: entry.rank <= 3 ? accent : colors.onSurfaceVariant,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
               ),
-        trailing: Text(
-          score,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _avatar(entry),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry.user.username,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: entry.isCurrentUser
+                        ? colors.onPrimaryContainer
+                        : colors.onSurface,
+                  ),
+                ),
+                if (entry.solvedCount != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    AppLocalizations.of(context)
+                        .socialSolvedCount(entry.solvedCount!),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: entry.isCurrentUser
+                          ? colors.onPrimaryContainer
+                          : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            _score(entry),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: entry.isCurrentUser
+                  ? colors.onPrimaryContainer
+                  : colors.primary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -202,11 +380,13 @@ class _FriendLeaderboardPageState extends State<FriendLeaderboardPage> {
                 )
               : RefreshIndicator(
                   onRefresh: _refresh,
-                  child: ListView.builder(
+                  child: ListView(
                     padding: const EdgeInsets.all(12),
                     physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: entries.length,
-                    itemBuilder: (_, index) => _entry(entries[index]),
+                    children: [
+                      _podium(entries),
+                      for (final entry in entries.skip(3)) _entry(entry),
+                    ],
                   ),
                 ),
         ),

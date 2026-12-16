@@ -327,3 +327,33 @@ nav {
     transform: none;
   }
 }
+
+/* W12_UI_POLISH_START */
+@media (max-width: 1199px) {
+  nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .nav-link {
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .nav-label {
+    width: 100%;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .nav-link {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+
+  .nav-icon {
+    font-size: 21px;
+  }
+}
+/* W12_UI_POLISH_END */

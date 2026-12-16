@@ -79,6 +79,7 @@ public sealed class RushResultFinalizer(
                     CURRENT_TIMESTAMP,
                     0
                 FROM inserted
+                WHERE {(int)session.Status} <> {(int)RushSessionStatus.Abandoned}
                 """,
                 cancellationToken);
         }

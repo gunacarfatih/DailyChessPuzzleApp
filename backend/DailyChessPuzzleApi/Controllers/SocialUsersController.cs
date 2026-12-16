@@ -64,6 +64,70 @@ public sealed class SocialUsersController(
             cancellationToken));
     }
 
+    [HttpPost("presence/batch")]
+    [EnableRateLimiting("social-presence-batch")]
+    [RequestSizeLimit(32768)]
+    public async Task<IActionResult> PresenceBatch(
+        SocialPresenceBatchRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.Targets is null ||
+            request.Targets.Count is < 1 or > 50 ||
+            request.Targets.Any(target =>
+                target is null ||
+                string.IsNullOrWhiteSpace(target.Username) ||
+                target.Username.Length > 64 ||
+                string.IsNullOrWhiteSpace(target.PublicId) ||
+                target.PublicId.Length != 43))
+        {
+            return BadRequest();
+        }
+
+        var viewerId = CurrentUserId;
+
+        var results =
+            new List<SocialPresenceBatchItemDto>(
+                request.Targets.Count);
+
+        var seen = new HashSet<string>(
+            StringComparer.Ordinal);
+
+        foreach (var target in request.Targets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!seen.Add(target.PublicId))
+                continue;
+
+            try
+            {
+                var targetId = await targets.ResolveAsync(
+                    target,
+                    cancellationToken);
+
+                var snapshot = await presence.GetAsync(
+                    viewerId,
+                    targetId,
+                    cancellationToken);
+
+                results.Add(
+                    new SocialPresenceBatchItemDto(
+                        target.PublicId,
+                        snapshot.Status));
+            }
+            catch (DailyChessPuzzleApi.Exceptions.AppException)
+            {
+                results.Add(
+                    new SocialPresenceBatchItemDto(
+                        target.PublicId,
+                        DailyChessPuzzleApi.Models.Social
+                            .SocialPresenceStatus.Hidden));
+            }
+        }
+
+        return Success(results);
+    }
+
     [HttpPost("report")]
     [EnableRateLimiting("social-report")]
     public async Task<IActionResult> Report(

@@ -1,0 +1,351 @@
+/*
+ * Checkrix Messaging
+ * Sayfaya özgü görsel kurallar.
+ * W16.D5.11
+ */
+
+.messaging-page {
+
+.request-panel {
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+
+  > header {
+    margin-bottom: 20px;
+
+    h2 {
+      margin: 0 0 8px;
+    }
+
+    p {
+      margin: 0;
+      color: var(--text-secondary);
+    }
+  }
+}
+
+.request-list {
+  display: grid;
+}
+
+.request-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 0;
+  border-top: 1px solid var(--border);
+}
+
+.request-info {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+
+  time {
+    color: var(--text-secondary);
+    font-size: .75rem;
+  }
+}
+
+.request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.accept-button,
+.reject-button {
+  padding: 9px 13px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.accept-button {
+  border-color: #568b67;
+  color: #77c68d;
+}
+
+  @media (max-width: 760px) {
+  .request-panel {
+    padding: 15px;
+  }
+
+  .request-item {
+    flex-wrap: wrap;
+  }
+
+  .request-actions {
+    width: 100%;
+    padding-left: 55px;
+  }
+  }
+
+/* W16_D1_MESSAGING */
+
+.w16-action-menu {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+
+  > summary {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 22px;
+    line-height: 1;
+    color: inherit;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      background: rgba(127, 127, 127, .12);
+    }
+
+  }
+
+  &[open] {
+    z-index: 20;
+  }
+}
+
+.w16-menu-content {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  display: grid;
+  min-width: 170px;
+  width: max-content;
+  max-width: min(240px, 70vw);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+
+  > button {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+    white-space: normal;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: rgba(127, 127, 127, .12);
+    }
+
+    &:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.w16-message-menu {
+  align-self: flex-end;
+
+  > summary {
+    width: 28px;
+    height: 24px;
+    font-size: 17px;
+    opacity: .75;
+  }
+
+  &:hover > summary,
+  &[open] > summary,
+  &:focus-within > summary {
+    opacity: 1;
+  }
+
+  .w16-menu-content {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+}
+
+.message-history {
+  overscroll-behavior: contain;
+}
+
+.message-composer,
+.typing-indicator {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .w16-action-menu > summary {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* END W16_D1_MESSAGING */
+
+/* W16_D1_LAYOUT_START */
+.messaging-workspace {
+  height: max(360px, calc(100dvh - 190px));
+}
+
+.conversation-sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-panel {
+  height: 100%;
+}
+
+.chat-header {
+  flex-shrink: 0;
+
+  > div:last-child {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+
+    > strong,
+    > span {
+      grid-column: 1;
+      overflow-wrap: anywhere;
+    }
+
+    > .w16-conversation-menu {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+  }
+}
+
+.message-history {
+  gap: 6px;
+  padding: 12px;
+}
+
+.message-bubble {
+  width: fit-content;
+
+  time {
+    font-size: .68rem;
+  }
+}
+
+.message-composer {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 8px 12px;
+
+  textarea {
+    min-height: 44px;
+    max-height: 120px;
+    field-sizing: content;
+    resize: none;
+  }
+
+  .composer-footer {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  .messaging-workspace {
+    height: max(320px, calc(100dvh - 210px));
+  }
+
+  .conversation-sidebar {
+    height: 100%;
+  }
+
+  .message-history {
+    padding: 10px;
+  }
+}
+/* W16_D1_LAYOUT_END */
+
+/* W16_D1_BATTLE_INVITE */
+
+.w16-battle-invite-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  cursor: pointer;
+
+  > span {
+    font-size: 23px;
+    line-height: 1;
+  }
+
+  &:hover:not(:disabled),
+  &[aria-expanded='true'] {
+    background: color-mix(in srgb, currentColor 10%, var(--surface));
+  }
+
+  &:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+}
+
+.battle-invitation-panel {
+  flex-shrink: 0;
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+
+  button {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: inherit;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      border-color: currentColor;
+      font-weight: 600;
+    }
+
+    &:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+  }
+}
+
+/* END W16_D1_BATTLE_INVITE */
+
+/* W16_D5_8_OPTIMIZED */
+
+.w16-action-menu > summary:focus-visible,
+.w16-battle-invite-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+}

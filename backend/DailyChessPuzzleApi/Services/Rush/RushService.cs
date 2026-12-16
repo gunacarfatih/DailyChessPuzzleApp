@@ -233,7 +233,7 @@ public sealed partial class RushService(
         throw new AppException(503, "RUSH_PUZZLE_UNAVAILABLE");
     }
 
-    private static RushSessionResponse CreateResponse(
+    private RushSessionResponse CreateResponse(
         RushSession session,
         CachedPuzzle? puzzle,
         bool? isCorrect = null,
@@ -268,7 +268,8 @@ public sealed partial class RushService(
             puzzleDto,
             isCorrect,
             puzzleSolved,
-            opponentMove);
+            opponentMove,
+            rules.GetMaximumWrongMoves(session.DurationSeconds));
     }
 
     private static void Complete(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dartchess/dartchess.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -152,10 +153,18 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.bolt_rounded,
-              size: 84,
-              color: Theme.of(context).colorScheme.primary,
+            Container(
+              width: 112,
+              height: 112,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: Icon(
+                Icons.bolt_rounded,
+                size: 64,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -165,18 +174,70 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
             const SizedBox(height: 12),
             Text(_l10n.rushDescription, textAlign: TextAlign.center),
             const SizedBox(height: 24),
-            Wrap(
-              spacing: 12,
-              children: [
-                for (final duration in [180, 300])
-                  ChoiceChip(
-                    label: Text(_l10n.rushMinutes(duration ~/ 60)),
-                    selected: _durationSeconds == duration,
-                    onSelected: provider.isBusy
-                        ? null
-                        : (_) => setState(() => _durationSeconds = duration),
-                  ),
-              ],
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Row(
+                children: [
+                  for (final duration in [180, 300])
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Card(
+                          elevation: 0,
+                          color: _durationSeconds == duration
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : Theme.of(context).colorScheme.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                              color: _durationSeconds == duration
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                            ),
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: provider.isBusy
+                                ? null
+                                : () => setState(
+                                    () => _durationSeconds = duration,
+                                  ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    duration == 180
+                                        ? Icons.bolt_rounded
+                                        : Icons.timer_outlined,
+                                    size: 28,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    _l10n.rushMinutes(duration ~/ 60),
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Icon(
+                                    _durationSeconds == duration
+                                        ? Icons.check_circle
+                                        : Icons.radio_button_unchecked,
+                                    size: 20,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
@@ -209,6 +270,84 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
     );
   }
 
+  String _rushSideToMove(RushProvider provider) {
+    final puzzle = provider.session?.puzzle;
+
+    if (puzzle == null) return 'other';
+
+    try {
+      Position position = Chess.fromSetup(Setup.parseFen(puzzle.fen));
+
+      for (final uci in puzzle.playedMoves) {
+        final move = NormalMove.fromUci(uci);
+
+        if (!position.isLegal(move)) return 'other';
+
+        position = position.play(move);
+      }
+
+      return position.turn == Side.white ? 'white' : 'black';
+    } catch (_) {
+      return 'other';
+    }
+  }
+
+  Widget _buildRushFeedback(RushProvider provider) {
+    final session = provider.session!;
+    final colors = Theme.of(context).colorScheme;
+
+    Color background = colors.surfaceContainerHighest;
+    Color foreground = colors.onSurfaceVariant;
+    IconData icon = Icons.info_outline;
+    String label = _l10n.chessTurn(_rushSideToMove(provider));
+
+    {
+      if (session.puzzleSolved) {
+        background = Colors.green.withValues(alpha: 0.15);
+        foreground = Colors.green;
+        icon = Icons.check_circle_outline;
+        label = _l10n.rushSolved;
+      } else if (session.isCorrect == false) {
+        background = colors.errorContainer;
+        foreground = colors.onErrorContainer;
+        icon = Icons.cancel_outlined;
+        label = _l10n.wrongMove;
+      } else if (session.isCorrect == true) {
+        background = Colors.green.withValues(alpha: 0.15);
+        foreground = Colors.green;
+        icon = Icons.check_circle_outline;
+        label = _l10n.correctMove;
+      }
+    }
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      height: 48,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: foreground.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, color: foreground, size: 20),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildGame(RushProvider provider) {
     final session = provider.session!;
     final puzzle = session.puzzle;
@@ -216,9 +355,14 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth - 24;
-        final boardSize = availableWidth.clamp(0.0, 560.0).toDouble();
+        final availableHeight = constraints.maxHeight - 260;
+        final boardSize = availableWidth
+            .clamp(0.0, 560.0)
+            .clamp(0.0, availableHeight.clamp(160.0, 560.0))
+            .toDouble();
 
         return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
           padding: const EdgeInsets.all(12),
           child: Center(
             child: ConstrainedBox(
@@ -243,14 +387,23 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
                       ),
                       Expanded(
                         child: _metric(
-                          _l10n.rushMistakes,
-                          '${provider.wrongMoves}',
-                          Icons.close,
+                          _l10n.rushRemainingMistakes,
+                          '${session.remainingWrongMoves}',
+                          Icons.favorite_border_rounded,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
+                  SizedBox(
+                    height: 32,
+                    child: Center(
+                      child: Text(
+                        _l10n.chessTurn(_rushSideToMove(provider)),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  ),
                   if (puzzle != null)
                     SizedBox.square(
                       dimension: boardSize,
@@ -266,14 +419,22 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
                       ),
                     ),
                   const SizedBox(height: 12),
-                  SizedBox(
-                    height: 24,
-                    child: provider.isBusy
-                        ? const Center(child: LinearProgressIndicator())
-                        : session.puzzleSolved
-                        ? Center(child: Text(_l10n.rushSolved))
-                        : const SizedBox.shrink(),
-                  ),
+                  if (puzzle != null)
+                    SizedBox(
+                      height: 28,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.bar_chart_rounded, size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Elo ${puzzle.rating}',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                  _buildRushFeedback(provider),
                   if (provider.remainingSeconds == 0)
                     Text(_l10n.rushWaitingResult),
                   if (provider.error != null) _buildError(provider),
@@ -294,8 +455,24 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
           children: [
             Icon(icon),
             const SizedBox(height: 4),
-            Text(value, style: Theme.of(context).textTheme.titleLarge),
-            Text(label),
+            Text(
+              value,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            SizedBox(
+              height: 32,
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -342,25 +519,78 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.emoji_events_rounded,
-              size: 80,
-              color: Theme.of(context).colorScheme.primary,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Theme.of(context).colorScheme.primaryContainer,
+                      Theme.of(context).colorScheme.surface,
+                    ],
+                  ),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 36,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
+                      child: Icon(
+                        Icons.emoji_events_rounded,
+                        size: 40,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      message,
+                      style: Theme.of(context).textTheme.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      _l10n.rushFinalScore,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${provider.score}',
+                      style: Theme.of(context).textTheme.displayLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.close_rounded,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _l10n.rushMistakeValue(provider.wrongMoves),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              style: Theme.of(context).textTheme.headlineSmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            Text(
-              '${provider.score}',
-              style: Theme.of(context).textTheme.displayLarge,
-            ),
-            Text(_l10n.rushFinalScore),
-            const SizedBox(height: 12),
-            Text(_l10n.rushMistakeValue(provider.wrongMoves)),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed:

@@ -176,7 +176,10 @@
               [class.selected]="selectedConversation() === item.conversationId"
               (click)="selectConversation(item)">
 
-              <div class="user-avatar">
+              <div
+                class="user-avatar"
+                [class.presence-online]="onlinePresence.isOnline(item.otherUser?.publicId ?? '')"
+              >
                 {{ getUserName(item.otherUser).charAt(0).toUpperCase() }}
               </div>
 
@@ -264,7 +267,10 @@
               ←
             </button>
 
-            <div class="user-avatar">
+            <div
+              class="user-avatar"
+              [class.presence-online]="onlinePresence.isOnline(activeConversation()?.otherUser?.publicId ?? '')"
+            >
               {{
                 getUserName(activeConversation()?.otherUser ?? null)
                   .charAt(0).toUpperCase()
@@ -285,7 +291,12 @@
 
               <span>{{ 'webMsgChat' | transloco }}</span>
 
-              <div class="chat-actions">
+              <details class="w16-action-menu w16-conversation-menu">
+  <summary [attr.aria-label]="'webMsgChat' | transloco">
+    <span aria-hidden="true">⋮</span>
+  </summary>
+  <div class="w16-menu-content">
+
                 <button
                   type="button"
                   [disabled]="store.busy() || !activeConversation()"
@@ -299,43 +310,25 @@
                   (click)="clearChat()">
                   {{ 'webMsgClearHistory' | transloco }}
                 </button>
-              </div>
+
+  </div>
+</details>
             </div>
 
-          </header>
+          <button
+  type="button"
+  class="w16-battle-invite-button"
+  [disabled]="battleInvitationLocked() || !activeConversation()?.otherUser"
+  [attr.aria-expanded]="battleInvitationOpen()"
+  [attr.aria-label]="'webMsgBattleInvite' | transloco"
+  [attr.title]="'webMsgBattleInvite' | transloco"
+  (click)="toggleBattleInvitation()">
+  <span aria-hidden="true">⚔</span>
+</button>
+</header>
+@if (battleInvitationOpen() || battleInvitationFeedback()) {
+  <section class="battle-invitation-panel">
 
-          @if (feedback()) {
-            <div class="chat-feedback" role="status">
-              {{ feedback() | transloco }}
-            </div>
-          }
-
-          @if (store.error(); as error) {
-            <div class="chat-error" role="alert">
-              {{ error.message }}
-            </div>
-          }
-
-          <div class="message-history">
-
-            @if (store.hasMoreHistory()) {
-              <button
-                type="button"
-                class="load-history"
-                [disabled]="store.loadingHistory()"
-                (click)="loadMoreHistory()">
-                {{ store.loadingHistory() ? ('webMsgLoading' | transloco) : ('webMsgLoadPrevious' | transloco) }}
-              </button>
-            }
-
-            <section class="battle-invitation-panel">
-              <button
-                type="button"
-                [disabled]="battleInvitationLocked() || !activeConversation()?.otherUser"
-                (click)="toggleBattleInvitation()"
-              >
-                {{ 'webMsgBattleInvite' | transloco }}
-              </button>
 
               @if (battleInvitationOpen()) {
                 <div class="message-actions">
@@ -397,6 +390,33 @@
                 </p>
               }
             </section>
+}
+
+          @if (feedback()) {
+            <div class="chat-feedback" role="status">
+              {{ feedback() | transloco }}
+            </div>
+          }
+
+          @if (store.error(); as error) {
+            <div class="chat-error" role="alert">
+              {{ error.message }}
+            </div>
+          }
+
+          <div class="message-history" appMessageHistoryScroll>
+
+            @if (store.hasMoreHistory()) {
+              <button
+                type="button"
+                class="load-history"
+                [disabled]="store.loadingHistory()"
+                (click)="loadMoreHistory()">
+                {{ store.loadingHistory() ? ('webMsgLoading' | transloco) : ('webMsgLoadPrevious' | transloco) }}
+              </button>
+            }
+
+
 
             @for (
               message of messages();
@@ -516,7 +536,13 @@
                   </time>
 
                   @if (editingId() !== message.messageId) {
-                    <div class="message-actions">
+
+<details class="w16-action-menu w16-message-menu">
+  <summary [attr.aria-label]="'webMsgMessage' | transloco">
+    <span aria-hidden="true">⋯</span>
+  </summary>
+  <div class="w16-menu-content">
+
                       @if (canEdit(message)) {
                         <button
                           type="button"
@@ -550,7 +576,9 @@
                           {{ 'webMsgReport' | transloco }}
                         </button>
                       }
-                    </div>
+
+  </div>
+</details>
                   }
 
                 </div>
@@ -592,11 +620,13 @@
             (submit)="$event.preventDefault(); sendMessage()">
 
             <textarea
+              #messageComposer
               maxlength="1000"
-              rows="2"
+              rows="1"
               [placeholder]="'webMsgComposer' | transloco"
               [value]="composer()"
-              [disabled]="!store.canSend() || sending() || !!store.pendingSend()"
+              [disabled]="!store.canSend() && !sending() && !store.pendingSend()"
+              [readOnly]="sending() || !!store.pendingSend()"
               (input)="onComposerInput($event)"
               (blur)="stopTyping()"
               (keydown.enter)="onComposerEnter($event)">
@@ -607,7 +637,7 @@
 
               <button
                 type="submit"
-                [disabled]="!store.canSend() || sending() || !composer().trim()">
+                [disabled]="!store.canSend() || sending() || !!store.pendingSend() || !composer().trim()">
                 {{ sending() ? ('webMsgSending' | transloco) : ('webMsgSend' | transloco) }}
               </button>
             </div>

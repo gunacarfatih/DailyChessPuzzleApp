@@ -2,6 +2,7 @@
   "Rush": {
     "AllowedDurationSeconds": [180, 300],
     "MaximumWrongMoves": 3,
+    "MaximumWrongMovesFiveMinutes": 5,
     "InitialRating": 800,
     "MaximumRating": 3200,
     "RatingStep": 200,

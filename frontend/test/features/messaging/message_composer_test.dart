@@ -115,12 +115,21 @@ void main() {
 
     expect(calls, 1);
     expect(tester.widget<IconButton>(sendButton).onPressed, isNull);
-    expect(tester.widget<TextField>(input).enabled, isFalse);
+    expect(tester.widget<TextField>(input).enabled, isTrue);
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+
+    await tester.tap(sendButton);
+    await tester.pump();
+
+    expect(calls, 1);
 
     pending.complete(true);
     await tester.pumpAndSettle();
 
     expect(calls, 1);
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    expect(tester.widget<IconButton>(sendButton).onPressed, isNull);
   });
 
   testWidgets('typing state changes with input', (tester) async {

@@ -12,6 +12,7 @@ import '../models/friend_request_response.dart';
 import '../models/social_completed.dart';
 import '../models/social_page.dart';
 import '../models/social_presence.dart';
+import '../models/social_presence_batch_item.dart';
 import '../models/social_privacy.dart';
 import '../models/social_relationship.dart';
 import '../models/social_target_request.dart';
@@ -330,6 +331,56 @@ class FriendshipApiService {
   // ==========================================
   // PRESENCE
   // ==========================================
+
+  Future<List<SocialPresenceBatchItem>> getPresenceBatch({
+    required List<SocialTargetRequest> targets,
+    CancelToken? cancelToken,
+  }) async {
+    if (targets.isEmpty) {
+      return const [];
+    }
+
+    if (targets.length > 50) {
+      throw ArgumentError('Maximum 50 presence targets.');
+    }
+
+    final response = await _dio.request<dynamic>(
+      FriendshipEndpoints.presenceBatch,
+      data: {'targets': targets.map((target) => target.toJson()).toList()},
+      options: _sessionOptions('POST'),
+      cancelToken: cancelToken,
+    );
+
+    AuthStorage.instance.ensureCurrentGeneration(_generation);
+
+    final json = _asMap(response.data);
+    final status = response.statusCode ?? 0;
+    final data = json['data'];
+
+    if (status < 200 ||
+        status >= 300 ||
+        json['success'] != true ||
+        data is! List) {
+      throw const FormatException('Invalid presence batch response.');
+    }
+
+    final requestedIds = targets.map((target) => target.publicId).toSet();
+
+    final seen = <String>{};
+    final results = <SocialPresenceBatchItem>[];
+
+    for (final value in data) {
+      final item = SocialPresenceBatchItem.fromJson(_asMap(value));
+
+      if (!requestedIds.contains(item.publicId) || !seen.add(item.publicId)) {
+        throw const FormatException('Unexpected presence target.');
+      }
+
+      results.add(item);
+    }
+
+    return List.unmodifiable(results);
+  }
 
   Future<ApiResponse<SocialPresence>> getPresence({
     required SocialTargetRequest target,

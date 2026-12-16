@@ -1,13 +1,16 @@
-import { inject as w117Inject } from '@angular/core';
-import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
-import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
-import { featureLocale } from '../../core/i18n/feature-locale';
+import { injectPresenceViewRefresh } from '../../core/services/presence-view-refresh';
+
+import { MessageHistoryScroll } from './message-history-scroll';
+import { getBattleInvitationId } from './messaging-dashboard-utils';
+import { injectFeatureLocale } from '../../core/i18n/feature-locale-signal';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
+  viewChild,
   effect,
   untracked,
   inject,
@@ -51,21 +54,13 @@ type MessagingTab = 'conversations' | 'incoming' | 'outgoing';
 @Component({
   selector: 'app-messaging-dashboard',
   standalone: true,
-  imports: [TranslocoPipe, DatePipe],
+  imports: [TranslocoPipe, DatePipe, MessageHistoryScroll],
   templateUrl: './messaging-dashboard.html',
   styleUrl: './messaging-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MessagingDashboard {
-  private readonly w117Translation = w117Inject(W117TranslocoService);
-
-  private readonly w117Language = w117ToSignal(
-    this.w117Translation.langChanges$,
-    { initialValue: this.w117Translation.getActiveLang() },
-  );
-
-  readonly w117Locale = (): string =>
-    featureLocale(this.w117Language());
+  readonly w117Locale = injectFeatureLocale();
 
   readonly store = inject(MessagingStore);
   private readonly transloco = inject(TranslocoService);
@@ -99,6 +94,46 @@ export class MessagingDashboard {
   private userSearchRevision = 0;
   private openingRevision = 0;
   readonly composer = signal('');
+
+  private readonly messageComposer =
+    viewChild<ElementRef<HTMLTextAreaElement>>('messageComposer');
+
+  private focusComposer(
+    id: string | null,
+    generation: number,
+  ): void {
+    requestAnimationFrame(() => {
+      if (
+        !id ||
+        !this.contextCurrent(id, generation) ||
+        this.tab() !== 'conversations' ||
+        !this.chatVisible() ||
+        this.selectedConversation() !== id
+      ) {
+        return;
+      }
+
+      const input = this.messageComposer()?.nativeElement;
+
+      if (!input || input.disabled || !input.isConnected) {
+        return;
+      }
+
+      const active = input.ownerDocument.activeElement;
+
+      if (
+        active &&
+        active !== input &&
+        active !== input.ownerDocument.body &&
+        !active.closest('.message-composer') &&
+        !active.closest('.pending-send')
+      ) {
+        return;
+      }
+
+      input.focus({ preventScroll: true });
+    });
+  }
   readonly mobileConversationOpen = signal(false);
 
   readonly selectedConversation = signal<string | null>(null);
@@ -216,6 +251,31 @@ export class MessagingDashboard {
         .includes(query)
     );
   };
+
+  readonly onlinePresence = injectPresenceViewRefresh(
+    () => {
+      const targets = this.conversations().flatMap(item =>
+        item.otherUser
+          ? [{
+              publicId: item.otherUser.publicId,
+              username: item.otherUser.username,
+            }]
+          : [],
+      );
+
+      const activeUser = this.activeConversation()?.otherUser;
+
+      if (activeUser) {
+        targets.unshift({
+          publicId: activeUser.publicId,
+          username: activeUser.username,
+        });
+      }
+
+      return targets;
+    },
+    () => this.tab() === 'conversations',
+  );
 
   constructor() {
     void this.realtime;
@@ -663,6 +723,7 @@ export class MessagingDashboard {
         this.composer.set('');
         this.feedback.set('');
         void this.store.loadReceipts();
+        this.focusComposer(id, generation);
       }
     } finally {
       if (
@@ -684,6 +745,7 @@ export class MessagingDashboard {
       this.composer.set('');
       this.feedback.set('');
       void this.store.loadReceipts();
+      this.focusComposer(id, generation);
     }
   }
 
@@ -1208,36 +1270,7 @@ export class MessagingDashboard {
   }
 
   battleInvitationId(message: MessageResponse): string | null {
-    if (
-      message.type !== MessageType.BattleInvite
-      || message.deletedForEveryoneAtUtc
-      || !message.systemPayloadJson
-    ) {
-      return null;
-    }
-
-    try {
-      const payload: unknown = JSON.parse(
-        message.systemPayloadJson,
-      );
-
-      if (
-        typeof payload !== 'object'
-        || payload === null
-        || !('invitationId' in payload)
-      ) {
-        return null;
-      }
-
-      const id = payload.invitationId;
-
-      return typeof id === 'string'
-        && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
-        ? id
-        : null;
-    } catch {
-      return null;
-    }
+    return getBattleInvitationId(message);
   }
 
   battleInvitationState(

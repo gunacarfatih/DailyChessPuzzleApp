@@ -56,6 +56,7 @@ class MessagingProvider extends ChangeNotifier {
 
   StreamSubscription<SocialNotification>? _socialSubscription;
   StreamSubscription<void>? _restoredSubscription;
+  StreamSubscription<MessagingEvent>? _messagingSubscription;
 
   Timer? _liveRefreshTimer;
 
@@ -1217,6 +1218,31 @@ class MessagingProvider extends ChangeNotifier {
       }
     });
 
+    _messagingSubscription = service.messagingEvents.listen((event) {
+      if (!_usable) return;
+
+      final isActiveConversation =
+          event.conversationId == _activeConversationId;
+
+      switch (event.type) {
+        case MessagingEventType.typingChanged:
+          if (isActiveConversation) {
+            unawaited(loadTyping());
+          }
+          break;
+
+        case MessagingEventType.messageCreated:
+        case MessagingEventType.messageEdited:
+        case MessagingEventType.messageDeleted:
+        case MessagingEventType.receiptChanged:
+        case MessagingEventType.messageRequestChanged:
+        case MessagingEventType.conversationChanged:
+        case MessagingEventType.unreadCountChanged:
+          _scheduleLiveRefresh();
+          break;
+      }
+    });
+
     _restoredSubscription = service.connectionRestored.listen((_) {
       if (!_usable) return;
 
@@ -1317,6 +1343,13 @@ class MessagingProvider extends ChangeNotifier {
 
     final socialSubscription = _socialSubscription;
     final restoredSubscription = _restoredSubscription;
+    final messagingSubscription = _messagingSubscription;
+
+    _messagingSubscription = null;
+
+    if (messagingSubscription != null) {
+      unawaited(messagingSubscription.cancel());
+    }
 
     _socialSubscription = null;
     _restoredSubscription = null;

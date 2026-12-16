@@ -1215,6 +1215,13 @@ export class BattleStore {
           return false;
         }
       } else {
+        if (
+          previous.isRatingFinalized === true &&
+          incoming.isRatingFinalized !== true
+        ) {
+          return false;
+        }
+
         if (incoming.version < previous.version) {
           return false;
         }
@@ -1254,6 +1261,10 @@ export class BattleStore {
       && (
         previous?.matchId !== incoming.matchId
         || previous.status !== incoming.status
+        || (
+          previous.isRatingFinalized !== true
+          && incoming.isRatingFinalized === true
+        )
       )
     ) {
       this.profile.reset();

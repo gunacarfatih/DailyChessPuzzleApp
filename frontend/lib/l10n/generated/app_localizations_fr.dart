@@ -2335,6 +2335,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rushMistakes => 'Erreurs';
 
   @override
+  String get rushRemainingMistakes => 'Erreurs restantes';
+
+  @override
   String get rushSolved => 'Problème résolu !';
 
   @override
@@ -3178,4 +3181,128 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get navigationMore => 'Plus';
+
+  @override
+  String get battleTitle => 'Duel';
+
+  @override
+  String get battleWhiteToMove => 'Aux blancs de jouer';
+
+  @override
+  String get battleBlackToMove => 'Aux noirs de jouer';
+
+  @override
+  String get battleStatistics => 'Statistiques de duel';
+
+  @override
+  String get battleChallenge => 'Défiez votre adversaire';
+
+  @override
+  String get battleChallengeDescription =>
+      'Marquez plus de points que votre adversaire avant la fin du temps.';
+
+  @override
+  String get battleThreeMinutes => '3 minutes';
+
+  @override
+  String get battleFiveMinutes => '5 minutes';
+
+  @override
+  String get battleFindOpponent => 'Trouver un adversaire';
+
+  @override
+  String get battleInvitations => 'Invitations de duel';
+
+  @override
+  String get battleRankedGames => 'Parties classées';
+
+  @override
+  String get battleRankedSection => 'Parties classées';
+
+  @override
+  String get battleWins => 'Victoires';
+
+  @override
+  String get battleLosses => 'Défaites';
+
+  @override
+  String get battleDraws => 'Nuls';
+
+  @override
+  String get battleFriendlyGames => 'Parties amicales';
+
+  @override
+  String get battleRankedFriendlyGames => 'Parties amicales classées';
+
+  @override
+  String get battleWinStreak => 'Série de victoires';
+
+  @override
+  String get battleBestStreak => 'Meilleure série';
+
+  @override
+  String get battleStreaksSection => 'Séries et parties amicales';
+
+  @override
+  String get battlePuzzlePerformance => 'Performance des problèmes';
+
+  @override
+  String get battleSolvedPuzzles => 'Problèmes résolus';
+
+  @override
+  String get battleSkippedPuzzles => 'Problèmes passés';
+
+  @override
+  String get battleWrongMoves => 'Coups incorrects';
+
+  @override
+  String get battleCorrectMoves => 'Coups corrects';
+
+  @override
+  String get battleHistory => 'Historique des parties';
+
+  @override
+  String get battleAllMatches => 'Toutes les parties';
+
+  @override
+  String get battleClearFilter => 'Effacer le filtre';
+
+  @override
+  String get battleNoMatches => 'Aucune partie trouvée.';
+
+  @override
+  String get battleLoadMore => 'Afficher plus';
+
+  @override
+  String get battleCompleted => 'Partie terminée';
+
+  @override
+  String get battleYou => 'Vous';
+
+  @override
+  String get battleOpponent => 'Adversaire';
+
+  @override
+  String get battleSolved => 'Résolus';
+
+  @override
+  String get battleWrong => 'Erreurs';
+
+  @override
+  String get battleSkipped => 'Passés';
+
+  @override
+  String get battlePeakRating => 'Meilleur Elo';
+
+  @override
+  String get battleWinRate => 'Taux de victoire';
+
+  @override
+  String get battleRatingChange => 'Variation Elo';
+
+  @override
+  String get battleCurrentRating => 'Elo actuel';
+
+  @override
+  String get battleRatingPending => 'Finalisation du classement Elo...';
 }

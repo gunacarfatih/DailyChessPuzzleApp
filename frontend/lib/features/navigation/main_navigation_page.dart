@@ -517,7 +517,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
         final l10n = AppLocalizations.of(context);
         final auth = context.watch<AuthProvider>();
 
-        void open(Widget page) {
+        void open(Widget page, {bool sessionBound = true}) {
           final generation = auth.sessionGeneration;
 
           Navigator.of(context).push(
@@ -525,16 +525,23 @@ class _MainNavigationPageState extends State<MainNavigationPage>
               builder: (routeContext) {
                 final currentAuth = routeContext.watch<AuthProvider>();
 
-                if (currentAuth.sessionGeneration != generation) {
-                  return Scaffold(
-                    appBar: AppBar(),
-                    body: Center(
-                      child: Text(
-                        AppLocalizations.of(routeContext).socialSessionChanged,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  );
+                if (sessionBound &&
+                    currentAuth.sessionGeneration != generation) {
+                  final route = ModalRoute.of(routeContext);
+                  final navigator = Navigator.of(routeContext);
+
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!routeContext.mounted ||
+                        !navigator.mounted ||
+                        route == null ||
+                        !route.isActive) {
+                      return;
+                    }
+
+                    navigator.removeRoute(route);
+                  });
+
+                  return const Scaffold(body: SizedBox.shrink());
                 }
 
                 return page;
@@ -561,6 +568,7 @@ class _MainNavigationPageState extends State<MainNavigationPage>
                             key: _profilePageKey,
                             onAuthChanged: _handleAuthChanged,
                           ),
+                          sessionBound: false,
                         ),
                       ),
                       const Divider(height: 1),

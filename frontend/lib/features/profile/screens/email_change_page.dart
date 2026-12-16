@@ -70,7 +70,6 @@ class _EmailChangePageState extends State<EmailChangePage> {
     final l10n = AppLocalizations.of(context);
 
     if (!_isCurrentSession(auth)) {
-      _showMessage(l10n.sessionChangedReturnToProfile, error: true);
       return;
     }
 
@@ -118,7 +117,6 @@ class _EmailChangePageState extends State<EmailChangePage> {
       }
 
       if (!_isCurrentSession(auth)) {
-        _showMessage(l10n.sessionChangedReturnToProfile, error: true);
         return;
       }
 
@@ -247,11 +245,7 @@ class _EmailChangePageState extends State<EmailChangePage> {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    if (!current)
-                      Text(
-                        l10n.sessionChangedReturnToProfile,
-                        textAlign: TextAlign.center,
-                      ),
+
                     if (_message != null) ...[
                       Text(
                         _message!,

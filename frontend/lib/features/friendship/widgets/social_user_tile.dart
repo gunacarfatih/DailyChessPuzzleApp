@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/social_user.dart';
+import 'online_presence_avatar.dart';
 
 class SocialUserTile extends StatelessWidget {
   const SocialUserTile({
@@ -23,11 +24,14 @@ class SocialUserTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: ListTile(
-        leading: CircleAvatar(
-          child: Text(
-            name.isEmpty
-                ? '?'
-                : String.fromCharCode(name.runes.first).toUpperCase(),
+        leading: OnlinePresenceAvatar(
+          user: user,
+          child: CircleAvatar(
+            child: Text(
+              name.isEmpty
+                  ? '?'
+                  : String.fromCharCode(name.runes.first).toUpperCase(),
+            ),
           ),
         ),
         title: Text(

@@ -214,7 +214,7 @@ export class Sidebar {
     return count > 99 ? '99+' : String(count);
   });
 
-  private readonly navigationNotificationEffect = navigationEffect(() => {
+  readonly navigationNotificationEffect = navigationEffect(() => {
     const authenticated = this.session.isAuthenticated();
     this.session.generation();
 

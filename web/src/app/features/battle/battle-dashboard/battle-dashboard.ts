@@ -1,7 +1,4 @@
-import { inject as w117Inject } from '@angular/core';
-import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
-import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
-import { featureLocale } from '../../../core/i18n/feature-locale';
+import { injectFeatureLocale } from '../../../core/i18n/feature-locale-signal';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { Chess } from 'chess.js';
 import { firstValueFrom } from 'rxjs';
@@ -42,21 +39,13 @@ import type {
 @Component({
   selector: 'app-battle-dashboard',
   standalone: true,
-  imports: [DatePipe, Chessboard, TranslocoPipe],
+  imports: [DatePipe, DecimalPipe, Chessboard, TranslocoPipe],
   templateUrl: './battle-dashboard.html',
   styleUrl: './battle-dashboard.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BattleDashboard {
-  private readonly w117Translation = w117Inject(W117TranslocoService);
-
-  private readonly w117Language = w117ToSignal(
-    this.w117Translation.langChanges$,
-    { initialValue: this.w117Translation.getActiveLang() },
-  );
-
-  readonly w117Locale = (): string =>
-    featureLocale(this.w117Language());
+  readonly w117Locale = injectFeatureLocale();
 
   readonly store = inject(BattleStore);
   private readonly transloco = inject(TranslocoService);
@@ -68,7 +57,7 @@ export class BattleDashboard {
   readonly duration = signal<BattleDuration>(180);
   readonly initializing = signal(true);
   readonly feedback = signal('');
-  readonly tab = signal<'play' | 'invitations' | 'history'>('play');
+  readonly tab = signal<'play' | 'invitations' | 'statistics' | 'history'>('play');
 
   readonly durations: readonly BattleDuration[] = [
     180,
@@ -100,11 +89,42 @@ export class BattleDashboard {
   );
 
   readonly matchType = BattleMatchType;
+  readonly historyOutcome = BattleOutcome;
   readonly invitationStatus = BattleInvitationStatus;
 
   private clockTimer: ReturnType<typeof setInterval> | null = null;
   private refreshTimer: ReturnType<typeof setInterval> | null = null;
   private refreshingMatch = false;
+
+  private ratingPollKey: string | null = null;
+  private ratingPollStartedAt = 0;
+  private readonly ratingPollTimeoutMs = 60_000;
+
+  private shouldPollFinalRating(): boolean {
+    const session = this.store.session();
+
+    if (
+      !session
+      || !this.store.completed()
+      || session.type === BattleMatchType.Friendly
+      || session.outcome === BattleOutcome.Cancelled
+      || session.isRatingFinalized === true
+    ) {
+      this.ratingPollKey = null;
+      this.ratingPollStartedAt = 0;
+      return false;
+    }
+
+    const key = `${this.auth.generation()}:${session.matchId}`;
+
+    if (this.ratingPollKey !== key) {
+      this.ratingPollKey = key;
+      this.ratingPollStartedAt = Date.now();
+    }
+
+    return Date.now() - this.ratingPollStartedAt
+      < this.ratingPollTimeoutMs;
+  }
   private readyMatchId: string | null = null;
   private lastFeedbackVersion = -1;
 
@@ -177,6 +197,20 @@ export class BattleDashboard {
       }
 
       return chess.fen();
+    } catch {
+      return null;
+    }
+  });
+
+  readonly boardTurn = computed<'w' | 'b' | null>(() => {
+    const fen = this.boardFen();
+
+    if (!fen) {
+      return null;
+    }
+
+    try {
+      return new Chess(fen).turn();
     } catch {
       return null;
     }
@@ -443,14 +477,20 @@ export class BattleDashboard {
       return;
     }
 
-    if (!this.hasMatch() && !this.store.queued()) {
+    const awaitingRating = this.shouldPollFinalRating();
+
+    if (
+      !this.hasMatch()
+      && !this.store.queued()
+      && !awaitingRating
+    ) {
       return;
     }
 
     this.refreshingMatch = true;
 
     try {
-      if (this.hasMatch()) {
+      if (this.hasMatch() || awaitingRating) {
         await this.store.refreshMatch();
       } else {
         await this.store.refreshMatchmaking();
@@ -804,7 +844,7 @@ export class BattleDashboard {
   }
 
   async changeTab(
-    tab: 'play' | 'invitations' | 'history',
+    tab: 'play' | 'invitations' | 'statistics' | 'history',
   ): Promise<void> {
     this.tab.set(tab);
 

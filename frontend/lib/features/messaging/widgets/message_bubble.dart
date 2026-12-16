@@ -59,13 +59,27 @@ class MessageBubble extends StatelessWidget {
         onLongPress: onLongPress,
         child: Container(
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+            maxWidth: (MediaQuery.sizeOf(context).width * 0.78)
+                .clamp(0.0, 560.0)
+                .toDouble(),
           ),
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
           decoration: BoxDecoration(
             color: background,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: system
+                ? BorderRadius.circular(16)
+                : BorderRadius.only(
+                    topLeft: const Radius.circular(20),
+                    topRight: const Radius.circular(20),
+                    bottomLeft: Radius.circular(mine ? 20 : 5),
+                    bottomRight: Radius.circular(mine ? 5 : 20),
+                  ),
+            border: Border.all(
+              color: mine && !system
+                  ? colors.primary.withValues(alpha: 0.16)
+                  : colors.outlineVariant.withValues(alpha: 0.65),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -80,12 +94,14 @@ class MessageBubble extends StatelessWidget {
                   content,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: foreground,
+                    fontSize: 15,
+                    height: 1.4,
                     fontStyle: deleted || system
                         ? FontStyle.italic
                         : FontStyle.normal,
                   ),
                 ),
-              SizedBox(height: 5),
+              const SizedBox(height: 7),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -94,7 +110,13 @@ class MessageBubble extends StatelessWidget {
                       '${AppLocalizations.of(context).messagingEdited} · ',
                       style: theme.textTheme.labelSmall,
                     ),
-                  Text(time, style: theme.textTheme.labelSmall),
+                  Text(
+                    time,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: foreground.withValues(alpha: 0.75),
+                      fontSize: 10,
+                    ),
+                  ),
                   if (mine && deliveryIcon != null && !deleted) ...[
                     SizedBox(width: 4),
                     Icon(

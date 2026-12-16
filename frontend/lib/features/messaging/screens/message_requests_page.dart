@@ -56,13 +56,21 @@ class _MessageRequestsPageState extends State<MessageRequestsPage> {
           final auth = routeContext.watch<AuthProvider>();
 
           if (!auth.isLoggedIn || auth.sessionGeneration != generation) {
-            return Scaffold(
-              body: Center(
-                child: Text(
-                  AppLocalizations.of(context).messagingSessionChanged,
-                ),
-              ),
-            );
+            final route = ModalRoute.of(routeContext);
+            final navigator = Navigator.of(routeContext);
+
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!routeContext.mounted ||
+                  !navigator.mounted ||
+                  route == null ||
+                  !route.isActive) {
+                return;
+              }
+
+              navigator.removeRoute(route);
+            });
+
+            return const Scaffold(body: SizedBox.shrink());
           }
 
           return ChangeNotifierProvider.value(

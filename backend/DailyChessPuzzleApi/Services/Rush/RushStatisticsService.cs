@@ -21,7 +21,8 @@ public sealed class RushStatisticsService(
             .AsNoTracking()
             .Where(x =>
                 x.UserId == userId &&
-                x.DurationSeconds == durationSeconds)
+                x.DurationSeconds == durationSeconds &&
+                x.CompletionReason != DailyChessPuzzleApi.Models.Rush.RushSessionStatus.Abandoned)
             .GroupBy(x => x.UserId)
             .Select(g => new
             {

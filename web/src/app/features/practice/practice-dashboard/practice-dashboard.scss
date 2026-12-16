@@ -414,3 +414,57 @@ td:not(:first-child) {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+
+/* W12_UI_POLISH_START */
+.practice-layout > *,
+.game-metrics > *,
+.game-actions > *,
+.secondary-actions > * {
+  min-width: 0;
+}
+
+.board-wrapper {
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.game-feedback {
+  overflow-wrap: anywhere;
+}
+
+.correct {
+  color: var(--success);
+}
+
+.wrong,
+.error,
+.danger {
+  color: var(--error);
+}
+
+.game-actions button,
+.secondary-actions button {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.history-heading,
+.insight-row {
+  flex-wrap: wrap;
+}
+
+.session-summary {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 360px) {
+  .game-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-metrics strong {
+    font-size: 1.1rem;
+  }
+}
+/* W12_UI_POLISH_END */

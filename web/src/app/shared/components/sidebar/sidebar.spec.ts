@@ -89,10 +89,10 @@ describe('Sidebar', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render six navigation links', () => {
+  it('should render four primary navigation links', () => {
     expect(
       element.querySelectorAll('nav a').length,
-    ).toBe(6);
+    ).toBe(4);
   });
 
   it('should render the brand', () => {

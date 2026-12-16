@@ -2290,6 +2290,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rushMistakes => 'Mistakes';
 
   @override
+  String get rushRemainingMistakes => 'Remaining mistakes';
+
+  @override
   String get rushSolved => 'Puzzle solved!';
 
   @override
@@ -3126,4 +3129,128 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navigationMore => 'More';
+
+  @override
+  String get battleTitle => 'Battle';
+
+  @override
+  String get battleWhiteToMove => 'White to move';
+
+  @override
+  String get battleBlackToMove => 'Black to move';
+
+  @override
+  String get battleStatistics => 'Battle statistics';
+
+  @override
+  String get battleChallenge => 'Challenge your opponent';
+
+  @override
+  String get battleChallengeDescription =>
+      'Score more points than your opponent before time runs out.';
+
+  @override
+  String get battleThreeMinutes => '3 minutes';
+
+  @override
+  String get battleFiveMinutes => '5 minutes';
+
+  @override
+  String get battleFindOpponent => 'Find opponent';
+
+  @override
+  String get battleInvitations => 'Battle invitations';
+
+  @override
+  String get battleRankedGames => 'Ranked matches';
+
+  @override
+  String get battleRankedSection => 'Ranked matches';
+
+  @override
+  String get battleWins => 'Wins';
+
+  @override
+  String get battleLosses => 'Losses';
+
+  @override
+  String get battleDraws => 'Draws';
+
+  @override
+  String get battleFriendlyGames => 'Friendly matches';
+
+  @override
+  String get battleRankedFriendlyGames => 'Ranked friendly matches';
+
+  @override
+  String get battleWinStreak => 'Win streak';
+
+  @override
+  String get battleBestStreak => 'Best streak';
+
+  @override
+  String get battleStreaksSection => 'Streaks and friendly matches';
+
+  @override
+  String get battlePuzzlePerformance => 'Puzzle performance';
+
+  @override
+  String get battleSolvedPuzzles => 'Solved puzzles';
+
+  @override
+  String get battleSkippedPuzzles => 'Skipped puzzles';
+
+  @override
+  String get battleWrongMoves => 'Wrong moves';
+
+  @override
+  String get battleCorrectMoves => 'Correct moves';
+
+  @override
+  String get battleHistory => 'Match history';
+
+  @override
+  String get battleAllMatches => 'All matches';
+
+  @override
+  String get battleClearFilter => 'Clear filter';
+
+  @override
+  String get battleNoMatches => 'No matches found.';
+
+  @override
+  String get battleLoadMore => 'Show more';
+
+  @override
+  String get battleCompleted => 'Match completed';
+
+  @override
+  String get battleYou => 'You';
+
+  @override
+  String get battleOpponent => 'Opponent';
+
+  @override
+  String get battleSolved => 'Solved';
+
+  @override
+  String get battleWrong => 'Wrong';
+
+  @override
+  String get battleSkipped => 'Skipped';
+
+  @override
+  String get battlePeakRating => 'Peak Elo';
+
+  @override
+  String get battleWinRate => 'Win rate';
+
+  @override
+  String get battleRatingChange => 'Rating change';
+
+  @override
+  String get battleCurrentRating => 'Current rating';
+
+  @override
+  String get battleRatingPending => 'Finalizing rating...';
 }

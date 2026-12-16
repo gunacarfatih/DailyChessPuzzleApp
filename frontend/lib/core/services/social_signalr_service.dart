@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:signalr_netcore/signalr_client.dart';
 
 import '../../features/friendship/models/social_notification.dart';
+import '../../features/messaging/models/messaging_event.dart';
 import '../constants/api_constants.dart';
 import '../network/api_client.dart';
 import '../storage/auth_storage.dart';
@@ -15,6 +16,12 @@ class SocialSignalRService {
   final _notifications = StreamController<SocialNotification>.broadcast();
 
   final _restored = StreamController<void>.broadcast();
+
+  final _messagingEvents =
+      StreamController<MessagingEvent>.broadcast();
+
+  Stream<MessagingEvent> get messagingEvents =>
+      _messagingEvents.stream;
 
   Stream<SocialNotification> get notifications => _notifications.stream;
 
@@ -98,6 +105,26 @@ class SocialSignalRService {
           _notifications.add(notification);
         } catch (_) {
           // Invalid notifications must not interrupt the connection.
+        }
+      });
+
+      connection.on('MessagingChanged', (arguments) {
+        if (!_isCurrent(connection, generation)) return;
+
+        if (arguments == null || arguments.isEmpty) return;
+
+        final payload = arguments.first;
+
+        if (payload is! Map) return;
+
+        try {
+          final event = MessagingEvent.fromJson(
+            Map<String, dynamic>.from(payload),
+          );
+
+          _messagingEvents.add(event);
+        } catch (_) {
+          // Invalid messaging events must not interrupt the connection.
         }
       });
 

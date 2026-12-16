@@ -8,6 +8,8 @@ public sealed class RushSettings
 
     public int MaximumWrongMoves { get; set; } = 3;
 
+    public int MaximumWrongMovesFiveMinutes { get; set; } = 5;
+
     public int InitialRating { get; set; } = 800;
 
     public int MaximumRating { get; set; } = 3200;

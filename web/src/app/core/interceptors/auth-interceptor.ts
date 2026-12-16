@@ -33,6 +33,7 @@ const publicEndpoints = new Set<string>([
   ApiEndpoints.auth.passwordResetRequest,
   ApiEndpoints.auth.passwordReset,
   '/api/auth/google',
+  '/api/auth/web/google',
 ]);
 
 const nonReplayableEndpoints = new Set<string>([

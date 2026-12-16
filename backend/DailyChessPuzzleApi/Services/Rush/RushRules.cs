@@ -15,6 +15,7 @@ public sealed class RushRules
             settings.RatingStep <= 0 ||
             settings.SolvesPerLevel <= 0 ||
             settings.MaximumWrongMoves <= 0 ||
+            settings.MaximumWrongMovesFiveMinutes <= 0 ||
             settings.MaximumRating <= settings.InitialRating ||
             (settings.MaximumRating - settings.InitialRating)
                 % settings.RatingStep != 0)
@@ -80,5 +81,10 @@ public sealed class RushRules
 
     public bool HasReachedWrongMoveLimit(
         RushSession session)
-        => session.WrongMoves >= _settings.MaximumWrongMoves;
+        => session.WrongMoves >= GetMaximumWrongMoves(session.DurationSeconds);
+
+    public int GetMaximumWrongMoves(int durationSeconds)
+        => durationSeconds == 300
+            ? _settings.MaximumWrongMovesFiveMinutes
+            : _settings.MaximumWrongMoves;
 }

@@ -112,7 +112,26 @@ export function isBattleSessionResponse(
     isNullable(value['isCorrect'], isBoolean) &&
     isBoolean(value['puzzleSolved']) &&
     isNullable(value['opponentMove'], isUciMove) &&
-    isFiniteNumber(value['scoreChange']);
+    isFiniteNumber(value['scoreChange']) &&
+    (value['isRatingFinalized'] === undefined ||
+      isBoolean(value['isRatingFinalized'])) &&
+    (value['ratingBefore'] === undefined ||
+      value['ratingBefore'] === null ||
+      isNonNegativeInteger(value['ratingBefore'])) &&
+    (value['ratingAfter'] === undefined ||
+      value['ratingAfter'] === null ||
+      isNonNegativeInteger(value['ratingAfter'])) &&
+    (value['ratingChange'] === undefined ||
+      value['ratingChange'] === null ||
+      (typeof value['ratingChange'] === 'number' &&
+        Number.isSafeInteger(value['ratingChange']))) &&
+    (value['isRatingFinalized'] !== true ||
+      (isNonNegativeInteger(value['ratingBefore']) &&
+        isNonNegativeInteger(value['ratingAfter']) &&
+        typeof value['ratingChange'] === 'number' &&
+        Number.isSafeInteger(value['ratingChange']) &&
+        value['ratingAfter'] - value['ratingBefore'] ===
+          value['ratingChange']));
 }
 
 export function isNullableBattleSession(

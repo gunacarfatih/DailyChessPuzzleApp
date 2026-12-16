@@ -59,18 +59,21 @@ class _FriendshipView extends StatelessWidget {
           final auth = routeContext.watch<AuthProvider>();
 
           if (!auth.isLoggedIn || auth.sessionGeneration != generation) {
-            return Scaffold(
-              appBar: AppBar(),
-              body: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    AppLocalizations.of(routeContext).socialSessionChanged,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-            );
+            final route = ModalRoute.of(routeContext);
+            final navigator = Navigator.of(routeContext);
+
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!routeContext.mounted ||
+                  !navigator.mounted ||
+                  route == null ||
+                  !route.isActive) {
+                return;
+              }
+
+              navigator.removeRoute(route);
+            });
+
+            return const Scaffold(body: SizedBox.shrink());
           }
 
           return ChangeNotifierProvider.value(value: provider, child: page);
@@ -122,15 +125,36 @@ class _FriendshipView extends StatelessWidget {
             ),
           ],
           bottom: TabBar(
-            isScrollable: true,
+            isScrollable: false,
+            tabAlignment: TabAlignment.fill,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+            indicatorSize: TabBarIndicatorSize.tab,
+            labelStyle: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+            ),
             tabs: [
               Tab(
                 icon: const Icon(Icons.people_outline),
-                text: l10n.socialFriends,
+                child: Text(
+                  l10n.socialFriends,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               Tab(
                 icon: const Icon(Icons.person_search_outlined),
-                text: l10n.socialFindFriends,
+                child: Text(
+                  l10n.socialFindFriends,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               Tab(
                 icon: Badge(
@@ -142,11 +166,21 @@ class _FriendshipView extends StatelessWidget {
                   ),
                   child: const Icon(Icons.person_add_outlined),
                 ),
-                text: l10n.socialRequests,
+                child: Text(
+                  l10n.socialRequests,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
               Tab(
                 icon: const Icon(Icons.leaderboard_outlined),
-                text: l10n.socialRankings,
+                child: Text(
+                  l10n.socialRankings,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),

@@ -53,6 +53,47 @@ class BattleProvider extends ChangeNotifier {
   bool _refreshPending = false;
 
   Timer? _pollTimer;
+
+  String? _ratingPollMatchId;
+  final Stopwatch _ratingPollWatch = Stopwatch();
+
+  static const _ratingPollTimeout = Duration(seconds: 60);
+
+  bool get _awaitingFinalRating {
+    final current = _session;
+
+    return current != null &&
+        current.isCompleted &&
+        current.type.name != 'friendly' &&
+        current.outcome?.name != 'cancelled' &&
+        !current.hasFinalRating;
+  }
+
+  void _resetRatingPoll() {
+    _ratingPollMatchId = null;
+    _ratingPollWatch
+      ..stop()
+      ..reset();
+  }
+
+  bool _shouldPollFinalRating() {
+    final current = _session;
+
+    if (!_usable || !_awaitingFinalRating || current == null) {
+      _resetRatingPoll();
+      return false;
+    }
+
+    if (_ratingPollMatchId != current.matchId) {
+      _ratingPollMatchId = current.matchId;
+      _ratingPollWatch
+        ..reset()
+        ..start();
+    }
+
+    return _ratingPollWatch.elapsed < _ratingPollTimeout;
+  }
+
   Timer? _clockTimer;
 
   StreamSubscription<BattleChanged>? _changes;
@@ -261,6 +302,44 @@ class BattleProvider extends ChangeNotifier {
       return;
     }
 
+    if (current != null &&
+        current.matchId == next.matchId &&
+        current.hasFinalRating &&
+        !next.hasFinalRating) {
+      return;
+    }
+
+    if (current != null &&
+        current.matchId == next.matchId &&
+        current.isCompleted &&
+        next.isCompleted &&
+        current.version == next.version &&
+        current.isRatingFinalized == next.isRatingFinalized &&
+        current.ratingBefore == next.ratingBefore &&
+        current.ratingAfter == next.ratingAfter &&
+        current.ratingChange == next.ratingChange &&
+        !hasPendingAction) {
+      return;
+    }
+
+    // W16_D3: Avoid redundant processing of unchanged match snapshots.
+    if (current != null &&
+        current.matchId == next.matchId &&
+        current.version == next.version &&
+        current.isActive &&
+        next.isActive &&
+        preservePending &&
+        !hasPendingAction &&
+        !_recoveryBlocked &&
+        _record?.matchId == next.matchId &&
+        current.player.isConnected == next.player.isConnected &&
+        current.opponent.isConnected == next.opponent.isConnected &&
+        current.deadlineUtc == next.deadlineUtc &&
+        current.reconnectDeadlineUtc == next.reconnectDeadlineUtc) {
+      _serverOffset = next.serverTimeUtc.difference(DateTime.now().toUtc());
+      return;
+    }
+
     final pending = preservePending && _record?.matchId == next.matchId
         ? _record?.pendingAction
         : null;
@@ -277,6 +356,12 @@ class BattleProvider extends ChangeNotifier {
 
     _session = next;
     _ticket = null;
+
+    if (_awaitingFinalRating) {
+      _shouldPollFinalRating();
+    } else {
+      _resetRatingPoll();
+    }
 
     _notify();
   }
@@ -315,7 +400,13 @@ class BattleProvider extends ChangeNotifier {
     });
 
     _pollTimer ??= Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_foreground && (isQueued || isWaiting || isActive)) {
+      if (!_usable || !_foreground) {
+        return;
+      }
+
+      final awaitingRating = _shouldPollFinalRating();
+
+      if (isQueued || isWaiting || isActive || awaitingRating) {
         _scheduleRefresh();
       }
     });
@@ -401,7 +492,7 @@ class BattleProvider extends ChangeNotifier {
   Future<void> _refreshServer(CancelToken token) async {
     final current = _session;
 
-    if (current != null && !current.isCompleted) {
+    if (current != null && (!current.isCompleted || _awaitingFinalRating)) {
       final next = _read(
         await _api.getMatch(matchId: current.matchId, cancelToken: token),
       )!;
@@ -642,6 +733,7 @@ class BattleProvider extends ChangeNotifier {
 
     _session = null;
     _error = null;
+    _resetRatingPoll();
 
     _notify();
   }
@@ -649,6 +741,7 @@ class BattleProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _resetRatingPoll();
 
     _cancelToken?.cancel('Battle provider disposed');
 

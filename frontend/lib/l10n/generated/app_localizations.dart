@@ -4088,6 +4088,12 @@ abstract class AppLocalizations {
   /// **'Hatalar'**
   String get rushMistakes;
 
+  /// No description provided for @rushRemainingMistakes.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kalan hatalar'**
+  String get rushRemainingMistakes;
+
   /// No description provided for @rushSolved.
   ///
   /// In tr, this message translates to:
@@ -5707,6 +5713,252 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Diğer'**
   String get navigationMore;
+
+  /// No description provided for @battleTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Battle'**
+  String get battleTitle;
+
+  /// No description provided for @battleWhiteToMove.
+  ///
+  /// In tr, this message translates to:
+  /// **'Beyazın hamlesi'**
+  String get battleWhiteToMove;
+
+  /// No description provided for @battleBlackToMove.
+  ///
+  /// In tr, this message translates to:
+  /// **'Siyahın hamlesi'**
+  String get battleBlackToMove;
+
+  /// No description provided for @battleStatistics.
+  ///
+  /// In tr, this message translates to:
+  /// **'Battle istatistikleri'**
+  String get battleStatistics;
+
+  /// No description provided for @battleChallenge.
+  ///
+  /// In tr, this message translates to:
+  /// **'Rakibine meydan oku'**
+  String get battleChallenge;
+
+  /// No description provided for @battleChallengeDescription.
+  ///
+  /// In tr, this message translates to:
+  /// **'Süre bitmeden rakibinden daha yüksek puan topla.'**
+  String get battleChallengeDescription;
+
+  /// No description provided for @battleThreeMinutes.
+  ///
+  /// In tr, this message translates to:
+  /// **'3 dakika'**
+  String get battleThreeMinutes;
+
+  /// No description provided for @battleFiveMinutes.
+  ///
+  /// In tr, this message translates to:
+  /// **'5 dakika'**
+  String get battleFiveMinutes;
+
+  /// No description provided for @battleFindOpponent.
+  ///
+  /// In tr, this message translates to:
+  /// **'Rakip bul'**
+  String get battleFindOpponent;
+
+  /// No description provided for @battleInvitations.
+  ///
+  /// In tr, this message translates to:
+  /// **'Battle davetleri'**
+  String get battleInvitations;
+
+  /// No description provided for @battleRankedGames.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dereceli maçlar'**
+  String get battleRankedGames;
+
+  /// No description provided for @battleRankedSection.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dereceli karşılaşmalar'**
+  String get battleRankedSection;
+
+  /// No description provided for @battleWins.
+  ///
+  /// In tr, this message translates to:
+  /// **'Galibiyet'**
+  String get battleWins;
+
+  /// No description provided for @battleLosses.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mağlubiyet'**
+  String get battleLosses;
+
+  /// No description provided for @battleDraws.
+  ///
+  /// In tr, this message translates to:
+  /// **'Beraberlik'**
+  String get battleDraws;
+
+  /// No description provided for @battleFriendlyGames.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arkadaş maçları'**
+  String get battleFriendlyGames;
+
+  /// No description provided for @battleRankedFriendlyGames.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dereceli arkadaş maçları'**
+  String get battleRankedFriendlyGames;
+
+  /// No description provided for @battleWinStreak.
+  ///
+  /// In tr, this message translates to:
+  /// **'Galibiyet serisi'**
+  String get battleWinStreak;
+
+  /// No description provided for @battleBestStreak.
+  ///
+  /// In tr, this message translates to:
+  /// **'En iyi seri'**
+  String get battleBestStreak;
+
+  /// No description provided for @battleStreaksSection.
+  ///
+  /// In tr, this message translates to:
+  /// **'Seriler ve arkadaş maçları'**
+  String get battleStreaksSection;
+
+  /// No description provided for @battlePuzzlePerformance.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bulmaca performansı'**
+  String get battlePuzzlePerformance;
+
+  /// No description provided for @battleSolvedPuzzles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözülen bulmaca'**
+  String get battleSolvedPuzzles;
+
+  /// No description provided for @battleSkippedPuzzles.
+  ///
+  /// In tr, this message translates to:
+  /// **'Atlanan bulmaca'**
+  String get battleSkippedPuzzles;
+
+  /// No description provided for @battleWrongMoves.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanlış hamle'**
+  String get battleWrongMoves;
+
+  /// No description provided for @battleCorrectMoves.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğru hamle'**
+  String get battleCorrectMoves;
+
+  /// No description provided for @battleHistory.
+  ///
+  /// In tr, this message translates to:
+  /// **'Karşılaşma geçmişi'**
+  String get battleHistory;
+
+  /// No description provided for @battleAllMatches.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tüm karşılaşmalar'**
+  String get battleAllMatches;
+
+  /// No description provided for @battleClearFilter.
+  ///
+  /// In tr, this message translates to:
+  /// **'Filtreyi temizle'**
+  String get battleClearFilter;
+
+  /// No description provided for @battleNoMatches.
+  ///
+  /// In tr, this message translates to:
+  /// **'Karşılaşma bulunamadı.'**
+  String get battleNoMatches;
+
+  /// No description provided for @battleLoadMore.
+  ///
+  /// In tr, this message translates to:
+  /// **'Daha fazla göster'**
+  String get battleLoadMore;
+
+  /// No description provided for @battleCompleted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Karşılaşma tamamlandı'**
+  String get battleCompleted;
+
+  /// No description provided for @battleYou.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sen'**
+  String get battleYou;
+
+  /// No description provided for @battleOpponent.
+  ///
+  /// In tr, this message translates to:
+  /// **'Rakip'**
+  String get battleOpponent;
+
+  /// No description provided for @battleSolved.
+  ///
+  /// In tr, this message translates to:
+  /// **'Çözülen'**
+  String get battleSolved;
+
+  /// No description provided for @battleWrong.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanlış'**
+  String get battleWrong;
+
+  /// No description provided for @battleSkipped.
+  ///
+  /// In tr, this message translates to:
+  /// **'Atlanan'**
+  String get battleSkipped;
+
+  /// No description provided for @battlePeakRating.
+  ///
+  /// In tr, this message translates to:
+  /// **'En yüksek Elo'**
+  String get battlePeakRating;
+
+  /// No description provided for @battleWinRate.
+  ///
+  /// In tr, this message translates to:
+  /// **'Galibiyet oranı'**
+  String get battleWinRate;
+
+  /// No description provided for @battleRatingChange.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elo değişimi'**
+  String get battleRatingChange;
+
+  /// No description provided for @battleCurrentRating.
+  ///
+  /// In tr, this message translates to:
+  /// **'Güncel Elo'**
+  String get battleCurrentRating;
+
+  /// No description provided for @battleRatingPending.
+  ///
+  /// In tr, this message translates to:
+  /// **'Elo sonucu kesinleşiyor...'**
+  String get battleRatingPending;
 }
 
 class _AppLocalizationsDelegate

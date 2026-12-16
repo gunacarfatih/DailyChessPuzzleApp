@@ -47,6 +47,7 @@ public sealed class RushLeaderboardService(
             .AsNoTracking()
             .Where(x =>
                 x.DurationSeconds == durationSeconds &&
+                x.CompletionReason != DailyChessPuzzleApi.Models.Rush.RushSessionStatus.Abandoned &&
                 x.PlayedOn <= today);
 
         if (startDate.HasValue)

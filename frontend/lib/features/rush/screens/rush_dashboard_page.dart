@@ -282,19 +282,56 @@ class _RushDashboardViewState extends State<_RushDashboardView> {
               : ListView.separated(
                   padding: const EdgeInsets.all(12),
                   itemCount: data.entries.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  separatorBuilder: (_, _) => const SizedBox(height: 2),
                   itemBuilder: (context, index) {
                     final entry = data.entries[index];
 
-                    return ListTile(
-                      leading: CircleAvatar(child: Text('${entry.rank}')),
-                      title: Text(entry.username),
-                      subtitle: entry.countryCode == null
-                          ? null
-                          : Text(entry.countryCode!),
-                      trailing: Text(
-                        '${entry.score}',
-                        style: Theme.of(context).textTheme.titleLarge,
+                    final theme = Theme.of(context);
+                    final colors = theme.colorScheme;
+
+                    final medalColor = switch (entry.rank) {
+                      1 => const Color(0xFFD4A84F),
+                      2 => const Color(0xFF9099A8),
+                      3 => const Color(0xFFB8794D),
+                      _ => colors.primary,
+                    };
+
+                    return Card(
+                      elevation: 0,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: colors.outlineVariant),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        leading: CircleAvatar(
+                          backgroundColor: medalColor.withAlpha(35),
+                          foregroundColor: medalColor,
+                          child: Text(
+                            '${entry.rank}',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        title: Text(
+                          entry.username,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: entry.countryCode == null
+                            ? null
+                            : Text(entry.countryCode!),
+                        trailing: Text(
+                          '${entry.score}',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -304,6 +341,7 @@ class _RushDashboardViewState extends State<_RushDashboardView> {
     );
   }
 
+  // W16_D8_3_RUSH_STATS
   Widget _buildStats() {
     final stats = _stats;
 
@@ -311,28 +349,131 @@ class _RushDashboardViewState extends State<_RushDashboardView> {
       return Center(child: Text(_l10n.rushNoStatistics));
     }
 
-    final metrics = <String, String>{
-      _l10n.rushGamesPlayed: '${stats.totalGames}',
-      _l10n.rushBestScore: '${stats.bestScore}',
-      _l10n.rushSolvedPuzzles: '${stats.totalSolved}',
-      _l10n.rushWrongMoves: '${stats.totalWrongMoves}',
-      _l10n.rushAverageScore: stats.averageScore.toStringAsFixed(2),
-    };
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final entry in metrics.entries)
-          Card(
-            child: ListTile(
-              title: Text(entry.key),
-              trailing: Text(
-                entry.value,
-                style: Theme.of(context).textTheme.titleLarge,
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(
+              colors: [colors.primaryContainer, colors.surfaceContainerHighest],
+            ),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                Icons.emoji_events_outlined,
+                size: 42,
+                color: colors.primary,
               ),
+              const SizedBox(height: 12),
+              Text(
+                _l10n.rushBestScore,
+                style: theme.textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${stats.bestScore}',
+                style: theme.textTheme.displayMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: colors.primary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(_l10n.rushMinutes(_durationSeconds ~/ 60)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 360 ? 2 : 1;
+            final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: width,
+                  child: _rushMetricCard(
+                    Icons.sports_esports_outlined,
+                    _l10n.rushGamesPlayed,
+                    '${stats.totalGames}',
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  child: _rushMetricCard(
+                    Icons.check_circle_outline,
+                    _l10n.rushSolvedPuzzles,
+                    '${stats.totalSolved}',
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  child: _rushMetricCard(
+                    Icons.error_outline,
+                    _l10n.rushWrongMoves,
+                    '${stats.totalWrongMoves}',
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  child: _rushMetricCard(
+                    Icons.insights_outlined,
+                    _l10n.rushAverageScore,
+                    stats.averageScore.toStringAsFixed(2),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _rushMetricCard(IconData icon, String label, String value) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      constraints: const BoxConstraints(minHeight: 142),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: colors.primary, size: 24),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-      ],
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -368,20 +509,74 @@ class _RushDashboardViewState extends State<_RushDashboardView> {
               final formattedDate = MaterialLocalizations.of(context)
                   .formatMediumDate(date);
 
+              final theme = Theme.of(context);
+              final colors = theme.colorScheme;
+
               return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.bolt),
-                  title: Text(_l10n.rushScoreValue(entry.score)),
-                  subtitle: Text(
-                    [
-                      formattedDate,
-                      _l10n.rushMistakeValue(entry.wrongMoves),
-                      _statusLabel(entry.completionReason),
-                    ].join('\n'),
-                  ),
-                  isThreeLine: true,
-                  trailing: Text(
-                    _l10n.rushMinutes(entry.durationSeconds ~/ 60),
+                elevation: 0,
+                margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: colors.primaryContainer,
+                            child: Icon(
+                              Icons.bolt_rounded,
+                              color: colors.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _l10n.rushScoreValue(entry.score),
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  formattedDate,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            _l10n.rushMinutes(entry.durationSeconds ~/ 60),
+                            style: theme.textTheme.labelLarge,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Divider(height: 1),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          Chip(
+                            avatar: const Icon(Icons.close, size: 16),
+                            label: Text(
+                              _l10n.rushMistakeValue(entry.wrongMoves),
+                            ),
+                          ),
+                          Chip(
+                            avatar: const Icon(Icons.flag_outlined, size: 16),
+                            label: Text(_statusLabel(entry.completionReason)),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               );

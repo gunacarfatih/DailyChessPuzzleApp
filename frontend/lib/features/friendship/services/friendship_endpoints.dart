@@ -19,6 +19,7 @@ class FriendshipEndpoints {
   static const searchUsers = '$users/search';
   static const relationship = '$users/relationship';
   static const presence = '$users/presence';
+  static const presenceBatch = '$presence/batch';
   static const reportUser = '$users/report';
 
   static const privacy = '$base/privacy';

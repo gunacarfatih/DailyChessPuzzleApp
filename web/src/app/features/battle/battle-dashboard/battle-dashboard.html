@@ -15,30 +15,6 @@
     </button>
   </header>
 
-  @if (profile(); as stats) {
-    <section class="stats">
-      <article>
-        <span>{{ 'webBattleRating' | transloco }}</span>
-        <strong>{{ stats.rating }}</strong>
-      </article>
-
-      <article>
-        <span>{{ 'webBattlePeakRating' | transloco }}</span>
-        <strong>{{ stats.peakRating }}</strong>
-      </article>
-
-      <article>
-        <span>{{ 'webBattleRankedWins' | transloco }}</span>
-        <strong>{{ stats.rankedWins }}</strong>
-      </article>
-
-      <article>
-        <span>{{ 'webBattleRankedMatches' | transloco }}</span>
-        <strong>{{ stats.rankedMatches }}</strong>
-      </article>
-    </section>
-  }
-
   <nav class="tabs" [attr.aria-label]="'webBattleSections' | transloco">
     <button
       type="button"
@@ -56,6 +32,15 @@
       (click)="changeTab('invitations')"
     >
       {{ 'webBattleInvitations' | transloco }}
+    </button>
+
+    <button
+      type="button"
+      [class.selected]="tab() === 'statistics'"
+      [attr.aria-pressed]="tab() === 'statistics'"
+      (click)="changeTab('statistics')"
+    >
+      {{ 'webBattleStatistics' | transloco }}
     </button>
 
     <button
@@ -116,6 +101,41 @@
               <strong>{{ store.opponentScore() }}</strong>
             </div>
           </div>
+
+          @if (store.session(); as result) {
+            @if (result.type !== matchType.Friendly && result.outcome !== 4) {
+              @if (result.isRatingFinalized &&
+                   result.ratingChange != null &&
+                   result.ratingBefore != null &&
+                   result.ratingAfter != null) {
+                <div class="scoreboard">
+                  <div>
+                    <span>{{ 'webBattleRatingChange' | transloco }}</span>
+                    <strong
+                      [style.color]="result.ratingChange > 0
+                        ? '#22c55e'
+                        : result.ratingChange < 0
+                          ? '#ef4444'
+                          : null"
+                    >
+                      {{ result.ratingChange > 0 ? '+' : '' }}{{ result.ratingChange }} Elo
+                    </strong>
+                  </div>
+                  <div>
+                    <span>{{ 'webBattleCurrentRating' | transloco }}</span>
+                    <strong>{{ result.ratingAfter }} Elo</strong>
+                    <span>
+                      {{ result.ratingBefore }} → {{ result.ratingAfter }}
+                    </span>
+                  </div>
+                </div>
+              } @else {
+                <p role="status">
+                  {{ 'webBattleRatingPending' | transloco }}
+                </p>
+              }
+            }
+          }
 
           <div class="match-details">
             <span>
@@ -195,6 +215,21 @@
         } @else {
           <div class="game-area">
             <div class="board-container">
+              <div class="w16-turn-indicator" role="status">
+                @if (boardTurn(); as turn) {
+                  <span
+                    class="w16-turn-dot"
+                    [class.white]="turn === 'w'"
+                    aria-hidden="true"
+                  ></span>
+                  <strong>
+                    {{ (turn === 'w'
+                      ? 'webBattleWhiteToMove'
+                      : 'webBattleBlackToMove') | transloco }}
+                  </strong>
+                }
+              </div>
+
               @if (boardFen(); as fen) {
                 <app-chessboard
                   [fen]="fen"
@@ -478,24 +513,149 @@
     </section>
   }
 
+  @if (tab() === 'statistics') {
+  @if (profile(); as stats) {
+    <section class="stats">
+      <article class="w16-rating-card">
+        <span>{{ 'webBattleRating' | transloco }}</span>
+        <strong>{{ stats.rating }}</strong>
+        <small>ELO</small>
+        <span>
+          {{ 'webBattlePeakRating' | transloco }}:
+          {{ stats.peakRating }}
+        </span>
+      </article>
+
+      <article>
+        <span>{{ 'webBattleRankedMatches' | transloco }}</span>
+        <strong>{{ stats.rankedMatches }}</strong>
+      </article>
+
+      <article>
+        <span>{{ 'webBattleRankedWins' | transloco }}</span>
+        <strong class="w16-positive">{{ stats.rankedWins }}</strong>
+      </article>
+
+      <article>
+        <span>W / L / D</span>
+        <strong>
+          {{ stats.rankedWins }} /
+          {{ stats.rankedLosses }} /
+          {{ stats.rankedDraws }}
+        </strong>
+      </article>
+
+      <article class="w16-performance-card">
+        <span>W%</span>
+        <strong>
+          {{
+            (stats.rankedWins + stats.rankedLosses + stats.rankedDraws > 0
+              ? stats.rankedWins /
+                (stats.rankedWins + stats.rankedLosses + stats.rankedDraws)
+              : 0) * 100 | number:'1.0-1'
+          }}%
+        </strong>
+
+        <div class="w16-performance-track" aria-hidden="true">
+          <span
+            class="w16-win-segment"
+            [style.flex-grow]="stats.rankedWins"
+          ></span>
+          <span
+            class="w16-loss-segment"
+            [style.flex-grow]="stats.rankedLosses"
+          ></span>
+          <span
+            class="w16-draw-segment"
+            [style.flex-grow]="stats.rankedDraws"
+          ></span>
+        </div>
+
+        <small>
+          W {{ stats.rankedWins }} ·
+          L {{ stats.rankedLosses }} ·
+          D {{ stats.rankedDraws }}
+        </small>
+      </article>
+    </section>
+  }
+  }
+
   @if (tab() === 'history') {
     <section class="panel">
       <h2>{{ 'webBattleMatchHistory' | transloco }}</h2>
 
       @for (item of store.historyItems(); track item.matchId) {
-        <article class="list-item">
-          <div>
-            <strong>{{ item.opponentUsername || ('webBattleOpponent' | transloco) }}</strong>
+        <article class="list-item w16-history-card">
+          <div class="w16-history-user">
+            <span class="w16-history-avatar" aria-hidden="true">
+              {{ (item.opponentUsername || '?').slice(0, 1).toUpperCase() }}
+            </span>
+
+            <div class="w16-history-identity">
+              <strong>
+                {{ item.opponentUsername || ('webBattleOpponent' | transloco) }}
+              </strong>
+
+              <small>
+                {{ item.completedAtUtc | date:'short':undefined:w117Locale() }}
+              </small>
+              <small>
+                @switch (item.type) {
+                  @case (matchType.Friendly) {
+                    {{ 'webMsgFriendly' | transloco }}
+                  }
+                  @case (matchType.RankedFriendly) {
+                    {{ 'webBattleRankedFriendly' | transloco }}
+                  }
+                  @default {
+                    {{ 'webBattleRanked' | transloco }}
+                  }
+                }
+              </small>
+            </div>
+          </div>
+
+          <div class="w16-history-score">
+            <strong>{{ item.score }} - {{ item.opponentScore }}</strong>
+            <small
+              class="w16-rating-delta"
+              [class.w16-positive]="item.outcome === historyOutcome.Win"
+              [class.w16-negative]="item.outcome === historyOutcome.Loss"
+            >
+              @switch (item.outcome) {
+                @case (historyOutcome.Win) {
+                  {{ 'webBattleWins' | transloco }}
+                }
+                @case (historyOutcome.Loss) {
+                  {{ 'webBattleLosses' | transloco }}
+                }
+                @case (historyOutcome.Draw) {
+                  {{ 'webBattleDraws' | transloco }}
+                }
+                @default {
+                  {{ item.outcome }}
+                }
+              }
+            </small>
             <small>
-              {{ item.completedAtUtc | date:'short':undefined:w117Locale() }}
+              {{ 'webMsgDuration' | transloco: { minutes: item.durationSeconds / 60 } }}
             </small>
           </div>
 
-          <strong>{{ item.score }} - {{ item.opponentScore }}</strong>
+          <div class="w16-history-rating">
+            <span
+              class="w16-rating-delta"
+              [class.w16-positive]="item.ratingChange > 0"
+              [class.w16-negative]="item.ratingChange < 0"
+            >
+              {{ item.ratingChange > 0 ? '+' : '' }}{{ item.ratingChange }} Elo
+            </span>
 
-          <span>
-            {{ item.ratingChange > 0 ? '+' : '' }}{{ item.ratingChange }}
-          </span>
+            <small>
+              {{ item.ratingBefore }} → {{ item.ratingAfter }}
+            </small>
+          </div>
         </article>
       } @empty {
         <p>{{ 'webBattleNoHistory' | transloco }}</p>

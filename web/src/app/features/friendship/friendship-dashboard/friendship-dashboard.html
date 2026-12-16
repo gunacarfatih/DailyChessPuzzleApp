@@ -56,7 +56,10 @@
               [disabled]="store.busy()"
               (click)="openUser(item.user)"
             >
-              <span class="avatar">
+              <span
+                class="avatar"
+                [class.presence-online]="onlinePresence.isOnline(item.user.publicId)"
+              >
                 {{ initials(item.user.username) }}
               </span>
 

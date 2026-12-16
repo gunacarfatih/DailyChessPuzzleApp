@@ -218,8 +218,8 @@ export class Chessboard {
   }
 
   private updateBoard(
-    position: string,
-    orientation: 'w' | 'b',
+    _position: string,
+    _orientation: 'w' | 'b',
   ): void {
     const board = this.board;
 

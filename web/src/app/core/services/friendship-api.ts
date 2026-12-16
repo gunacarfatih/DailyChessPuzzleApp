@@ -1,3 +1,9 @@
+import { map, of } from 'rxjs';
+import {
+  isSocialPresenceBatch,
+  type SocialPresenceBatchItem,
+} from '../models/social-presence-batch';
+
 import {
   isBlockedUserListResponse,
   isFriendLeaderboardResponse,
@@ -131,6 +137,36 @@ export class FriendshipApi {
       this.endpoints.relationship,
       target,
       isSocialRelationshipResponse,
+    );
+  }
+
+  getPresenceBatch(
+    targets: readonly SocialTargetRequest[],
+  ) {
+    if (targets.length === 0) {
+      return of([] as readonly SocialPresenceBatchItem[]);
+    }
+
+    if (targets.length > 50) {
+      throw new RangeError('Maximum 50 presence targets.');
+    }
+
+    const requestedIds = new Set(
+      targets.map(target => target.publicId),
+    );
+
+    return this.api.post(
+      `${this.endpoints.presence}/batch`,
+      { targets },
+      isSocialPresenceBatch,
+    ).pipe(
+      map(items => {
+        if (items.some(item => !requestedIds.has(item.publicId))) {
+          throw new Error('Unexpected presence target.');
+        }
+
+        return items;
+      }),
     );
   }
 

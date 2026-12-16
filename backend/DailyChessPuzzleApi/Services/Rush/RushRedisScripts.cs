@@ -117,7 +117,7 @@ internal static class RushRedisScripts
             end
 
             if not hasOperation then
-                if updated.status ~= 2
+                if (updated.status ~= 2 and updated.status ~= 5)
                     or updated.score ~= current.score
                     or updated.wrongMoves ~= current.wrongMoves
                     or updated.currentPuzzleId ~= current.currentPuzzleId
@@ -129,8 +129,19 @@ internal static class RushRedisScripts
                 local now = tonumber(time[1]) * 1000
                     + math.floor(tonumber(time[2]) / 1000)
 
-                if now < current.deadlineUnixMilliseconds then
+                if updated.status == 2
+                    and now < current.deadlineUnixMilliseconds then
                     return {4, ''}
+                end
+
+                if updated.status == 5 then
+                    if now >= current.deadlineUnixMilliseconds then
+                        return {9, ''}
+                    end
+
+                    if redis.call('GET', KEYS[3]) ~= ARGV[9] then
+                        return {4, ''}
+                    end
                 end
             end
 

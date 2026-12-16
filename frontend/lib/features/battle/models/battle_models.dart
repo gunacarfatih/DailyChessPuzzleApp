@@ -103,6 +103,10 @@ class BattleSession {
     required this.puzzleSolved,
     required this.opponentMove,
     required this.scoreChange,
+    this.isRatingFinalized = false,
+    this.ratingBefore,
+    this.ratingAfter,
+    this.ratingChange,
   });
 
   final String matchId;
@@ -125,6 +129,16 @@ class BattleSession {
   final bool puzzleSolved;
   final String? opponentMove;
   final double scoreChange;
+  final bool isRatingFinalized;
+  final int? ratingBefore;
+  final int? ratingAfter;
+  final int? ratingChange;
+
+  bool get hasFinalRating =>
+      isRatingFinalized &&
+      ratingBefore != null &&
+      ratingAfter != null &&
+      ratingChange != null;
 
   factory BattleSession.fromJson(Map<String, dynamic> json) {
     return BattleSession(
@@ -170,6 +184,10 @@ class BattleSession {
           ? null
           : json['opponentMove'] as String,
       scoreChange: (json['scoreChange'] as num?)?.toDouble() ?? 0.0,
+      isRatingFinalized: json['isRatingFinalized'] as bool? ?? false,
+      ratingBefore: json['ratingBefore'] as int?,
+      ratingAfter: json['ratingAfter'] as int?,
+      ratingChange: json['ratingChange'] as int?,
     );
   }
 }

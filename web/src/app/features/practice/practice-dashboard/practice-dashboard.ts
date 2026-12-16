@@ -1,7 +1,5 @@
-import { inject as w117Inject } from '@angular/core';
-import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
-import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
-import { featureLocale } from '../../../core/i18n/feature-locale';
+import { getPracticeOutcomeText, formatPracticeDuration } from './practice-dashboard-utils';
+import { injectFeatureLocale } from '../../../core/i18n/feature-locale-signal';
 import { featureErrorTranslationKey } from '../../../core/i18n/feature-error-localization';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -50,15 +48,7 @@ enum PracticeAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PracticeDashboard {
-  private readonly w117Translation = w117Inject(W117TranslocoService);
-
-  private readonly w117Language = w117ToSignal(
-    this.w117Translation.langChanges$,
-    { initialValue: this.w117Translation.getActiveLang() },
-  );
-
-  readonly w117Locale = (): string =>
-    featureLocale(this.w117Language());
+  readonly w117Locale = injectFeatureLocale();
 
   readonly w117ErrorKey = featureErrorTranslationKey;
 
@@ -869,43 +859,11 @@ export class PracticeDashboard {
   }
 
   outcomeText(outcome: number | string): string {
-    switch (outcome) {
-      case 1:
-      case 'Solved':
-        return 'webPracticeOutcomeSolved';
-
-      case 2:
-      case 'Skipped':
-        return 'webPracticeOutcomeSkipped';
-
-      case 3:
-      case 'SolutionRevealed':
-        return 'webPracticeOutcomeRevealed';
-
-      default:
-        return 'Bilinmiyor';
-    }
+    return getPracticeOutcomeText(outcome);
   }
 
   formatDuration(seconds: number): string {
-    if (!Number.isFinite(seconds) || seconds < 0) {
-      return '—';
-    }
-
-    const total = Math.floor(seconds);
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const remaining = total % 60;
-
-    if (hours > 0) {
-      return `${hours} sa ${minutes} dk`;
-    }
-
-    if (minutes > 0) {
-      return `${minutes} dk ${remaining} sn`;
-    }
-
-    return `${remaining} sn`;
+    return formatPracticeDuration(seconds);
   }
 
   async refreshStatistics(): Promise<void> {

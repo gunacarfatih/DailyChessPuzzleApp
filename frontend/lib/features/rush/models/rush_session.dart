@@ -6,6 +6,13 @@ class RushSession {
   final int durationSeconds;
   final int score;
   final int wrongMoves;
+  final int? maximumWrongMoves;
+
+  int get wrongMoveLimit =>
+      maximumWrongMoves ?? (durationSeconds == 300 ? 5 : 3);
+
+  int get remainingWrongMoves =>
+      (wrongMoveLimit - wrongMoves).clamp(0, wrongMoveLimit).toInt();
   final DateTime startedAtUtc;
   final DateTime deadlineUtc;
   final RushSessionStatus status;
@@ -20,6 +27,7 @@ class RushSession {
     required this.durationSeconds,
     required this.score,
     required this.wrongMoves,
+    this.maximumWrongMoves,
     required this.startedAtUtc,
     required this.deadlineUtc,
     required this.status,
@@ -38,19 +46,14 @@ class RushSession {
       durationSeconds: json['durationSeconds'] as int,
       score: json['score'] as int,
       wrongMoves: json['wrongMoves'] as int,
-      startedAtUtc: DateTime.parse(
-        json['startedAtUtc'] as String,
-      ).toUtc(),
-      deadlineUtc: DateTime.parse(
-        json['deadlineUtc'] as String,
-      ).toUtc(),
+      maximumWrongMoves: json['maximumWrongMoves'] as int?,
+      startedAtUtc: DateTime.parse(json['startedAtUtc'] as String).toUtc(),
+      deadlineUtc: DateTime.parse(json['deadlineUtc'] as String).toUtc(),
       status: RushSessionStatus.fromJson(json['status']),
       version: json['version'] as int,
       puzzle: puzzleJson == null
           ? null
-          : RushPuzzle.fromJson(
-              Map<String, dynamic>.from(puzzleJson as Map),
-            ),
+          : RushPuzzle.fromJson(Map<String, dynamic>.from(puzzleJson as Map)),
       isCorrect: json['isCorrect'] as bool?,
       puzzleSolved: json['puzzleSolved'] as bool? ?? false,
       opponentMove: json['opponentMove'] as String?,

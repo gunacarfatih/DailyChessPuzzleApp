@@ -119,6 +119,10 @@ export interface BattleSessionResponse {
   puzzleSolved: boolean;
   opponentMove: string | null;
   scoreChange: number;
+  isRatingFinalized?: boolean;
+  ratingBefore?: number | null;
+  ratingAfter?: number | null;
+  ratingChange?: number | null;
 }
 
 // ==================================================

@@ -14,4 +14,5 @@ public sealed record RushSessionResponse(
     RushPuzzleDto? Puzzle,
     bool? IsCorrect = null,
     bool PuzzleSolved = false,
-    string? OpponentMove = null);
+    string? OpponentMove = null,
+    int? MaximumWrongMoves = null);

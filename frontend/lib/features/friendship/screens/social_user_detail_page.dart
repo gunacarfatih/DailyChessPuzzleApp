@@ -25,15 +25,21 @@ Future<void> openSocialUserDetail(BuildContext context, SocialUser user) {
         final auth = routeContext.watch<AuthProvider>();
 
         if (!auth.isLoggedIn || auth.sessionGeneration != generation) {
-          return Scaffold(
-            appBar: AppBar(),
-            body: Center(
-              child: Text(
-                AppLocalizations.of(routeContext).socialSessionChanged,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
+          final route = ModalRoute.of(routeContext);
+          final navigator = Navigator.of(routeContext);
+
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!routeContext.mounted ||
+                !navigator.mounted ||
+                route == null ||
+                !route.isActive) {
+              return;
+            }
+
+            navigator.removeRoute(route);
+          });
+
+          return const Scaffold(body: SizedBox.shrink());
         }
 
         return ChangeNotifierProvider.value(
@@ -167,14 +173,21 @@ class _SocialUserDetailPageState extends State<SocialUserDetailPage> {
 
           if (!currentAuth.isLoggedIn ||
               currentAuth.sessionGeneration != generation) {
-            return Scaffold(
-              appBar: AppBar(),
-              body: Center(
-                child: Text(
-                  AppLocalizations.of(routeContext).socialSessionChanged,
-                ),
-              ),
-            );
+            final route = ModalRoute.of(routeContext);
+            final navigator = Navigator.of(routeContext);
+
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!routeContext.mounted ||
+                  !navigator.mounted ||
+                  route == null ||
+                  !route.isActive) {
+                return;
+              }
+
+              navigator.removeRoute(route);
+            });
+
+            return const Scaffold(body: SizedBox.shrink());
           }
 
           return ChangeNotifierProvider<MessagingProvider>.value(

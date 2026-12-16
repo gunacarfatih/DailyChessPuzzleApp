@@ -1,4 +1,6 @@
+using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs.Battle;
+using Microsoft.EntityFrameworkCore;
 using DailyChessPuzzleApi.Models.Battle;
 using DailyChessPuzzleApi.Services.Games;
 using DailyChessPuzzleApi.Services.Interfaces;
@@ -9,7 +11,8 @@ public sealed class BattleResponseFactory(
     BattleGameEngine engine,
     BattleScoringService scoring,
     IPuzzleCacheService puzzleCache,
-    IPublicIdService publicIds)
+    IPublicIdService publicIds,
+    ApplicationDbContext context)
 {
     public async Task<BattleSessionResponse> CreateAsync(
         BattleSession session,
@@ -76,6 +79,19 @@ public sealed class BattleResponseFactory(
             _ => null
         };
 
+        BattlePlayerResult? durableResult = null;
+
+        if (session.Status == BattleMatchStatus.Completed &&
+            session.IsFinalized)
+        {
+            durableResult = await context.BattlePlayerResults
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    x => x.MatchId == session.Id &&
+                         x.UserId == userId,
+                    cancellationToken);
+        }
+
         return new BattleSessionResponse(
             session.Id,
             session.Type,
@@ -96,7 +112,11 @@ public sealed class BattleResponseFactory(
             isCorrect,
             puzzleSolved,
             opponentMove,
-            scoreChange);
+            scoreChange,
+            IsRatingFinalized: durableResult is not null,
+            RatingBefore: durableResult?.RatingBefore,
+            RatingAfter: durableResult?.RatingAfter,
+            RatingChange: durableResult?.RatingChange);
     }
 
     private BattlePlayerDto MapPlayer(

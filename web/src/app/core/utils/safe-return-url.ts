@@ -5,6 +5,12 @@ const allowedRoutes = new Set<string>([
   '/leaderboard',
   '/puzzle/daily',
   '/puzzle/bonus',
+  '/more',
+  '/messages',
+  '/friends',
+  '/battle',
+  '/practice',
+  '/rush',
 ]);
 
 export function safeReturnUrl(

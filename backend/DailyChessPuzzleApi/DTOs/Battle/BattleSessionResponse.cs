@@ -22,4 +22,8 @@ public sealed record BattleSessionResponse(
     bool? IsCorrect = null,
     bool PuzzleSolved = false,
     string? OpponentMove = null,
-    decimal ScoreChange = 0m);
+    decimal ScoreChange = 0m,
+    bool IsRatingFinalized = false,
+    int? RatingBefore = null,
+    int? RatingAfter = null,
+    int? RatingChange = null);

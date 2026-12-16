@@ -186,114 +186,328 @@ class _PracticeViewState extends State<_PracticeView>
   }
 
   Widget _buildStart(PracticeProvider provider) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: 24),
-        Icon(
-          Icons.school_outlined,
-          size: 80,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-        SizedBox(height: 16),
-        Text(
-          _l10n.practiceImprove,
-          style: Theme.of(context).textTheme.headlineSmall,
-          textAlign: TextAlign.center,
-        ),
-        SizedBox(height: 12),
-        Text(_l10n.practiceDescription, textAlign: TextAlign.center),
-        SizedBox(height: 24),
-        Text(_l10n.practiceDifficulty),
-        SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: [
-            ChoiceChip(
-              label: Text(_l10n.practiceAny),
-              selected: _difficulty == null,
-              onSelected: provider.canStart
-                  ? (_) => setState(() => _difficulty = null)
-                  : null,
+        const SizedBox(height: 12),
+
+        // Tanitim karti
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [colors.primaryContainer, colors.secondaryContainer],
             ),
-            for (final difficulty in PracticeDifficulty.values)
-              ChoiceChip(
-                label: Text(_difficultyLabel(difficulty)),
-                selected: _difficulty == difficulty,
-                onSelected: provider.canStart
-                    ? (_) => setState(() => _difficulty = difficulty)
-                    : null,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: colors.surface.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Icon(
+                  Icons.school_outlined,
+                  size: 42,
+                  color: colors.primary,
+                ),
               ),
+              const SizedBox(height: 16),
+              Text(
+                _l10n.practiceImprove,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colors.onPrimaryContainer,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                _l10n.practiceDescription,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onPrimaryContainer,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        // Zorluk secimi
+        Row(
+          children: [
+            Icon(Icons.signal_cellular_alt, color: colors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _l10n.practiceDifficulty,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
-        SizedBox(height: 16),
-        PracticeThemePicker(
-          selectedThemes: _selectedThemes,
-          enabled: provider.canStart,
-          onChanged: (themes) => setState(() => _selectedThemes = themes),
+
+        const SizedBox(height: 12),
+
+        _buildDifficultyCard(
+          provider: provider,
+          difficulty: null,
+          label: _l10n.practiceAny,
+          icon: Icons.shuffle,
+          level: 0,
         ),
-        SizedBox(height: 24),
-        FilledButton.icon(
-          onPressed: provider.canStart ? () => _start(provider) : null,
-          icon: Icon(Icons.play_arrow),
-          label: Text(_l10n.practiceStart),
+
+        const SizedBox(height: 10),
+
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth < 300 ? 1 : 2;
+            final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
+
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final difficulty in PracticeDifficulty.values)
+                  SizedBox(
+                    width: width,
+                    child: _buildDifficultyCard(
+                      provider: provider,
+                      difficulty: difficulty,
+                      label: _difficultyLabel(difficulty),
+                      icon: Icons.signal_cellular_alt,
+                      level: difficulty.index + 1,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
+
+        const SizedBox(height: 24),
+
+        // Tema secimi
+        Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: colors.outlineVariant),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: PracticeThemePicker(
+              selectedThemes: _selectedThemes,
+              enabled: provider.canStart,
+              onChanged: (themes) => setState(() => _selectedThemes = themes),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        // Antrenmani baslat
+        SizedBox(
+          width: double.infinity,
+          height: 58,
+          child: FilledButton.icon(
+            onPressed: provider.canStart ? () => _start(provider) : null,
+            icon: const Icon(Icons.play_arrow_rounded, size: 28),
+            label: Text(
+              _l10n.practiceStart,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            style: FilledButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
       ],
+    );
+  }
+
+  Widget _buildDifficultyCard({
+    required PracticeProvider provider,
+    required PracticeDifficulty? difficulty,
+    required String label,
+    required IconData icon,
+    required int level,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final selected = _difficulty == difficulty;
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? colors.primaryContainer : colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: selected ? colors.primary : colors.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: provider.canStart
+              ? () => setState(() => _difficulty = difficulty)
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      icon,
+                      color: selected
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
+                    ),
+                    const Spacer(),
+                    Icon(
+                      selected
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      size: 20,
+                      color: selected ? colors.primary : colors.outline,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  label,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (level > 0) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      for (var i = 0; i < 6; i++)
+                        Expanded(
+                          child: Container(
+                            height: 4,
+                            margin: const EdgeInsets.only(right: 3),
+                            decoration: BoxDecoration(
+                              color: i < level
+                                  ? colors.primary
+                                  : colors.outlineVariant,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildGame(PracticeProvider provider, PracticeSession session) {
     final puzzle = session.puzzle;
+    final media = MediaQuery.of(context);
+
+    final boardSize =
+        (media.size.height - media.padding.vertical - kToolbarHeight - 310)
+            .clamp(180.0, 560.0)
+            .toDouble();
 
     return Column(
       children: [
         _buildMetrics(session),
         SizedBox(height: 8),
-        if (session.difficulty != null)
-          Chip(label: Text(_difficultyLabel(session.difficulty!))),
-        if (session.themes.isNotEmpty)
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            children: [
-              for (final theme in session.themes) Chip(label: Text(theme)),
-            ],
+        SizedBox(
+          height: 32,
+          child: Center(
+            child: Text(
+              [
+                if (session.difficulty != null)
+                  _difficultyLabel(session.difficulty!),
+                ...session.themes,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
+        ),
         SizedBox(height: 12),
 
         if (puzzle != null) ...[
           Text('${_l10n.practiceRating}: ${puzzle.rating}'),
           SizedBox(height: 8),
-          AspectRatio(
-            aspectRatio: 1,
-            child: GamePuzzleBoard(
-              key: ValueKey('${session.sessionId}-${puzzle.puzzleId}'),
-              fen: puzzle.fen,
-              playedMoves: puzzle.playedMoves,
-              enabled: provider.canMove,
-              hintMove: session.hintMove,
-              onMove: provider.submitMove,
-              enhancedFeedback: true,
-              moveCorrect: session.isCorrect,
-              feedbackVersion: session.version,
-              correctLabel: _l10n.correctMove,
-              wrongLabel: _l10n.practiceWrongMove,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: boardSize,
+              maxHeight: boardSize,
+            ),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: GamePuzzleBoard(
+                key: ValueKey('${session.sessionId}-${puzzle.puzzleId}'),
+                fen: puzzle.fen,
+                playedMoves: puzzle.playedMoves,
+                enabled: provider.canMove,
+                hintMove: session.hintMove,
+                onMove: provider.submitMove,
+                enhancedFeedback: true,
+                moveCorrect: session.isCorrect,
+                feedbackVersion: session.version,
+                correctLabel: _l10n.correctMove,
+                wrongLabel: _l10n.practiceWrongMove,
+              ),
             ),
           ),
         ],
 
         SizedBox(height: 12),
 
-        if (puzzle?.outcome == PracticePuzzleOutcome.solved)
-          Text(
-            _l10n.practicePuzzleSolved,
-            style: TextStyle(fontWeight: FontWeight.bold),
+        SizedBox(
+          height: 28,
+          child: Center(
+            child: Text(
+              puzzle?.outcome == PracticePuzzleOutcome.solved
+                  ? _l10n.practicePuzzleSolved
+                  : puzzle?.outcome == PracticePuzzleOutcome.skipped
+                  ? _l10n.practicePuzzleSkipped
+                  : '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: puzzle?.outcome == PracticePuzzleOutcome.solved
+                    ? Colors.green
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
-
-        if (puzzle?.outcome == PracticePuzzleOutcome.skipped)
-          Text(_l10n.practicePuzzleSkipped),
+        ),
 
         if (session.solution?.isNotEmpty == true)
           Card(
@@ -351,12 +565,18 @@ class _PracticeViewState extends State<_PracticeView>
 
         SizedBox(height: 12),
 
-        if (provider.canNextPuzzle)
-          FilledButton.icon(
-            onPressed: () => provider.nextPuzzle(),
-            icon: Icon(Icons.arrow_forward),
-            label: Text(_l10n.practiceNextPuzzle),
+        SizedBox(
+          height: 48,
+          child: Center(
+            child: FilledButton.icon(
+              onPressed: provider.canNextPuzzle
+                  ? () => provider.nextPuzzle()
+                  : null,
+              icon: Icon(Icons.arrow_forward),
+              label: Text(_l10n.practiceNextPuzzle),
+            ),
           ),
+        ),
 
         TextButton.icon(
           onPressed: provider.canFinish
@@ -409,8 +629,24 @@ class _PracticeViewState extends State<_PracticeView>
           children: [
             Icon(icon),
             SizedBox(height: 4),
-            Text('$value', style: Theme.of(context).textTheme.titleLarge),
-            Text(label, textAlign: TextAlign.center),
+            Text(
+              '$value',
+              maxLines: 1,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            SizedBox(
+              height: 32,
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
           ],
         ),
       ),

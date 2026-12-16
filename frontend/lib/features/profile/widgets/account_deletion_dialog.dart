@@ -357,14 +357,6 @@ class _AccountDeletionDialogState extends State<AccountDeletionDialog> {
               ],
             ],
 
-            if (!_isCurrentSession && !_isDeleting) ...[
-              const SizedBox(height: 12),
-              Text(
-                l10n.sessionChangedReturnToProfile,
-                style: const TextStyle(color: Colors.redAccent),
-              ),
-            ],
-
             if (_errorMessage != null) ...[
               const SizedBox(height: 16),
 

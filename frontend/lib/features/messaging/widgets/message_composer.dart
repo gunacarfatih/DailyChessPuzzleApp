@@ -20,6 +20,7 @@ class MessageComposer extends StatefulWidget {
 
 class _MessageComposerState extends State<MessageComposer> {
   final _controller = TextEditingController();
+  final _focusNode = FocusNode();
   bool _sending = false;
 
   bool get _canSend =>
@@ -32,6 +33,8 @@ class _MessageComposerState extends State<MessageComposer> {
     if (!_canSend) return;
 
     final content = _controller.text.trim();
+
+    _focusNode.requestFocus();
 
     setState(() => _sending = true);
 
@@ -53,23 +56,31 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: TextField(
                 controller: _controller,
-                enabled: widget.enabled && !_sending,
+                enabled: widget.enabled,
+                focusNode: _focusNode,
                 minLines: 1,
                 maxLines: 5,
                 maxLength: 1000,
@@ -82,14 +93,35 @@ class _MessageComposerState extends State<MessageComposer> {
                 decoration: InputDecoration(
                   hintText: AppLocalizations.of(context).messagingWriteMessage,
                   counterText: '',
+                  filled: true,
+                  fillColor: colors.surfaceContainerHighest,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 15,
+                  ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(24)),
+                    borderRadius: BorderRadius.circular(26),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(26),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(26),
+                    borderSide: BorderSide(color: colors.primary, width: 1.5),
                   ),
                 ),
               ),
             ),
             SizedBox(width: 8),
             IconButton.filled(
+              style: IconButton.styleFrom(
+                minimumSize: const Size(52, 52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
               tooltip: AppLocalizations.of(context).messagingSend,
               onPressed: _canSend ? _send : null,
               icon: _sending

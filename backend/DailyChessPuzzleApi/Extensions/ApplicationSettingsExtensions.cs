@@ -67,6 +67,7 @@ public static class ApplicationSettingsExtensions
                 x.AllowedDurationSeconds.Length > 0 &&
                 x.AllowedDurationSeconds.All(s => s > 0) &&
                 x.MaximumWrongMoves > 0 &&
+                x.MaximumWrongMovesFiveMinutes > 0 &&
                 x.InitialRating >= 0 &&
                 x.MaximumRating > x.InitialRating &&
                 x.RatingStep > 0 &&

@@ -23,6 +23,12 @@ public interface IRushService
         RushMoveRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<RushSessionResponse> AbandonAsync(
+        Guid sessionId,
+        int? userId,
+        string? clientId,
+        CancellationToken cancellationToken = default);
+
     Task RecoverAsync(
         Guid sessionId,
         CancellationToken cancellationToken = default);

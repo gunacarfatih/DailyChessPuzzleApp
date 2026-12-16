@@ -22,3 +22,21 @@
   margin-top: 8px;
   color: var(--error);
 }
+
+/* W12_UI_POLISH_START */
+:host,
+.board-shell,
+.board-container {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.board-container {
+  box-sizing: border-box;
+  aspect-ratio: 1 / 1;
+}
+
+.board-error {
+  overflow-wrap: anywhere;
+}
+/* W12_UI_POLISH_END */

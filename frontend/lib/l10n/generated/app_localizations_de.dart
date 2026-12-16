@@ -2338,6 +2338,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rushMistakes => 'Fehler';
 
   @override
+  String get rushRemainingMistakes => 'Verbleibende Fehler';
+
+  @override
   String get rushSolved => 'Aufgabe gelöst!';
 
   @override
@@ -3190,4 +3193,128 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get navigationMore => 'Mehr';
+
+  @override
+  String get battleTitle => 'Duell';
+
+  @override
+  String get battleWhiteToMove => 'Weiß am Zug';
+
+  @override
+  String get battleBlackToMove => 'Schwarz am Zug';
+
+  @override
+  String get battleStatistics => 'Duellstatistiken';
+
+  @override
+  String get battleChallenge => 'Fordere deinen Gegner heraus';
+
+  @override
+  String get battleChallengeDescription =>
+      'Erziele vor Ablauf der Zeit mehr Punkte als dein Gegner.';
+
+  @override
+  String get battleThreeMinutes => '3 Minuten';
+
+  @override
+  String get battleFiveMinutes => '5 Minuten';
+
+  @override
+  String get battleFindOpponent => 'Gegner finden';
+
+  @override
+  String get battleInvitations => 'Duelleinladungen';
+
+  @override
+  String get battleRankedGames => 'Ranglistenspiele';
+
+  @override
+  String get battleRankedSection => 'Ranglistenspiele';
+
+  @override
+  String get battleWins => 'Siege';
+
+  @override
+  String get battleLosses => 'Niederlagen';
+
+  @override
+  String get battleDraws => 'Remis';
+
+  @override
+  String get battleFriendlyGames => 'Freundschaftsspiele';
+
+  @override
+  String get battleRankedFriendlyGames => 'Gewertete Freundschaftsspiele';
+
+  @override
+  String get battleWinStreak => 'Siegesserie';
+
+  @override
+  String get battleBestStreak => 'Beste Serie';
+
+  @override
+  String get battleStreaksSection => 'Serien und Freundschaftsspiele';
+
+  @override
+  String get battlePuzzlePerformance => 'Aufgabenleistung';
+
+  @override
+  String get battleSolvedPuzzles => 'Gelöste Aufgaben';
+
+  @override
+  String get battleSkippedPuzzles => 'Übersprungene Aufgaben';
+
+  @override
+  String get battleWrongMoves => 'Falsche Züge';
+
+  @override
+  String get battleCorrectMoves => 'Richtige Züge';
+
+  @override
+  String get battleHistory => 'Spielverlauf';
+
+  @override
+  String get battleAllMatches => 'Alle Spiele';
+
+  @override
+  String get battleClearFilter => 'Filter zurücksetzen';
+
+  @override
+  String get battleNoMatches => 'Keine Spiele gefunden.';
+
+  @override
+  String get battleLoadMore => 'Mehr anzeigen';
+
+  @override
+  String get battleCompleted => 'Partie beendet';
+
+  @override
+  String get battleYou => 'Du';
+
+  @override
+  String get battleOpponent => 'Gegner';
+
+  @override
+  String get battleSolved => 'Gelöst';
+
+  @override
+  String get battleWrong => 'Fehler';
+
+  @override
+  String get battleSkipped => 'Übersprungen';
+
+  @override
+  String get battlePeakRating => 'Höchste Elo';
+
+  @override
+  String get battleWinRate => 'Siegquote';
+
+  @override
+  String get battleRatingChange => 'Elo-Änderung';
+
+  @override
+  String get battleCurrentRating => 'Aktuelle Elo-Zahl';
+
+  @override
+  String get battleRatingPending => 'Elo-Ergebnis wird abgeschlossen...';
 }

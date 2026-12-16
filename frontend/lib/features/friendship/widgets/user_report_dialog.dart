@@ -21,19 +21,21 @@ Future<bool?> openUserReportDialog(BuildContext context, SocialUser user) {
       final auth = dialogContext.watch<AuthProvider>();
 
       if (!auth.isLoggedIn || auth.sessionGeneration != generation) {
-        return AlertDialog(
-          content: Text(
-            AppLocalizations.of(dialogContext).socialSessionChanged,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(
-                MaterialLocalizations.of(dialogContext).closeButtonLabel,
-              ),
-            ),
-          ],
-        );
+        final route = ModalRoute.of(dialogContext);
+        final navigator = Navigator.of(dialogContext);
+
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!dialogContext.mounted ||
+              !navigator.mounted ||
+              route == null ||
+              !route.isActive) {
+            return;
+          }
+
+          navigator.removeRoute(route);
+        });
+
+        return const SizedBox.shrink();
       }
 
       return ChangeNotifierProvider.value(

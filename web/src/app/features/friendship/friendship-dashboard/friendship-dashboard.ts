@@ -1,7 +1,7 @@
-import { inject as w117Inject } from '@angular/core';
-import { toSignal as w117ToSignal } from '@angular/core/rxjs-interop';
-import { TranslocoService as W117TranslocoService } from '@jsverse/transloco';
-import { featureLocale } from '../../../core/i18n/feature-locale';
+import { injectPresenceViewRefresh } from '../../../core/services/presence-view-refresh';
+
+import { getUserInitials } from './friendship-dashboard-utils';
+import { injectFeatureLocale } from '../../../core/i18n/feature-locale-signal';
 import { featureErrorTranslationKey } from '../../../core/i18n/feature-error-localization';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -52,15 +52,7 @@ type FriendshipTab =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FriendshipDashboard {
-  private readonly w117Translation = w117Inject(W117TranslocoService);
-
-  private readonly w117Language = w117ToSignal(
-    this.w117Translation.langChanges$,
-    { initialValue: this.w117Translation.getActiveLang() },
-  );
-
-  readonly w117Locale = (): string =>
-    featureLocale(this.w117Language());
+  readonly w117Locale = injectFeatureLocale();
 
   readonly w117ErrorKey = featureErrorTranslationKey;
 
@@ -189,6 +181,14 @@ export class FriendshipDashboard {
   private appliedDetailRevision = 0;
   private appliedSearchRevision = 0;
   private appliedLeaderboardRevision = 0;
+
+  readonly onlinePresence = injectPresenceViewRefresh(
+    () => this.store.friendItems().map(item => ({
+      publicId: item.user.publicId,
+      username: item.user.username,
+    })),
+    () => this.tab() === 'friends',
+  );
 
   constructor() {
     effect(() => {
@@ -899,7 +899,7 @@ export class FriendshipDashboard {
   }
 
   initials(username: string): string {
-    return username.trim().slice(0, 2).toUpperCase();
+    return getUserInitials(username);
   }
 
   async selectLeaderboardMode(

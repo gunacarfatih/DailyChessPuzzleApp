@@ -458,7 +458,7 @@ void main() {
 
     expect(deleteEnabled(tester, l10n), isFalse);
 
-    expect(find.text(l10n.sessionChangedReturnToProfile), findsOneWidget);
+    expect(find.text(l10n.sessionChangedReturnToProfile), findsNothing);
 
     expect(account.deletionRequests, 0);
 
