@@ -1,6 +1,34 @@
 import { signal } from '@angular/core';
 import { RushDashboard } from './rush-dashboard';
 
+describe('RushDashboard navigation', () => {
+  it('keeps an active session when cancelled and prevents duplicate requests', async () => {
+    const dialog = document.createElement('dialog');
+    dialog.showModal = vi.fn();
+    const abandon = vi.fn().mockResolvedValue({ status: 5, sessionId: 'id' });
+    const page = {
+      active: signal(true), session: () => ({ sessionId: 'id' }),
+      auth: { generation: () => 1 }, leaveDialog: () => ({ nativeElement: dialog }),
+      store: { abandon, busy: () => false }, restoringSession: () => false,
+      persistActiveSession: vi.fn(),
+    };
+    const leave = () => RushDashboard.prototype.canLeave.call(page as unknown as RushDashboard);
+    const first = leave();
+    expect(await leave()).toBe(false);
+    dialog.dispatchEvent(new Event('close'));
+    expect(await first).toBe(false);
+    expect(abandon).not.toHaveBeenCalled();
+    const second = leave();
+    dialog.returnValue = 'leave';
+    dialog.dispatchEvent(new Event('close'));
+    expect(await second).toBe(true);
+    expect(abandon).toHaveBeenCalledTimes(1);
+    page.active.set(false);
+    expect(await leave()).toBe(true);
+    expect(dialog.showModal).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('RushDashboard configuration', () => {
   function create() {
     return {

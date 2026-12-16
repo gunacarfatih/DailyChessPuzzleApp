@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:daily_chess_puzzle/features/rush/services/rush_session_storage.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:daily_chess_puzzle/core/storage/auth_storage.dart';
@@ -25,6 +27,49 @@ void main() {
       clock: () => DateTime.utc(2026, 12, 14, 12),
     );
   });
+
+  const storage = RushSessionStorage();
+  for (final status in [404, 503]) {
+    test('recovery handles HTTP $status without losing other owners', () async {
+      await storage.save('rush-test', 'old');
+      await storage.save('another', 'safe');
+      harness.adapter.failure(status, 'RUSH_SESSION_NOT_FOUND');
+      await provider.restore();
+      expect(provider.recoveryBlocked, status != 404);
+      expect(await storage.read('rush-test'), status == 404 ? null : 'old');
+      expect(await storage.read('another'), 'safe');
+    });
+  }
+
+  test(
+    'abandon requires a terminal acknowledgement and rejects duplicates',
+    () async {
+      final data = {
+        'sessionId': 'rush-id',
+        'durationSeconds': 180,
+        'status': 1,
+        'score': 0,
+        'wrongMoves': 0,
+        'version': 1,
+        'startedAtUtc': '2026-12-14T12:00:00Z',
+        'deadlineUtc': '2026-12-14T12:03:00Z',
+      };
+      harness.adapter.success(data);
+      expect(await provider.start(180), isTrue);
+      expect(await provider.abandon(), isFalse);
+      expect(await storage.read('rush-test'), 'rush-id');
+      harness.adapter.failure(503, 'UNAVAILABLE');
+      expect(await provider.abandon(), isFalse);
+      expect(provider.isActive, isTrue);
+      harness.adapter.success({...data, 'status': 5, 'version': 3});
+      final first = provider.abandon();
+      expect(await provider.abandon(), isFalse);
+      expect(await first, isTrue);
+      expect(harness.adapter.lastRequest.path, '/api/rush/rush-id/abandon');
+      expect(await storage.read('rush-test'), isNull);
+      expect(provider.isCompleted, isTrue);
+    },
+  );
 
   tearDown(() async {
     provider.dispose();

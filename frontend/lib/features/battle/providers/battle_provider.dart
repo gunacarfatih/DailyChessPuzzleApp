@@ -110,6 +110,20 @@ class BattleProvider extends ChangeNotifier {
 
   BattleSession? get session => _session;
 
+  BattleSession? _localMove;
+  BattleSession? get localMove {
+    final move = _localMove;
+    final current = session;
+    if (move == null ||
+        current == null ||
+        move.matchId != current.matchId ||
+        move.player.actionVersion != current.player.actionVersion ||
+        move.puzzle?.position != current.puzzle?.position) {
+      return null;
+    }
+    return move;
+  }
+
   BattleQueueTicket? get ticket => _ticket;
 
   ApiFailure? get error => _error;
@@ -646,6 +660,7 @@ class BattleProvider extends ChangeNotifier {
         throw const FormatException('Battle action match mismatch');
       }
 
+      if (request.action == BattleActionType.move) _localMove = next;
       final current = _session;
 
       if (current != null &&

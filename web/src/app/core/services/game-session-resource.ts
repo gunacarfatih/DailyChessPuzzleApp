@@ -161,6 +161,7 @@ export class GameSessionResource<
   async recover(
     sessionId: string,
     request: () => Observable<TSession>,
+    terminal?: (response: TSession) => boolean,
   ): Promise<TSession | null> {
     this.prepare();
 
@@ -183,6 +184,7 @@ export class GameSessionResource<
       current?.sessionId === sessionId
         ? current.version
         : pending?.request.version ?? null,
+      terminal,
     );
   }
 
@@ -308,6 +310,18 @@ export class GameSessionResource<
     );
   }
 
+  discardMissing(sessionId: string, code: string): boolean {
+    const error = this.error();
+    if (this.busy() || error?.status !== 404 || error.errorCode !== code ||
+        (this.pending() && this.pending()?.sessionId !== sessionId) ||
+        (this.session() && this.session()?.sessionId !== sessionId) ||
+        !this.clearStoredPending()) {
+      return false;
+    }
+    this.internalState.set(createGameSessionState<TSession, TOperation>());
+    return true;
+  }
+
   reset(): boolean {
     this.prepare();
 
@@ -329,6 +343,7 @@ export class GameSessionResource<
     request: () => Observable<TSession>,
     expectedSessionId: string | null,
     minimumVersion: number | null,
+    terminal?: (response: TSession) => boolean,
   ): Promise<TSession | null> {
     const token = this.scope.tryBeginExclusive(this.key);
 
@@ -385,8 +400,9 @@ export class GameSessionResource<
           ? current
           : response;
 
+      const settled = phase === 'submitting' || terminal?.(latestSession) === true;
       if (
-        phase === 'submitting'
+        settled
         && !this.clearStoredPending()
       ) {
         this.internalState.update(state => ({
@@ -406,7 +422,7 @@ export class GameSessionResource<
       this.internalState.set({
         session: latestSession,
         phase: 'ready',
-        pending: phase === 'recovering' ? pendingOperation : null,
+        pending: settled ? null : pendingOperation,
         error: null,
       });
 

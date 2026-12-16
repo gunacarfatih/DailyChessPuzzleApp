@@ -697,6 +697,18 @@ export class MessagingDashboard {
     await this.store.loadHistory();
   }
 
+  toggleMessageMenu(trigger: HTMLElement, menu: HTMLElement): void {
+    if (!menu.togglePopover({ source: trigger })) return;
+    const anchor = trigger.getBoundingClientRect();
+    const { width, height } = menu.getBoundingClientRect();
+    const left = Math.min(anchor.right - width, window.innerWidth - width - 8);
+    const top = anchor.bottom + 4 + height <= window.innerHeight - 8
+      ? anchor.bottom + 4 : anchor.top - height - 4;
+    menu.style.left = Math.max(8, left) + 'px';
+    menu.style.top = Math.max(8, top) + 'px';
+    menu.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
+  }
+
   async sendMessage(): Promise<void> {
     const content = this.composer().trim();
 
@@ -714,13 +726,18 @@ export class MessagingDashboard {
     const id = this.store.activeConversationId();
     const generation = this.auth.generation();
 
+    this.messageComposer()?.nativeElement.focus({ preventScroll: true });
     this.sending.set(true);
+    const draft = this.composer();
+    this.composer.set('');
 
     try {
       const result = await this.store.sendMessage(content);
 
+      if (!result && this.contextCurrent(id, generation) && !this.composer()) {
+        this.composer.set(draft);
+      }
       if (result && this.contextCurrent(id, generation)) {
-        this.composer.set('');
         this.feedback.set('');
         void this.store.loadReceipts();
         this.focusComposer(id, generation);
@@ -739,10 +756,11 @@ export class MessagingDashboard {
     const id = this.store.activeConversationId();
     const generation = this.auth.generation();
 
+    const pending = this.store.pendingSend();
     const result = await this.store.retryPendingSend();
 
     if (result && this.contextCurrent(id, generation)) {
-      this.composer.set('');
+      if (this.composer().trim() === pending?.request.content) this.composer.set('');
       this.feedback.set('');
       void this.store.loadReceipts();
       this.focusComposer(id, generation);

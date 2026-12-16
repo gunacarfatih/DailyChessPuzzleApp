@@ -613,6 +613,7 @@ export class PracticeDashboard {
           await this.board()?.animatePositions(
             positions,
             current,
+            () => this.synchronizeBoard(this.session()),
           );
 
           if (current()) {

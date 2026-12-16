@@ -16,6 +16,8 @@ class GamePuzzleBoard extends StatefulWidget {
     this.hintMove,
     this.enhancedFeedback = false,
     this.moveCorrect,
+    this.puzzleSolved = false,
+    this.keepSolved = false,
     this.feedbackVersion,
     this.correctLabel,
     this.wrongLabel,
@@ -24,6 +26,8 @@ class GamePuzzleBoard extends StatefulWidget {
   final String? hintMove;
   final bool enhancedFeedback;
   final bool? moveCorrect;
+  final bool puzzleSolved;
+  final bool keepSolved;
   final int? feedbackVersion;
   final String? correctLabel;
   final String? wrongLabel;
@@ -46,19 +50,25 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
   Timer? _feedbackTimer;
   bool? _moveFeedback;
 
-  void _showMoveFeedback(bool correct) {
+  void _updateFeedback() {
     _feedbackTimer?.cancel();
-    _moveFeedback = correct;
-
-    _feedbackTimer = Timer(const Duration(seconds: 1), () {
-      if (!mounted) return;
-      setState(() => _moveFeedback = null);
+    _moveFeedback = widget.puzzleSolved
+        ? true
+        : widget.moveCorrect == false
+        ? false
+        : null;
+    if (_moveFeedback == null || (widget.keepSolved && widget.puzzleSolved)) {
+      return;
+    }
+    _feedbackTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) setState(() => _moveFeedback = null);
     });
   }
 
   @override
   void initState() {
     super.initState();
+    if (widget.keepSolved && widget.puzzleSolved) _updateFeedback();
     _syncPosition();
   }
 
@@ -66,11 +76,10 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
   void didUpdateWidget(covariant GamePuzzleBoard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.enhancedFeedback &&
-        _submitting &&
-        widget.feedbackVersion != oldWidget.feedbackVersion &&
-        widget.moveCorrect != null) {
-      _showMoveFeedback(widget.moveCorrect!);
+    if (widget.feedbackVersion != oldWidget.feedbackVersion ||
+        widget.puzzleSolved != oldWidget.puzzleSolved ||
+        widget.moveCorrect != oldWidget.moveCorrect) {
+      _updateFeedback();
     }
 
     if (widget.enhancedFeedback && _submitting) {
@@ -287,35 +296,25 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
                     ),
                   ),
                 ),
-                if (widget.enhancedFeedback && _moveFeedback != null)
-                  Positioned(
-                    top: 8,
-                    left: 12,
-                    right: 12,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: _moveFeedback!
-                                ? const Color(0xE626713B)
-                                : const Color(0xE6B71C1C),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              _moveFeedback!
-                                  ? (widget.correctLabel ?? '')
-                                  : (widget.wrongLabel ?? ''),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                if (_moveFeedback != null)
+                  IgnorePointer(
+                    child: Center(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _moveFeedback!
+                              ? const Color(0xE626713B)
+                              : const Color(0xE6B71C1C),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.all(size * .03),
+                          child: Icon(
+                            _moveFeedback! ? Icons.check : Icons.close,
+                            color: Colors.white,
+                            size: size * .16,
+                            semanticLabel: _moveFeedback!
+                                ? widget.correctLabel
+                                : widget.wrongLabel,
                           ),
                         ),
                       ),

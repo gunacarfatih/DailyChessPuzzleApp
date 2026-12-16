@@ -96,8 +96,19 @@ public sealed class RedisRushSessionStore : IRushSessionStore
 
         var session = await GetAsync(sessionId);
 
-        if (session == null ||
-            session.Status != RushSessionStatus.Active ||
+        if (session == null)
+        {
+            // Release only this dangling pointer. A concurrent start may own it now.
+            var transaction = _database.CreateTransaction();
+            transaction.AddCondition(Condition.StringEqual(ownerKey, owner));
+            transaction.AddCondition(Condition.KeyNotExists(
+                RushRedisKeys.Session(_settings.KeyPrefix, sessionId)));
+            _ = transaction.KeyDeleteAsync(ownerKey);
+            await transaction.ExecuteAsync();
+            return null;
+        }
+
+        if (session.Status != RushSessionStatus.Active ||
             session.IsFinalized ||
             session.UserId != userId ||
             (!userId.HasValue &&

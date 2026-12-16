@@ -32,6 +32,7 @@ class ChatPage extends StatefulWidget {
 }
 
 class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
+  final _history = ScrollController();
   bool _foreground = true;
 
   Timer? _receiptTimer;
@@ -198,6 +199,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
       }
     });
 
+    _history.dispose();
     super.dispose();
   }
 
@@ -452,15 +454,12 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
 
     if (!_current) return false;
 
-    // Clear the composer if the message is safely queued,
-    // even when the network acknowledgement failed.
-    final queued = _provider.activePendingMessages.any(
-      (item) => item.content == content,
-    );
-
-    if (!success && !queued) _feedback(false);
-
-    return success || queued;
+    if (!success) {
+      _feedback(false);
+    } else if (_history.hasClients && _history.offset <= 80) {
+      _history.jumpTo(0);
+    }
+    return success;
   }
 
   @override
@@ -538,6 +537,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                   child: RefreshIndicator(
                     onRefresh: provider.refreshActiveConversation,
                     child: ListView(
+                      controller: _history,
                       reverse: true,
                       physics: AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -645,7 +645,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                     ),
                   ),
                 MessageComposer(
-                  enabled: provider.canSend,
+                  key: ValueKey(widget.conversationId),
+                  enabled: provider.canCompose,
+                  sendEnabled: provider.canSend,
                   onTypingChanged: _handleTyping,
                   onSend: _send,
                 ),

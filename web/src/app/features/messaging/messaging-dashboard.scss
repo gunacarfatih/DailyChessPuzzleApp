@@ -266,7 +266,8 @@
 
 .message-bubble {
   max-width: min(78%, 680px);
-  padding: 8px 11px;
+  position: relative;
+  padding: 8px 44px 8px 11px;
   border: 1px solid var(--border);
   border-radius: 13px 13px 13px 3px;
   background: var(--surface-elevated);

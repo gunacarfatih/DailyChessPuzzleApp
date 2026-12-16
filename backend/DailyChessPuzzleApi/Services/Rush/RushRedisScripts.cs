@@ -99,6 +99,7 @@ internal static class RushRedisScripts
 
         if current.status == 1 then
             if updated.isFinalized == true
+                or (hasOperation and updated.status == 5)
                 or updated.status < 1
                 or updated.status > 5 then
                 return {4, ''}

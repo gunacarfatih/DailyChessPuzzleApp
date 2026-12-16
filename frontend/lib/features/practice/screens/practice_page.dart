@@ -478,6 +478,8 @@ class _PracticeViewState extends State<_PracticeView>
                 onMove: provider.submitMove,
                 enhancedFeedback: true,
                 moveCorrect: session.isCorrect,
+                puzzleSolved: puzzle.outcome == PracticePuzzleOutcome.solved,
+                keepSolved: true,
                 feedbackVersion: session.version,
                 correctLabel: _l10n.correctMove,
                 wrongLabel: _l10n.practiceWrongMove,

@@ -6,6 +6,7 @@ import {
   DestroyRef,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -70,6 +71,10 @@ export class Chessboard {
   readonly position =
     input<Readonly<Record<string, string>>>(PREVIEW_POSITION);
 
+  readonly result = input<'solved' | 'wrong' | 'correct' | null>(null);
+  readonly resultKey = input('');
+  readonly mark = signal<boolean | null>(null);
+
   readonly fen = input<string | null>(null);
   readonly flipped = input(false);
   readonly interactive = input(false);
@@ -117,6 +122,16 @@ export class Chessboard {
   private promotionGeneration = 0;
 
   constructor() {
+    effect(onCleanup => {
+      this.resultKey();
+      const result = this.result();
+      this.mark.set(result === null ? null : result !== 'wrong');
+      if (result === 'correct' || result === 'wrong') {
+        const timer = setTimeout(() => this.mark.set(null), 350);
+        onCleanup(() => clearTimeout(timer));
+      }
+    });
+
     afterRenderEffect(() => {
       const position = this.boardPosition();
       const fen = this.fen();
@@ -287,6 +302,7 @@ export class Chessboard {
   async animatePositions(
     positions: readonly string[],
     isCurrent: () => boolean = () => true,
+    commitPosition?: () => void,
   ): Promise<void> {
     const board = this.board;
 
@@ -333,6 +349,12 @@ export class Chessboard {
       ) {
         this.updating.set(false);
 
+        // Rush and Practice publish the authoritative FEN on the next render.
+        // Synchronizing against the old input here would replay both moves.
+        if (commitPosition && isCurrent()) {
+          commitPosition();
+          return;
+        }
         this.updateBoard(
           this.boardPosition(),
           this.flipped() ? COLOR.black : COLOR.white,

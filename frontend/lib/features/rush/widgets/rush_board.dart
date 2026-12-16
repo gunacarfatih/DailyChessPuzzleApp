@@ -10,6 +10,7 @@ class RushBoard extends StatelessWidget {
     required this.enabled,
     required this.onMove,
     this.moveCorrect,
+    this.puzzleSolved = false,
     this.feedbackVersion,
     this.correctLabel,
     this.wrongLabel,
@@ -17,6 +18,7 @@ class RushBoard extends StatelessWidget {
 
   final RushPuzzle puzzle;
   final bool? moveCorrect;
+  final bool puzzleSolved;
   final int? feedbackVersion;
   final String? correctLabel;
   final String? wrongLabel;
@@ -32,6 +34,7 @@ class RushBoard extends StatelessWidget {
       onMove: onMove,
       enhancedFeedback: true,
       moveCorrect: moveCorrect,
+      puzzleSolved: puzzleSolved,
       feedbackVersion: feedbackVersion,
       correctLabel: correctLabel,
       wrongLabel: wrongLabel,

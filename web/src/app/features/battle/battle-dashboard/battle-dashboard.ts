@@ -36,6 +36,21 @@ import type {
   BattleDuration,
 } from '../../../core/models/battle';
 
+type BattleSnapshot = {
+  matchId: string;
+  player: { actionVersion: number };
+  puzzle: { position: number } | null;
+  isCorrect?: boolean | null;
+  puzzleSolved?: boolean;
+};
+
+export function localBattleResult(move: BattleSnapshot | null, current: BattleSnapshot | null) {
+  if (!move || move.matchId !== current?.matchId ||
+      move.player.actionVersion !== current.player.actionVersion ||
+      move.puzzle?.position !== current.puzzle?.position) return null;
+  return move.puzzleSolved ? 'correct' : move.isCorrect === false ? 'wrong' : null;
+}
+
 @Component({
   selector: 'app-battle-dashboard',
   standalone: true,
@@ -527,6 +542,10 @@ export class BattleDashboard {
       this.feedback.set('webBattleReadyFailed');
     }
   }
+
+  readonly boardResult = computed(() =>
+    localBattleResult(this.store.localMove(), this.store.session()),
+  );
 
   async submitMove(move: string): Promise<void> {
     if (!this.boardInteractive()) {

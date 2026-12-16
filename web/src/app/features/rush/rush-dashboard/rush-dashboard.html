@@ -1,3 +1,11 @@
+<dialog #leaveDialog aria-labelledby="rush-leave-title" aria-describedby="rush-leave-body">
+  <form method="dialog">
+    <h2 id="rush-leave-title">{{ 'rushLeaveTitle' | transloco }}</h2>
+    <p id="rush-leave-body">{{ 'rushLeaveBody' | transloco }}</p>
+    <button value="stay" autofocus>{{ 'rushLeaveContinue' | transloco }}</button>
+    <button value="leave">{{ 'rushLeaveConfirm' | transloco }}</button>
+  </form>
+</dialog>
 <main class="rush-dashboard">
   <header class="rush-header">
     <span class="eyebrow">CHECKRIX · PUZZLE RUSH</span>
@@ -56,6 +64,8 @@
       <div class="board-wrapper">
         <app-chessboard
           [fen]="boardFen()"
+          [resultKey]="session()?.sessionId + ':' + session()?.version"
+          [result]="session()?.puzzleSolved ? 'correct' : session()?.isCorrect === false ? 'wrong' : null"
           [flipped]="flipped()"
           [interactive]="active()"
           [disabled]="!inputEnabled()"
@@ -312,6 +322,9 @@
 
                   <div>
                     <small>{{ 'webGameScore' | transloco }}</small>
+                    @if (entry.completionReason === 5) {
+                      <small>{{ 'rushAbandoned' | transloco }}</small>
+                    }
                     <strong class="rush-history-score">
                       {{ entry.score }}
                     </strong>

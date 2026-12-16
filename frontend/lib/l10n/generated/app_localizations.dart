@@ -4142,6 +4142,36 @@ abstract class AppLocalizations {
   /// **'Tüm mevcut bulmacalar tamamlandı'**
   String get rushPoolExhausted;
 
+  /// No description provided for @rushLeaveTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyundan ayrılmak istiyor musunuz?'**
+  String get rushLeaveTitle;
+
+  /// No description provided for @rushLeaveBody.
+  ///
+  /// In tr, this message translates to:
+  /// **'Devam eden Puzzle Rush oturumunuz sonlandırılacak ve kazandığınız puan liderlik tablosuna eklenmeyecektir.'**
+  String get rushLeaveBody;
+
+  /// No description provided for @rushLeaveContinue.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyuna devam et'**
+  String get rushLeaveContinue;
+
+  /// No description provided for @rushLeaveConfirm.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oyundan ayrıl'**
+  String get rushLeaveConfirm;
+
+  /// No description provided for @rushLeaveFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'Oturum sonlandırılamadı. Lütfen tekrar deneyin.'**
+  String get rushLeaveFailed;
+
   /// No description provided for @rushAbandoned.
   ///
   /// In tr, this message translates to:

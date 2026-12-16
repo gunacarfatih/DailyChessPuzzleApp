@@ -38,6 +38,8 @@
         <div class="board-wrapper">
           <app-chessboard
             [fen]="boardFen()"
+          [resultKey]="session()?.sessionId + ':' + session()?.version"
+          [result]="(store.puzzle()?.outcome === 1 || store.puzzle()?.outcome === 'Solved') ? 'solved' : session()?.isCorrect === false ? 'wrong' : null"
             [flipped]="flipped()"
             [interactive]="canMove()"
             [disabled]="!canMove()"

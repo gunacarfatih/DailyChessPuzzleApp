@@ -472,13 +472,21 @@ class _BattleBoard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Selector<
       BattleProvider,
-      ({String? boardKey, String? fen, List<String> playedMoves, bool enabled})
+      ({
+        String? matchId,
+        String? boardKey,
+        String? fen,
+        List<String> playedMoves,
+        bool enabled,
+        BattleSession? move,
+      })
     >(
       selector: (_, provider) {
         final session = provider.session;
         final puzzle = session?.puzzle;
 
         return (
+          matchId: session?.matchId,
           boardKey: session == null || puzzle == null
               ? null
               : '${session.matchId}_${puzzle.position}_${puzzle.puzzleId}',
@@ -487,10 +495,12 @@ class _BattleBoard extends StatelessWidget {
             puzzle?.playedMoves ?? const <String>[],
           ),
           enabled: provider.canMove,
+          move: provider.localMove,
         );
       },
       shouldRebuild: (previous, next) {
-        if (previous.boardKey != next.boardKey ||
+        if (previous.move != next.move ||
+            previous.boardKey != next.boardKey ||
             previous.fen != next.fen ||
             previous.enabled != next.enabled ||
             previous.playedMoves.length != next.playedMoves.length) {
@@ -516,7 +526,10 @@ class _BattleBoard extends StatelessWidget {
         return AspectRatio(
           aspectRatio: 1,
           child: GamePuzzleBoard(
-            key: ValueKey(boardKey),
+            key: ValueKey(state.matchId),
+            feedbackVersion: state.move?.player.actionVersion,
+            moveCorrect: state.move?.isCorrect,
+            puzzleSolved: state.move?.puzzleSolved ?? false,
             fen: fen,
             playedMoves: state.playedMoves,
             enabled: state.enabled,

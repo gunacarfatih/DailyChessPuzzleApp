@@ -110,6 +110,24 @@ export class RushStore {
     );
   }
 
+  pendingSessionId() {
+    return this.game.pendingSessionId();
+  }
+
+  discardMissing(sessionId: string) {
+    return this.game.discardMissing(sessionId, 'RUSH_SESSION_NOT_FOUND');
+  }
+
+  abandon() {
+    const session = this.session();
+    if (session?.status !== 1 || this.busy()) return Promise.resolve(null);
+    return this.game.recover(
+      session.sessionId,
+      () => this.api.abandon(session.sessionId, this.clientId.getClientId()),
+      response => response.status !== 1,
+    );
+  }
+
   recover(sessionId: string) {
     return this.game.recover(
       sessionId,
@@ -117,6 +135,7 @@ export class RushStore {
         sessionId,
         this.clientId.getClientId(),
       ),
+      response => response.status !== 1,
     );
   }
 

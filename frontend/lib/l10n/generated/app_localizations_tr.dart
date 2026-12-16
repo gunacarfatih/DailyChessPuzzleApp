@@ -2223,6 +2223,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get rushPoolExhausted => 'Tüm mevcut bulmacalar tamamlandı';
 
   @override
+  String get rushLeaveTitle => 'Oyundan ayrılmak istiyor musunuz?';
+
+  @override
+  String get rushLeaveBody =>
+      'Devam eden Puzzle Rush oturumunuz sonlandırılacak ve kazandığınız puan liderlik tablosuna eklenmeyecektir.';
+
+  @override
+  String get rushLeaveContinue => 'Oyuna devam et';
+
+  @override
+  String get rushLeaveConfirm => 'Oyundan ayrıl';
+
+  @override
+  String get rushLeaveFailed =>
+      'Oturum sonlandırılamadı. Lütfen tekrar deneyin.';
+
+  @override
   String get rushAbandoned => 'Oturum terk edildi';
 
   @override

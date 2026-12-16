@@ -233,6 +233,8 @@
               @if (boardFen(); as fen) {
                 <app-chessboard
                   [fen]="fen"
+                  [result]="boardResult()"
+                  [resultKey]="store.matchId() + ':' + store.player()?.actionVersion"
                   [flipped]="boardFlipped()"
                   [interactive]="boardInteractive()"
                   [disabled]="!boardInteractive()"

@@ -442,3 +442,14 @@ td:last-child {
   }
 }
 // W16_D8_3_RUSH_DESIGN_END
+
+dialog {
+  width: min(90vw, 28rem);
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.4rem;
+  &::backdrop { background: #0008; }
+  button { padding: .65rem; margin: .25rem; border-radius: .5rem; cursor: pointer; }
+}

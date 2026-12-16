@@ -460,6 +460,58 @@ public sealed class RushPostgresIntegrationTests
     }
 
     [PostgresRedisFact]
+    public async Task Concurrent_abandon_preserves_only_history_and_releases_owner()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
+        await using var redis = await RedisTestDatabase.CreateAsync();
+        using var factory = new TestWebApplicationFactory(database, RedisTestDatabase.ConnectionString);
+        await using var context = database.CreateContext();
+        var userId = await SeedUserAsync(context, "abandon");
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var store = services.GetRequiredService<IRushSessionStore>();
+        var session = CreateFinalizationSession(userId);
+        Assert.True(await store.CreateAsync(session));
+        session.Score = 1;
+        var operation = new RushOperationRecord(Guid.NewGuid(), "scored", 1, "{}");
+        Assert.Equal(RushUpdateResult.Success,
+            (await store.TryUpdateAsync(session, 0, operation)).Result);
+
+        async Task Abandon()
+        {
+            await using var request = factory.Services.CreateAsyncScope();
+            var service = request.ServiceProvider.GetRequiredService<IRushService>();
+            var response = await service.AbandonAsync(session.Id, userId, null);
+            Assert.Equal(RushSessionStatus.Abandoned, response.Status);
+        }
+
+        await Task.WhenAll(Abandon(), Abandon());
+        Assert.True((await store.GetAsync(session.Id))!.IsFinalized);
+        Assert.Null(await store.GetActiveAsync(userId, null));
+        var replacement = CreateFinalizationSession(userId);
+        Assert.True(await store.CreateAsync(replacement));
+        await Abandon();
+        Assert.Equal(replacement.Id, (await store.GetActiveAsync(userId, null))!.Id);
+        Assert.Equal(1, await context.RushResults.CountAsync());
+        Assert.False(await context.RushLeaderboardOutboxes.AnyAsync());
+        var statistics = services.GetRequiredService<RushStatisticsService>();
+        var stats = await statistics.GetStatsAsync(userId, 180);
+        Assert.Equal(0, stats.TotalGames);
+        Assert.Equal(0, stats.TotalSolved);
+        Assert.Equal(0, stats.BestScore);
+        Assert.Equal(0, stats.AverageScore);
+        var history = await statistics.GetHistoryAsync(userId, 180, 1, 10);
+        Assert.Equal(RushSessionStatus.Abandoned, Assert.Single(history.Entries).CompletionReason);
+        var leaderboard = services.GetRequiredService<RushLeaderboardService>();
+        foreach (var country in new string?[] { null, "TR" })
+            Assert.Empty((await leaderboard.GetAsync(180, "alltime", country, userId, 50)).Entries);
+
+        // The HTTP fixture shares its Redis namespace across disposable schemas.
+        await services.GetRequiredService<IRushService>()
+            .AbandonAsync(replacement.Id, userId, null);
+    }
+
+    [PostgresRedisFact]
     public async Task Finalization_creates_result_and_outbox()
     {
         await using var database =

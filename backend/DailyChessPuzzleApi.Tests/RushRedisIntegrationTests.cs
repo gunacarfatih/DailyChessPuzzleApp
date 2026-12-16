@@ -77,6 +77,58 @@ public sealed class RushRedisIntegrationTests
     }
 
     [RedisFact]
+    public async Task Missing_session_releases_dangling_owner_for_new_start()
+    {
+        await using var redis = await RedisTestDatabase.CreateAsync();
+        var store = new RedisRushSessionStore(redis.Connection,
+            Options.Create(new GameSessionSettings { KeyPrefix = redis.KeyPrefix }));
+        var old = CreateSession();
+        Assert.True(await store.CreateAsync(old));
+        await redis.Database.KeyDeleteAsync(RushRedisKeys.Session(redis.KeyPrefix, old.Id));
+        Assert.Null(await store.GetActiveAsync(null, old.ClientId));
+        var replacement = CreateSession();
+        Assert.True(await store.CreateAsync(replacement));
+        Assert.Equal(replacement.Id, (await store.GetActiveAsync(null, old.ClientId))!.Id);
+    }
+
+    [RedisFact]
+    public Task Move_and_abandon_have_only_one_winner_per_version()
+        => RunAsync(async store =>
+        {
+            var move = CreateSession();
+            Assert.True(await store.CreateAsync(move));
+            var leave = (await store.GetAsync(move.Id))!;
+            leave.Status = RushSessionStatus.Abandoned;
+            leave.CompletedAtUtc = DateTime.UtcNow;
+            move.Score = 1;
+            var operation = new RushOperationRecord(Guid.NewGuid(), "move", 1, "{}");
+            var results = await Task.WhenAll(
+                store.TryUpdateAsync(move, 0, operation),
+                store.TryUpdateAsync(leave, 0));
+            Assert.Single(results, result => result.Result == RushUpdateResult.Success);
+            var winner = (await store.GetAsync(move.Id))!;
+            Assert.Equal(1, winner.Version);
+            Assert.Equal(winner.Status == RushSessionStatus.Abandoned ? 0 : 1, winner.Score);
+        });
+
+    [RedisFact]
+    public Task Expired_session_cannot_be_abandoned()
+        => RunAsync(async store =>
+        {
+            var session = CreateSession(duration: 1);
+            Assert.True(await store.CreateAsync(session));
+            await Task.Delay(TimeSpan.FromMilliseconds(1100));
+            session.Status = RushSessionStatus.Abandoned;
+            session.CompletedAtUtc = DateTime.UtcNow;
+            Assert.Equal(RushUpdateResult.TimeExpired,
+                (await store.TryUpdateAsync(session, 0)).Result);
+            session.Status = RushSessionStatus.TimeExpired;
+            session.CompletedAtUtc = session.DeadlineUtc;
+            Assert.Equal(RushUpdateResult.Success,
+                (await store.TryUpdateAsync(session, 0)).Result);
+        });
+
+    [RedisFact]
     public Task Session_can_be_created_and_restored()
         => RunAsync(async store =>
         {

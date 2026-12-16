@@ -12,28 +12,20 @@ import 'rush_endpoints.dart';
 
 class RushApiService {
   RushApiService({Dio? dio})
-      : _dio = dio ?? ApiClient.dio,
-        _generation = AuthStorage.instance.sessionGeneration;
+    : _dio = dio ?? ApiClient.dio,
+      _generation = AuthStorage.instance.sessionGeneration;
 
   final Dio _dio;
   final int _generation;
 
   Options _sessionOptions() {
-    AuthStorage.instance.ensureCurrentGeneration(
-      _generation,
-    );
+    AuthStorage.instance.ensureCurrentGeneration(_generation);
 
-    return Options(
-      extra: {
-        ApiClient.sessionGenerationKey: _generation,
-      },
-    );
+    return Options(extra: {ApiClient.sessionGenerationKey: _generation});
   }
 
   void _ensureCurrentSession() {
-    AuthStorage.instance.ensureCurrentGeneration(
-      _generation,
-    );
+    AuthStorage.instance.ensureCurrentGeneration(_generation);
   }
 
   Future<ApiResponse<RushSession>> start({
@@ -59,6 +51,21 @@ class RushApiService {
   }) async {
     final response = await _dio.get(
       RushEndpoints.session(sessionId),
+      queryParameters: {'clientId': clientId},
+      options: _sessionOptions(),
+      cancelToken: cancelToken,
+    );
+
+    return _parse(response, RushSession.fromJson);
+  }
+
+  Future<ApiResponse<RushSession>> abandon({
+    required String sessionId,
+    required String clientId,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _dio.post(
+      '${RushEndpoints.session(sessionId)}/abandon',
       queryParameters: {'clientId': clientId},
       options: _sessionOptions(),
       cancelToken: cancelToken,
@@ -112,9 +119,7 @@ class RushApiService {
   }) async {
     final response = await _dio.get(
       RushEndpoints.stats,
-      queryParameters: {
-        'durationSeconds': durationSeconds,
-      },
+      queryParameters: {'durationSeconds': durationSeconds},
       options: _sessionOptions(),
       cancelToken: cancelToken,
     );
@@ -151,15 +156,14 @@ class RushApiService {
     final raw = response.data;
 
     if (raw is! Map) {
-      throw const FormatException(
-        'Invalid Rush API response.',
-      );
+      throw const FormatException('Invalid Rush API response.');
     }
 
     final json = Map<String, dynamic>.from(raw);
     final status = response.statusCode;
 
-    final success = status != null &&
+    final success =
+        status != null &&
         status >= 200 &&
         status < 300 &&
         json['success'] == true;
@@ -168,18 +172,14 @@ class RushApiService {
       json['success'] = false;
       json['data'] = null;
     } else if (json['data'] is! Map) {
-      throw const FormatException(
-        'Invalid Rush API response data.',
-      );
+      throw const FormatException('Invalid Rush API response data.');
     }
 
-    json['status'] ??= status;
+    json['status'] = status;
 
     return ApiResponse<T>.fromJson(
       json,
-      fromJsonT: (data) => parser(
-        Map<String, dynamic>.from(data as Map),
-      ),
+      fromJsonT: (data) => parser(Map<String, dynamic>.from(data as Map)),
     );
   }
 }

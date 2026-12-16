@@ -157,16 +157,16 @@ class MessagingProvider extends ChangeNotifier {
 
   ApiFailure? errorFor(MessagingSection section) => _errors[section];
 
-  bool get canSend {
+  bool get canSend => canCompose && !_mutating && activePendingMessages.isEmpty;
+
+  bool get canCompose {
     final current = _conversation;
 
     return _usable &&
         _outboxReady &&
-        !_mutating &&
         current != null &&
         current.conversationId == _activeConversationId &&
-        (current.canSendDirectly || current.requiresMessageRequest) &&
-        activePendingMessages.isEmpty;
+        (current.canSendDirectly || current.requiresMessageRequest);
   }
 
   void _notify() {

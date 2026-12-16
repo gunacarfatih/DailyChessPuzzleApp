@@ -798,6 +798,8 @@ export class BattleStore {
     return this.executeAction(pending);
   }
 
+  readonly localMove = signal<BattleSessionResponse | null>(null);
+
   private executeAction(pending: PendingBattleAction) {
     return this.action.execute(
       () => this.api.applyAction(
@@ -826,6 +828,7 @@ export class BattleStore {
       ),
       response => {
         this.mergeSession(response);
+        if (pending.request.action === BattleActionType.Move) this.localMove.set(response);
 
         const current = this.pending();
 

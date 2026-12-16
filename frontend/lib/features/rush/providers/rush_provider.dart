@@ -34,10 +34,7 @@ class RushProvider extends ChangeNotifier {
   bool get recoveryBlocked => _recoveryBlocked;
 
   Future<void> restore() async {
-    if (_disposed ||
-        _restoring ||
-        _busy ||
-        !_authIsCurrent) {
+    if (_disposed || _restoring || _busy || !_authIsCurrent) {
       return;
     }
 
@@ -51,10 +48,7 @@ class RushProvider extends ChangeNotifier {
       if (_disposed || !_authIsCurrent) return;
 
       if (id != null && id.isNotEmpty) {
-        final pending = await _storage.readPending(
-          _ownerKey,
-          id,
-        );
+        final pending = await _storage.readPending(_ownerKey, id);
 
         if (_disposed || !_authIsCurrent) return;
 
@@ -64,23 +58,7 @@ class RushProvider extends ChangeNotifier {
 
         if (_disposed || !_authIsCurrent) return;
 
-        if (!recovered &&
-            _errorCode == 'RUSH_SESSION_NOT_FOUND') {
-          await _storage.clear(_ownerKey);
-
-          if (_disposed || !_authIsCurrent) return;
-
-          _session = null;
-          _pendingMove = null;
-          _timer?.cancel();
-          _timer = null;
-          _error = null;
-          _errorCode = null;
-          _recoveryBlocked = false;
-          return;
-        }
-
-        _recoveryBlocked = !recovered;
+        _recoveryBlocked = !recovered && _error != null;
 
         if (recovered && hasPendingMove && isActive) {
           await retryPendingMove();
@@ -99,20 +77,16 @@ class RushProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _persistSession(
-    RushSession session,
-  ) async {
+  Future<void> _persistSession(RushSession session) async {
     if (_disposed || !_authIsCurrent) return;
 
     if (session.status.isCompleted) {
       await _storage.clear(_ownerKey);
     } else {
-      await _storage.save(
-        _ownerKey,
-        session.sessionId,
-      );
+      await _storage.save(_ownerKey, session.sessionId);
     }
   }
+
   final RushApiService _api;
   final DateTime Function() _clock;
   final int _authGeneration;
@@ -127,8 +101,7 @@ class RushProvider extends ChangeNotifier {
   Object? _error;
   String? _errorCode;
 
-  RushSession? get session =>
-      _authIsCurrent ? _session : null;
+  RushSession? get session => _authIsCurrent ? _session : null;
   bool get isBusy => _busy;
   Object? get error => _error;
   String? get errorCode => _errorCode;
@@ -137,8 +110,7 @@ class RushProvider extends ChangeNotifier {
   bool get _authIsCurrent =>
       AuthStorage.instance.sessionGeneration == _authGeneration;
 
-  bool get isActive =>
-      _authIsCurrent && (_session?.status.isActive ?? false);
+  bool get isActive => _authIsCurrent && (_session?.status.isActive ?? false);
 
   bool get isCompleted =>
       _authIsCurrent && (_session?.status.isCompleted ?? false);
@@ -157,9 +129,7 @@ class RushProvider extends ChangeNotifier {
         .difference(_clock().toUtc())
         .inMilliseconds;
 
-    return milliseconds <= 0
-        ? 0
-        : (milliseconds / 1000).ceil();
+    return milliseconds <= 0 ? 0 : (milliseconds / 1000).ceil();
   }
 
   bool get canMove =>
@@ -178,18 +148,14 @@ class RushProvider extends ChangeNotifier {
       return false;
     }
 
-    if (durationSeconds != 180 &&
-        durationSeconds != 300) {
+    if (durationSeconds != 180 && durationSeconds != 300) {
       _errorCode = 'INVALID_RUSH_DURATION';
       _error = StateError(_errorCode!);
       _notify();
       return false;
     }
 
-    if (isActive ||
-        hasPendingMove ||
-        _restoring ||
-        _recoveryBlocked) {
+    if (isActive || hasPendingMove || _restoring || _recoveryBlocked) {
       return false;
     }
 
@@ -217,6 +183,7 @@ class RushProvider extends ChangeNotifier {
         clientId: _clientId,
         cancelToken: token,
       ),
+      recovering: true,
       expectedSessionId: sessionId,
       onAccepted: () {
         final pending = _pendingMove;
@@ -225,10 +192,25 @@ class RushProvider extends ChangeNotifier {
         if (pending != null &&
             incoming != null &&
             (incoming.version > pending.version ||
-             incoming.status.isCompleted)) {
+                incoming.status.isCompleted)) {
           _pendingMove = null;
         }
       },
+    );
+  }
+
+  Future<bool> abandon() async {
+    final current = session;
+    if (current == null || !isActive || _restoring) return false;
+    return _execute(
+      (token) => _api.abandon(
+        sessionId: current.sessionId,
+        clientId: _clientId,
+        cancelToken: token,
+      ),
+      expectedSessionId: current.sessionId,
+      requireTerminal: true,
+      onAccepted: () => _pendingMove = null,
     );
   }
 
@@ -247,8 +229,7 @@ class RushProvider extends ChangeNotifier {
       return false;
     }
 
-    if (!RegExp(r'^[a-h][1-8][a-h][1-8][qrbn]?$')
-        .hasMatch(move)) {
+    if (!RegExp(r'^[a-h][1-8][a-h][1-8][qrbn]?$').hasMatch(move)) {
       return false;
     }
 
@@ -279,11 +260,7 @@ class RushProvider extends ChangeNotifier {
 
     final accepted = await _execute(
       (token) async {
-        await _storage.savePending(
-          _ownerKey,
-          current.sessionId,
-          request,
-        );
+        await _storage.savePending(_ownerKey, current.sessionId, request);
 
         if (_disposed || !_authIsCurrent) {
           throw StateError('AUTH_SESSION_CHANGED');
@@ -304,7 +281,7 @@ class RushProvider extends ChangeNotifier {
         !_disposed &&
         _authIsCurrent &&
         (_errorCode == 'RUSH_SESSION_COMPLETED' ||
-         _errorCode == 'RUSH_TIME_EXPIRED')) {
+            _errorCode == 'RUSH_TIME_EXPIRED')) {
       await refresh();
     }
 
@@ -312,9 +289,10 @@ class RushProvider extends ChangeNotifier {
   }
 
   Future<bool> _execute(
-    Future<ApiResponse<RushSession>> Function(CancelToken)
-        operation, {
+    Future<ApiResponse<RushSession>> Function(CancelToken) operation, {
     String? expectedSessionId,
+    bool requireTerminal = false,
+    bool recovering = false,
     VoidCallback? onAccepted,
   }) async {
     if (_disposed || _busy || !_authIsCurrent) {
@@ -340,6 +318,20 @@ class RushProvider extends ChangeNotifier {
       final incoming = response.data;
 
       if (!response.success || incoming == null) {
+        if (recovering &&
+            response.status == 404 &&
+            response.errorCode == 'RUSH_SESSION_NOT_FOUND') {
+          if (await _storage.read(_ownerKey) == expectedSessionId &&
+              !_disposed &&
+              _authIsCurrent) {
+            await _storage.clear(_ownerKey);
+          }
+          _timer?.cancel();
+          _session = null;
+          _pendingMove = null;
+          _recoveryBlocked = false;
+          return false;
+        }
         _errorCode = response.errorCode;
         _error = response;
         return false;
@@ -347,19 +339,18 @@ class RushProvider extends ChangeNotifier {
 
       if (expectedSessionId != null &&
           incoming.sessionId != expectedSessionId) {
-        throw const FormatException(
-          'Unexpected Rush session identifier.',
-        );
+        throw const FormatException('Unexpected Rush session identifier.');
       }
 
+      if (requireTerminal && incoming.status.isActive) {
+        throw const FormatException('Expected a terminal Rush session.');
+      }
       final previous = _session;
 
       if (previous != null &&
           previous.sessionId == incoming.sessionId &&
           incoming.version < previous.version) {
-        throw const FormatException(
-          'Stale Rush session response.',
-        );
+        throw const FormatException('Stale Rush session response.');
       }
 
       _session = incoming;
@@ -410,31 +401,25 @@ class RushProvider extends ChangeNotifier {
       return;
     }
 
-    _timer = Timer.periodic(
-      const Duration(seconds: 1),
-      (timer) {
-        if (_disposed || !_authIsCurrent) {
-          timer.cancel();
-          return;
-        }
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_disposed || !_authIsCurrent) {
+        timer.cancel();
+        return;
+      }
 
-        if (!isActive || remainingSeconds == 0) {
-          timer.cancel();
-          _timer = null;
-        }
+      if (!isActive || remainingSeconds == 0) {
+        timer.cancel();
+        _timer = null;
+      }
 
-        _notify();
-      },
-    );
+      _notify();
+    });
   }
 
   String _newOperationId() {
     final random = Random.secure();
 
-    final bytes = List<int>.generate(
-      16,
-      (_) => random.nextInt(256),
-    );
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
 
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;

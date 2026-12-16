@@ -5,6 +5,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -179,7 +180,46 @@ export class RushDashboard {
       && result.page * result.pageSize < result.totalCount;
   });
 
+  private readonly leaveDialog = viewChild.required<ElementRef<HTMLDialogElement>>('leaveDialog');
+  private leaving = false;
+
+  async canLeave(): Promise<boolean> {
+    if (this.leaving) return false;
+    if (!this.active()) return !this.store.busy() && !this.restoringSession();
+    const id = this.session()?.sessionId;
+    const generation = this.auth.generation();
+    const dialog = this.leaveDialog().nativeElement;
+    this.leaving = true;
+    try {
+      dialog.returnValue = '';
+      dialog.showModal();
+      await new Promise<void>(resolve =>
+        dialog.addEventListener('close', () => resolve(), { once: true }));
+      if (dialog.returnValue !== 'leave' || this.destroyed ||
+          generation !== this.auth.generation() || this.session()?.sessionId !== id) return false;
+      if (!this.active()) return true;
+      const result = await this.store.abandon();
+      if (this.destroyed || generation !== this.auth.generation()) return false;
+      if (!result || result.status === 1) {
+        this.showFeedback('rushLeaveFailed', 'wrong');
+        return false;
+      }
+      this.persistActiveSession(result);
+      return true;
+    } finally {
+      this.leaving = false;
+    }
+  }
+
   constructor() {
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!this.active()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    this.destroyRef.onDestroy(() => window.removeEventListener('beforeunload', beforeUnload));
+
     const timer = setInterval(() => {
       this.now.set(Date.now());
       void this.checkExpiration();
@@ -428,6 +468,7 @@ export class RushDashboard {
         await this.board()?.animatePositions(
           positions,
           current,
+          () => this.synchronizeBoard(this.session()),
         );
 
         if (current()) {
@@ -465,7 +506,9 @@ export class RushDashboard {
     this.working.set(true);
 
     try {
+      const id = this.store.pending()?.sessionId;
       await this.store.restorePendingOperation();
+      if (id && this.isCurrent(revision, generation) && this.clearMissing(id)) return;
 
       if (this.isCurrent(revision, generation)) {
         this.synchronizeBoard(this.session());
@@ -503,6 +546,7 @@ export class RushDashboard {
 
     try {
       await this.store.recover(session.sessionId);
+      if (this.isCurrent(revision, generation) && this.clearMissing(session.sessionId)) return;
 
       if (this.isCurrent(revision, generation)) {
         this.synchronizeBoard(this.session());
@@ -675,6 +719,18 @@ export class RushDashboard {
     }
   }
 
+  private clearMissing(sessionId: string): boolean {
+    if (!this.store.discardMissing(sessionId)) return false;
+    try {
+      if (this.readActiveSession() === sessionId) sessionStorage.removeItem(this.activeSessionKey());
+    } catch {
+      // Storage may be unavailable.
+    }
+    this.displayedFen.set(null);
+    this.recoveryRequired.set(false);
+    return true;
+  }
+
   async restoreActiveSession(): Promise<void> {
     if (
       this.destroyed
@@ -685,7 +741,7 @@ export class RushDashboard {
       return;
     }
 
-    if (this.store.pending()) {
+    if (this.store.pendingSessionId()) {
       await this.recoverPending();
       return;
     }
@@ -730,22 +786,7 @@ export class RushDashboard {
         return;
       }
 
-      const status = this.store.error()?.status;
-
-      if (status === 404 || status === 410) {
-        try {
-          sessionStorage.removeItem(
-            this.activeSessionKey(),
-          );
-        } catch {
-          // Storage may be unavailable.
-        }
-
-        this.store.resetGame();
-        this.displayedFen.set(null);
-        return;
-      }
-
+      if (this.clearMissing(sessionId)) return;
       this.recoveryRequired.set(true);
 
       this.showFeedback(

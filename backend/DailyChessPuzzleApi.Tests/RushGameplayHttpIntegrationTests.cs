@@ -82,6 +82,30 @@ public sealed class RushGameplayHttpIntegrationTests
     }
 
     [PostgresRedisFact]
+    public async Task Guest_abandon_is_owner_only_and_idempotent()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync();
+        await using var redis = await RedisTestDatabase.CreateAsync();
+        await SeedPuzzlesAsync(database);
+        using var factory = new TestWebApplicationFactory(database, RedisTestDatabase.ConnectionString);
+        using var client = factory.CreateClient();
+        var owner = Guid.NewGuid().ToString("N");
+        var session = await StartAsync(client, owner);
+        var id = session.GetProperty("sessionId").GetGuid();
+        var url = $"/api/rush/{id}/abandon?clientId=";
+        using var denied = await client.PostAsync(url + Guid.NewGuid().ToString("N"), null);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        for (var i = 0; i < 2; i++)
+        {
+            using var response = await client.PostAsync(url + owner, null);
+            Assert.Equal(5, (await ReadAsync(response)).GetProperty("status").GetInt32());
+        }
+        Assert.NotEqual(id, (await StartAsync(client, owner)).GetProperty("sessionId").GetGuid());
+        await using var context = database.CreateContext();
+        Assert.False(await context.RushResults.AnyAsync());
+    }
+
+    [PostgresRedisFact]
     public async Task Guest_correct_move_increases_score()
     {
         await using var database =

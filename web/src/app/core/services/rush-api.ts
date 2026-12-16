@@ -15,6 +15,7 @@ import {
 } from '../models/rush-response-validation';
 
 import type {
+  RushSessionResponse,
   RushDuration,
   RushStartRequest,
   RushMoveRequest,
@@ -49,6 +50,18 @@ export class RushApi {
     return this.api.get(
       this.endpoints.session(sessionId),
       isRushSessionResponse,
+      { clientId },
+      { allowAnonymous: true },
+    );
+  }
+
+  abandon(sessionId: string, clientId?: string) {
+    this.requireSessionId(sessionId);
+    return this.api.post(
+      this.endpoints.session(sessionId) + '/abandon',
+      {},
+      (value): value is RushSessionResponse =>
+        isRushSessionResponse(value) && [2, 3, 4, 5].includes(Number(value.status)),
       { clientId },
       { allowAnonymous: true },
     );

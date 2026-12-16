@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { ApiError } from '../models/api-error';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { RushStore } from './rush-store';
@@ -26,6 +27,7 @@ describe('RushStore', () => {
 
   const api = {
     start: vi.fn(),
+    abandon: vi.fn(),
     getSession: vi.fn(),
     submitMove: vi.fn(),
     getStats: vi.fn(),
@@ -67,6 +69,46 @@ describe('RushStore', () => {
 
   afterEach(() => {
     sessionStorage.clear();
+  });
+
+  const id = '11111111-1111-4111-8111-111111111111';
+  const active = { sessionId: id, status: 1, version: 1, puzzle: { puzzleId: 4 } };
+
+  it('preserves pending moves through outages and clears only a confirmed missing session', async () => {
+    api.start.mockReturnValue(of(active));
+    await store.start();
+    api.submitMove.mockReturnValue(throwError(() => new ApiError('connection')));
+    await store.submitMove('e2e4');
+    const operation = store.pending()?.request.operationId;
+    expect(operation).toBeTruthy();
+    for (const error of [new ApiError('connection'), new ApiError('api', 503),
+                         new ApiError('api', 404, 'UNRELATED')]) {
+      api.getSession.mockReturnValue(throwError(() => error));
+      await store.restorePendingOperation();
+      expect(store.discardMissing(id)).toBe(false);
+      expect(store.pending()?.request.operationId).toBe(operation);
+    }
+    api.getSession.mockReturnValue(throwError(() => new ApiError('api', 404, 'RUSH_SESSION_NOT_FOUND')));
+    await store.restorePendingOperation();
+    expect(store.discardMissing(id)).toBe(true);
+    expect(store.pendingSessionId()).toBeNull();
+    expect(await store.start()).toEqual(active);
+  });
+
+  it('serializes abandon and retains the game until confirmation', async () => {
+    api.start.mockReturnValue(of(active));
+    await store.start();
+    api.abandon.mockReturnValueOnce(throwError(() => new ApiError('api', 503)));
+    expect(await store.abandon()).toBeNull();
+    expect(store.session()).toEqual(active);
+    const response = new Subject();
+    api.abandon.mockReturnValue(response);
+    const leaving = store.abandon();
+    expect(await store.abandon()).toBeNull();
+    expect(api.abandon).toHaveBeenCalledTimes(2);
+    response.next({ ...active, status: 5, version: 3, puzzle: null });
+    expect((await leaving)?.status).toBe(5);
+    expect(store.canMove()).toBe(false);
   });
 
   it('starts without a session', () => {

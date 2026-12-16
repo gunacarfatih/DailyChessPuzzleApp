@@ -247,13 +247,15 @@ export class MessagingStore {
     this.unread.data()?.pendingMessageRequests ?? 0,
   );
 
-  readonly canSend = computed(() => {
+  readonly canSend = computed(() =>
+    this.canCompose() && !this.busy() && !this.pendingSend(),
+  );
+
+  readonly canCompose = computed(() => {
     const conversation = this.conversation.data();
 
     return this.scope.authenticated()
       && this.isCurrentOwner()
-      && !this.busy()
-      && !this.pendingSend()
       && conversation !== null
       && conversation.conversationId
         === this.activeConversationId()
@@ -552,6 +554,7 @@ export class MessagingStore {
           return result;
         }),
       ),
+      { preserveData: this.conversation.data()?.conversationId === id },
     );
   }
 

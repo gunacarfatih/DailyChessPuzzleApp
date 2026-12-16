@@ -2365,6 +2365,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rushPoolExhausted => 'Alle verfügbaren Aufgaben abgeschlossen';
 
   @override
+  String get rushLeaveTitle => 'Spiel verlassen?';
+
+  @override
+  String get rushLeaveBody =>
+      'Deine aktuelle Puzzle Rush-Partie wird beendet und deine Punktzahl wird nicht in die Rangliste aufgenommen.';
+
+  @override
+  String get rushLeaveContinue => 'Weiterspielen';
+
+  @override
+  String get rushLeaveConfirm => 'Spiel verlassen';
+
+  @override
+  String get rushLeaveFailed =>
+      'Die Sitzung konnte nicht beendet werden. Bitte versuche es erneut.';
+
+  @override
   String get rushAbandoned => 'Sitzung abgebrochen';
 
   @override

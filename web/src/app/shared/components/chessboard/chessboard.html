@@ -7,6 +7,9 @@
     "
     (pointerdown)="onBoardTouched()"
   ></div>
+  @if (mark() !== null) {
+    <span class="result-mark" [class.wrong]="!mark()" aria-hidden="true">{{ mark() ? '✓' : '✕' }}</span>
+  }
 </div>
 
 @if (invalidPosition()) {

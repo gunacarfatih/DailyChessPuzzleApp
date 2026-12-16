@@ -6,11 +6,13 @@ class MessageComposer extends StatefulWidget {
   const MessageComposer({
     super.key,
     required this.enabled,
+    this.sendEnabled = true,
     required this.onSend,
     this.onTypingChanged,
   });
 
   final bool enabled;
+  final bool sendEnabled;
   final Future<bool> Function(String content) onSend;
   final ValueChanged<bool>? onTypingChanged;
 
@@ -25,6 +27,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   bool get _canSend =>
       widget.enabled &&
+      widget.sendEnabled &&
       !_sending &&
       _controller.text.trim().isNotEmpty &&
       _controller.text.trim().length <= 1000;
@@ -32,7 +35,10 @@ class _MessageComposerState extends State<MessageComposer> {
   Future<void> _send() async {
     if (!_canSend) return;
 
-    final content = _controller.text.trim();
+    final draft = _controller.value;
+    final content = draft.text.trim();
+    _controller.clear();
+    widget.onTypingChanged?.call(false);
 
     _focusNode.requestFocus();
 
@@ -43,9 +49,8 @@ class _MessageComposerState extends State<MessageComposer> {
 
       if (!mounted) return;
 
-      if (accepted && _controller.text.trim() == content) {
-        _controller.clear();
-        widget.onTypingChanged?.call(false);
+      if (!accepted && _controller.text.isEmpty) {
+        _controller.value = draft;
       }
     } finally {
       if (mounted) {
@@ -115,21 +120,23 @@ class _MessageComposerState extends State<MessageComposer> {
               ),
             ),
             SizedBox(width: 8),
-            IconButton.filled(
-              style: IconButton.styleFrom(
-                minimumSize: const Size(52, 52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
+            TextFieldTapRegion(
+              child: IconButton.filled(
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(52, 52),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                 ),
+                tooltip: AppLocalizations.of(context).messagingSend,
+                onPressed: _canSend ? _send : null,
+                icon: _sending
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(Icons.send_rounded),
               ),
-              tooltip: AppLocalizations.of(context).messagingSend,
-              onPressed: _canSend ? _send : null,
-              icon: _sending
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.send_rounded),
             ),
           ],
         ),

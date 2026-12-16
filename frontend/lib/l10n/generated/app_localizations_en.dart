@@ -2317,6 +2317,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rushPoolExhausted => 'All available puzzles completed';
 
   @override
+  String get rushLeaveTitle => 'Leave the game?';
+
+  @override
+  String get rushLeaveBody =>
+      'Your current Puzzle Rush session will end and your score will not be added to the leaderboard.';
+
+  @override
+  String get rushLeaveContinue => 'Keep playing';
+
+  @override
+  String get rushLeaveConfirm => 'Leave game';
+
+  @override
+  String get rushLeaveFailed => 'Could not end the session. Please try again.';
+
+  @override
   String get rushAbandoned => 'Session abandoned';
 
   @override

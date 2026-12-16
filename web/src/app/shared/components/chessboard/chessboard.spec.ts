@@ -59,6 +59,37 @@ describe('Chessboard', () => {
     }).compileComponents();
   });
 
+  it('commits player and opponent positions once without restoring the old FEN', async () => {
+    const fixture = TestBed.createComponent(Chessboard);
+    fixture.componentRef.setInput('fen', DEFAULT_POSITION);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const player = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+    const reply = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
+    await fixture.componentInstance.animatePositions([player, reply], () => true,
+      () => fixture.componentRef.setInput('fen', reply));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(mocks.setPosition.mock.calls.map(call => call[0])).toEqual([player, reply]);
+  });
+
+  it('expires transient marks but keeps a solved practice mark until the next puzzle', () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(Chessboard);
+      for (const result of ['wrong', 'correct', 'solved']) {
+        fixture.componentRef.setInput('result', result);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.mark()).toBe(result !== 'wrong');
+        vi.advanceTimersByTime(350);
+        expect(fixture.componentInstance.mark()).toBe(result === 'solved' ? true : null);
+      }
+      fixture.componentRef.setInput('result', null);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.mark()).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
   it('should create the component', async () => {
     const fixture = TestBed.createComponent(Chessboard);
 

@@ -40,3 +40,21 @@
   overflow-wrap: anywhere;
 }
 /* W12_UI_POLISH_END */
+
+.result-mark {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 22%;
+  aspect-ratio: 1;
+  height: fit-content;
+  border-radius: 50%;
+  background: #16753b;
+  color: white;
+  font: bold clamp(32px, 7vw, 64px)/1 sans-serif;
+  pointer-events: none;
+  z-index: 5;
+  &.wrong { background: #bd2026; }
+}

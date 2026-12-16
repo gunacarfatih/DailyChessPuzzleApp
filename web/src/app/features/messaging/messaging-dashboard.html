@@ -537,11 +537,15 @@
 
                   @if (editingId() !== message.messageId) {
 
-<details class="w16-action-menu w16-message-menu">
-  <summary [attr.aria-label]="'webMsgMessage' | transloco">
-    <span aria-hidden="true">⋯</span>
-  </summary>
-  <div class="w16-menu-content">
+                    <button #trigger type="button" class="w16-message-menu"
+                      [attr.aria-label]="'webMsgMessage' | transloco"
+                      [attr.popovertarget]="'actions-' + message.messageId"
+                      (click)="$event.preventDefault(); toggleMessageMenu(trigger, menu)">
+                      <span aria-hidden="true">⋯</span>
+                    </button>
+                    <div #menu popover="auto" class="w16-menu-content message-options"
+                      [id]="'actions-' + message.messageId"
+                      (click)="menu.hidePopover()">
 
                       @if (canEdit(message)) {
                         <button
@@ -577,8 +581,7 @@
                         </button>
                       }
 
-  </div>
-</details>
+                    </div>
                   }
 
                 </div>
@@ -625,8 +628,7 @@
               rows="1"
               [placeholder]="'webMsgComposer' | transloco"
               [value]="composer()"
-              [disabled]="!store.canSend() && !sending() && !store.pendingSend()"
-              [readOnly]="sending() || !!store.pendingSend()"
+              [disabled]="!store.canCompose()"
               (input)="onComposerInput($event)"
               (blur)="stopTyping()"
               (keydown.enter)="onComposerEnter($event)">
@@ -637,6 +639,7 @@
 
               <button
                 type="submit"
+                (mousedown)="$event.preventDefault()"
                 [disabled]="!store.canSend() || sending() || !!store.pendingSend() || !composer().trim()">
                 {{ sending() ? ('webMsgSending' | transloco) : ('webMsgSend' | transloco) }}
               </button>

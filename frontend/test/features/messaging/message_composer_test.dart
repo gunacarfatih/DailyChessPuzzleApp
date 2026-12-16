@@ -10,6 +10,7 @@ Future<void> mountComposer(
   WidgetTester tester, {
   required Future<bool> Function(String) onSend,
   bool enabled = true,
+  bool sendEnabled = true,
   ValueChanged<bool>? onTypingChanged,
 }) async {
   await tester.pumpWidget(
@@ -20,6 +21,7 @@ Future<void> mountComposer(
       home: Scaffold(
         body: MessageComposer(
           enabled: enabled,
+          sendEnabled: sendEnabled,
           onSend: onSend,
           onTypingChanged: onTypingChanged,
         ),
@@ -129,6 +131,26 @@ void main() {
     expect(calls, 1);
     expect(tester.widget<TextField>(input).controller!.text, isEmpty);
     expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    expect(tester.widget<IconButton>(sendButton).onPressed, isNull);
+  });
+
+  testWidgets('parent send lock preserves keyboard and next draft', (
+    tester,
+  ) async {
+    final response = Completer<bool>();
+    await mountComposer(tester, onSend: (_) => response.future);
+    await tester.enterText(input, 'first');
+    await tester.pump();
+    await tester.tap(sendButton);
+    await tester.pump();
+    final node = tester.widget<TextField>(input).focusNode!;
+    expect(tester.testTextInput.isVisible, isTrue);
+    response.complete(true);
+    tester.testTextInput.enterText('second');
+    await mountComposer(tester, onSend: (_) async => false, sendEnabled: false);
+    expect(node.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(tester.widget<TextField>(input).controller!.text, 'second');
     expect(tester.widget<IconButton>(sendButton).onPressed, isNull);
   });
 

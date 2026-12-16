@@ -87,6 +87,54 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
     await provider.start(_durationSeconds);
   }
 
+  bool _leaving = false;
+
+  Future<void> _confirmLeave(RushProvider provider) async {
+    if (_leaving || !provider.isActive) return;
+    _leaving = true;
+    final id = provider.session!.sessionId;
+    final navigator = Navigator.of(context);
+    try {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(_l10n.rushLeaveTitle),
+          content: Text(_l10n.rushLeaveBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(_l10n.rushLeaveContinue),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(_l10n.rushLeaveConfirm),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          !_authIsCurrent ||
+          leave != true ||
+          provider.session?.sessionId != id) {
+        return;
+      }
+      if (provider.isActive && !await provider.abandon()) {
+        if (mounted && _authIsCurrent) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(_l10n.rushLeaveFailed)));
+        }
+        return;
+      }
+      if (mounted &&
+          _authIsCurrent &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        navigator.pop();
+      }
+    } finally {
+      _leaving = false;
+    }
+  }
+
   void _checkExpiry(RushProvider provider) {
     if (!provider.isActive ||
         provider.remainingSeconds > 0 ||
@@ -114,34 +162,40 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
 
     _checkExpiry(provider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_l10n.rushTitle),
-        actions: [
-          if (!provider.isActive && !provider.isBusy)
-            IconButton(
-              tooltip: _l10n.rushDashboard,
-              icon: const Icon(Icons.leaderboard_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RushDashboardPage(),
+    return PopScope(
+      canPop: !provider.isActive && !provider.isBusy && !provider.isRestoring,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave(provider);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_l10n.rushTitle),
+          actions: [
+            if (!provider.isActive && !provider.isBusy)
+              IconButton(
+                tooltip: _l10n.rushDashboard,
+                icon: const Icon(Icons.leaderboard_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RushDashboardPage(),
+                  ),
                 ),
               ),
-            ),
-          if (provider.isActive)
-            IconButton(
-              tooltip: _l10n.refresh,
-              onPressed: provider.isBusy ? null : () => provider.refresh(),
-              icon: const Icon(Icons.refresh),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: provider.isCompleted
-            ? _buildResult(provider)
-            : provider.session == null
-            ? _buildStart(provider)
-            : _buildGame(provider),
+            if (provider.isActive)
+              IconButton(
+                tooltip: _l10n.refresh,
+                onPressed: provider.isBusy ? null : () => provider.refresh(),
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
+        ),
+        body: SafeArea(
+          child: provider.isCompleted
+              ? _buildResult(provider)
+              : provider.session == null
+              ? _buildStart(provider)
+              : _buildGame(provider),
+        ),
       ),
     );
   }
@@ -413,6 +467,7 @@ class _RushViewState extends State<_RushView> with WidgetsBindingObserver {
                         enabled: provider.canMove,
                         onMove: provider.submitMove,
                         moveCorrect: session.isCorrect,
+                        puzzleSolved: session.puzzleSolved,
                         feedbackVersion: session.version,
                         correctLabel: _l10n.correctMove,
                         wrongLabel: _l10n.wrongMove,

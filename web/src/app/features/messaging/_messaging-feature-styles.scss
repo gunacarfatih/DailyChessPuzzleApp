@@ -160,25 +160,29 @@
 }
 
 .w16-message-menu {
-  align-self: flex-end;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 38px;
+  height: 36px;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+}
 
-  > summary {
-    width: 28px;
-    height: 24px;
-    font-size: 17px;
-    opacity: .75;
-  }
-
-  &:hover > summary,
-  &[open] > summary,
-  &:focus-within > summary {
-    opacity: 1;
-  }
-
-  .w16-menu-content {
-    top: auto;
-    bottom: calc(100% + 4px);
-  }
+.message-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  min-width: min(170px, 90vw);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  &:not(:popover-open) { display: none; }
 }
 
 .message-history {

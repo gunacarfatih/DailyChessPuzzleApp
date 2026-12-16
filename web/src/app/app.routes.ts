@@ -45,6 +45,10 @@ export const routes: Routes = [
       },
       {
         path: 'rush',
+        canDeactivate: [
+          (page: import('./features/rush/rush-dashboard/rush-dashboard').RushDashboard) =>
+            page.canLeave(),
+        ],
         loadComponent: () =>
           import('./features/rush/rush-dashboard/rush-dashboard')
             .then(m => m.RushDashboard),
