@@ -6,7 +6,7 @@
 
 .messaging-page {
   width: calc(100% - 32px);
-  margin: 16px auto 16px;
+  margin: 16px auto;
   color: var(--text-primary);
 }
 
@@ -349,22 +349,6 @@
   }
 }
 
-.pending-send {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
-  background: color-mix(in srgb, #d4a84f 12%, transparent);
-
-  button {
-    border: 0;
-    background: transparent;
-    color: #d4a84f;
-    font-weight: 700;
-    cursor: pointer;
-  }
-}
-
 .chat-placeholder,
 .empty-state {
   display: grid;
@@ -448,7 +432,6 @@
     font-size: 1.3rem;
     cursor: pointer;
   }
-
 
 }
 

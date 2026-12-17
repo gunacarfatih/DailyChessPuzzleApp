@@ -126,7 +126,7 @@ export class MessagingDashboard {
         active !== input &&
         active !== input.ownerDocument.body &&
         !active.closest('.message-composer') &&
-        !active.closest('.pending-send')
+        !active.closest('.optimistic-message')
       ) {
         return;
       }
