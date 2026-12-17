@@ -71,6 +71,44 @@
           [disabled]="!inputEnabled()"
           (moveRequested)="submitMove($event)"
         />
+
+        @if (finished() && !working()) {
+          <div class="rush-result-overlay">
+            <section
+              class="result rush-result-card"
+              aria-labelledby="rush-result-title"
+            >
+              <h2 id="rush-result-title" aria-live="polite">
+                {{ 'webRushCompleted' | transloco }}
+              </h2>
+
+              <strong class="result-score">
+                {{ store.score() }}
+              </strong>
+
+              <p class="rush-result-label">
+                {{ 'webGameSolvedPuzzles' | transloco }}
+              </p>
+
+              <p class="rush-result-wrong">
+                {{ 'webGameWrongCount' | transloco: { count: store.wrongMoves() } }}
+              </p>
+
+              <button
+                type="button"
+                class="primary rush-result-replay"
+                [disabled]="working() || store.busy() || !!store.pending() || restoringSession() || recoveryRequired()"
+                (click)="startGame()"
+              >
+                @if (store.busy()) {
+                  {{ 'webGameWorking' | transloco }}
+                } @else {
+                  {{ 'webRushPlayAgain' | transloco }}
+                }
+              </button>
+            </section>
+          </div>
+        }
       </div>
 
       <div
@@ -133,16 +171,8 @@
         </div>
       }
 
-      @if (finished()) {
-        <div class="result">
-          <h2>{{ 'webRushCompleted' | transloco }}</h2>
-          <strong class="result-score">{{ store.score() }}</strong>
-          <p>{{ 'webGameSolvedPuzzles' | transloco }}</p>
-          <p>{{ 'webGameWrongCount' | transloco: { count: store.wrongMoves() } }}</p>
-        </div>
-      }
 
-      @if (!active()) {
+      @if (!active() && !finished()) {
         <button
           type="button"
           class="primary"
@@ -151,8 +181,6 @@
         >
           @if (working() || store.busy()) {
             {{ 'webGameWorking' | transloco }}
-          } @else if (finished()) {
-            {{ 'webRushPlayAgain' | transloco }}
           } @else {
             {{ 'webRushStart' | transloco }}
           }

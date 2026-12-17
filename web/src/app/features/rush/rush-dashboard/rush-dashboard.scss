@@ -453,3 +453,80 @@ dialog {
   &::backdrop { background: #0008; }
   button { padding: .65rem; margin: .25rem; border-radius: .5rem; cursor: pointer; }
 }
+
+
+/* W17_1_RUSH_RESULT_OVERLAY */
+
+.board-wrapper {
+  position: relative;
+  isolation: isolate;
+}
+
+.rush-result-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: clamp(8px, 3vw, 24px);
+  overflow: auto;
+  background: rgba(0, 0, 0, .58);
+  border-radius: 8px;
+}
+
+.rush-result-card {
+  box-sizing: border-box;
+  width: min(100%, 340px);
+  max-height: 100%;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  gap: clamp(4px, 1vw, 12px);
+  padding: clamp(10px, 3vw, 26px);
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .3);
+  overflow-wrap: anywhere;
+}
+
+.rush-result-card h2,
+.rush-result-card p {
+  margin: 0;
+}
+
+.rush-result-card h2 {
+  font-size: clamp(1rem, 3vw, 1.4rem);
+}
+
+.rush-result-card .result-score {
+  color: var(--primary);
+  font-size: clamp(2rem, 8vw, 4rem);
+  line-height: 1;
+  font-weight: 800;
+}
+
+.rush-result-label,
+.rush-result-wrong {
+  font-size: clamp(.75rem, 2.5vw, .95rem);
+}
+
+.rush-result-wrong {
+  color: var(--error);
+}
+
+.rush-result-replay {
+  margin-top: 4px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 380px) {
+  .rush-result-card {
+    padding: 10px;
+    gap: 5px;
+  }
+}
+
+/* W17_1_RUSH_RESULT_OVERLAY_END */

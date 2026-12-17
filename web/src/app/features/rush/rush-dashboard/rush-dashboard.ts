@@ -662,6 +662,11 @@ export class RushDashboard {
   ): void {
     const fen = this.resolveFen(session);
 
+    // Preserve the last displayed board when Rush finishes.
+    if (session && session.status !== 1 && !fen) {
+      return;
+    }
+
     this.displayedFen.set(fen);
 
     const puzzle = session?.puzzle;
