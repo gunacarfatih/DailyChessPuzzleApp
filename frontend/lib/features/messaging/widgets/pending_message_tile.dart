@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
-
 import '../models/pending_message.dart';
 
 class PendingMessageTile extends StatelessWidget {
@@ -20,37 +19,93 @@ class PendingMessageTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.fromLTRB(48, 4, 12, 4),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final l10n = AppLocalizations.of(context);
+
+    final localTime = message.createdAtUtc.toLocal();
+
+    final time = TimeOfDay.fromDateTime(localTime).format(context);
+
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+        ),
+        margin: const EdgeInsets.fromLTRB(48, 4, 12, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.primaryContainer,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(5),
+          ),
+          border: Border.all(color: colors.primary.withValues(alpha: 0.16)),
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(message.request.content),
-            SizedBox(height: 8),
+            Text(
+              message.content,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onPrimaryContainer,
+                fontSize: 15,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 7),
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(busy ? Icons.schedule : Icons.error_outline, size: 16),
-                SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    busy
-                        ? AppLocalizations.of(context).messagingSending
-                        : AppLocalizations.of(context).messagingPendingDelivery,
-                    style: Theme.of(context).textTheme.labelSmall,
+                Text(
+                  time,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    color: colors.onPrimaryContainer.withValues(alpha: 0.75),
                   ),
                 ),
-                IconButton(
-                  tooltip: AppLocalizations.of(context).messagingRetry,
-                  onPressed: busy ? null : onRetry,
-                  icon: Icon(Icons.refresh),
-                ),
-                IconButton(
-                  tooltip: AppLocalizations.of(context).messagingDiscard,
-                  onPressed: busy ? null : onDiscard,
-                  icon: Icon(Icons.close),
-                ),
+                const SizedBox(width: 4),
+                if (busy)
+                  Tooltip(
+                    message: l10n.messagingSending,
+                    child: Icon(
+                      Icons.schedule,
+                      size: 15,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  )
+                else
+                  PopupMenuButton<String>(
+                    tooltip: l10n.messagingPendingDelivery,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon: Icon(
+                      Icons.error_outline,
+                      size: 17,
+                      color: colors.error,
+                    ),
+                    onSelected: (value) {
+                      if (value == 'retry') {
+                        onRetry();
+                      } else if (value == 'discard') {
+                        onDiscard();
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: 'retry',
+                        child: Text(l10n.messagingRetry),
+                      ),
+                      PopupMenuItem(
+                        value: 'discard',
+                        child: Text(l10n.messagingDiscard),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ],

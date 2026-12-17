@@ -13,7 +13,7 @@ public static class MessagingRateLimitExtensions
         {
             AddPolicy(options, "messaging-read", 180, 60);
             AddPolicy(options, "messaging-write", 30, 60);
-            AddPolicy(options, "messaging-send", 30, 60);
+            AddPolicy(options, "messaging-send", 60, 60);
             AddPolicy(options, "messaging-receipt", 120, 60);
             AddPolicy(options, "messaging-typing", 120, 60);
             AddPolicy(options, "messaging-report", 5, 3600);

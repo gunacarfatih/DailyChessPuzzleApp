@@ -4,7 +4,7 @@
                       "MaximumMessageLength":  1000,
                       "EditWindowMinutes":  15,
                       "DeleteForEveryoneWindowMinutes":  15,
-                      "MaximumMessagesPerMinute":  30,
+                      "MaximumMessagesPerMinute":  60,
                       "MaximumHistoryPageSize":  50,
                       "MaximumPendingMessagesPerRequest":  1,
                       "TypingIndicatorTtlSeconds":  5,

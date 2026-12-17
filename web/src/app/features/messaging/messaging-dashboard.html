@@ -590,7 +590,51 @@
 
             }
 
-            @if (messages().length === 0) {
+            @for (
+              pending of store.pendingMessages();
+              track pending.request.clientMessageId
+            ) {
+              <article class="optimistic-message">
+                <div class="optimistic-message-bubble">
+                  <div class="optimistic-message-content">
+                    {{ pending.request.content }}
+                  </div>
+
+                  <div class="optimistic-message-status">
+                    @if (store.queueRunning()) {
+                      <span
+                        [attr.title]="'webMsgSending' | transloco"
+                        [attr.aria-label]="'webMsgSending' | transloco">
+                        ◷
+                      </span>
+                    } @else if (
+                      store.pendingSend()?.request?.clientMessageId
+                        === pending.request.clientMessageId
+                    ) {
+                      <button
+                        type="button"
+                        class="optimistic-message-retry"
+                        (click)="retryMessage()"
+                        [disabled]="!store.canRetrySend()"
+                        [attr.title]="'webMsgRetrySend' | transloco"
+                        [attr.aria-label]="'webMsgRetrySend' | transloco">
+                        !
+                      </button>
+                    } @else {
+                      <span
+                        [attr.title]="'webMsgSending' | transloco">
+                        ◷
+                      </span>
+                    }
+                  </div>
+                </div>
+              </article>
+            }
+
+            @if (
+              messages().length === 0
+              && store.pendingMessages().length === 0
+            ) {
               <div class="empty-state">
                 <h3>{{ 'webMsgConversationStarted' | transloco }}</h3>
                 <p>{{ 'webMsgFirstMessage' | transloco }}</p>
@@ -605,18 +649,7 @@
             }
           </div>
 
-          @if (store.pendingSend()) {
-            <div class="pending-send">
-              <span>{{ 'webMsgSendFailed' | transloco }}</span>
 
-              <button
-                type="button"
-                (click)="retryMessage()"
-                [disabled]="!store.canRetrySend()">
-                {{ 'webMsgRetrySend' | transloco }}
-              </button>
-            </div>
-          }
 
           <form
             class="message-composer"
@@ -640,8 +673,8 @@
               <button
                 type="submit"
                 (mousedown)="$event.preventDefault()"
-                [disabled]="!store.canSend() || sending() || !!store.pendingSend() || !composer().trim()">
-                {{ sending() ? ('webMsgSending' | transloco) : ('webMsgSend' | transloco) }}
+                [disabled]="!store.canSend() || sending() || !composer().trim()">
+                {{ 'webMsgSend' | transloco }}
               </button>
             </div>
 

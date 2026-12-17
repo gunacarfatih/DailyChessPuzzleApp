@@ -135,6 +135,8 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     _typingStopTimer?.cancel();
 
     if (!isTyping) {
+      if (_lastTypingSentAt == null) return;
+
       _lastTypingSentAt = null;
       unawaited(_provider.updateTyping(false));
       return;
@@ -466,7 +468,16 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final provider = context.watch<MessagingProvider>();
     final messages = provider.messages.reversed.toList();
-    final pending = provider.activePendingMessages.reversed.toList();
+    final confirmedClientIds = messages
+        .where((message) => message.isMine)
+        .map((message) => message.clientMessageId)
+        .toSet();
+
+    final pending = provider.activePendingMessages
+        .where((item) => !confirmedClientIds.contains(item.clientMessageId))
+        .toList()
+        .reversed
+        .toList();
 
     final loading = provider.isLoading(MessagingSection.history);
     final failed = provider.errorFor(MessagingSection.history) != null;
@@ -515,9 +526,11 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
           ? Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                if (provider.isLoading(MessagingSection.conversation))
+                if (provider.conversation == null &&
+                    provider.isLoading(MessagingSection.conversation))
                   LinearProgressIndicator(),
-                if (provider.errorFor(MessagingSection.conversation) != null)
+                if (provider.conversation == null &&
+                    provider.errorFor(MessagingSection.conversation) != null)
                   TextButton(
                     onPressed: provider.loadConversation,
                     child: Text(
@@ -546,7 +559,9 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
                           PendingMessageTile(
                             key: ValueKey(item.clientMessageId),
                             message: item,
-                            busy: provider.isMutating,
+                            busy: provider.isPendingMessageSending(
+                              item.clientMessageId,
+                            ),
                             onRetry: () async {
                               _feedback(
                                 await provider.retryPendingMessage(

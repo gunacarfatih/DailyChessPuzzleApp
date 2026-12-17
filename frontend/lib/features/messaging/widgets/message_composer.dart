@@ -130,12 +130,7 @@ class _MessageComposerState extends State<MessageComposer> {
                 ),
                 tooltip: AppLocalizations.of(context).messagingSend,
                 onPressed: _canSend ? _send : null,
-                icon: _sending
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(Icons.send_rounded),
+                icon: const Icon(Icons.send_rounded),
               ),
             ),
           ],

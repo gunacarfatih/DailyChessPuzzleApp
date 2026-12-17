@@ -158,7 +158,6 @@ export class MessagingRealtime {
         this.work.unread = true;
 
         if (active) {
-          this.work.conversation = true;
           this.work.messages = true;
         }
         break;
@@ -276,6 +275,7 @@ export class MessagingRealtime {
 
     if (
       this.store.busy() ||
+      this.store.queueRunning() ||
       this.store.loadingHistory() ||
       this.store.synchronizing()
     ) {
@@ -420,7 +420,11 @@ export class MessagingRealtime {
       }
 
       if (this.usable() && this.hasWork()) {
-        this.schedule(this.retryDelay);
+        this.schedule(
+          Object.values(retry).some(Boolean)
+            ? this.retryDelay
+            : 250,
+        );
       }
     }
   }

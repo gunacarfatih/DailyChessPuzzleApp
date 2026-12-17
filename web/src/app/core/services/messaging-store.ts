@@ -17,6 +17,8 @@ import {
   EMPTY,
 } from 'rxjs';
 
+import { AuthSessionStore } from './auth-session-store';
+import { MessagingOutbox } from './messaging-outbox';
 import { MessagingApi } from './messaging-api';
 import { FeatureStoreScope } from './feature-store-scope';
 import { FeatureResource } from './feature-resource';
@@ -52,6 +54,7 @@ interface MessagingPage<T> {
 interface PendingSend {
   readonly conversationId: string;
   readonly request: SendMessageRequest;
+  readonly createdAtUtc?: string;
 }
 
 interface ConversationState {
@@ -66,14 +69,24 @@ interface ConversationState {
   readonly hasMoreHistory: boolean;
   readonly historyLoaded: boolean;
   readonly pendingSend: PendingSend | null;
+  readonly queuedSends: readonly PendingSend[];
 }
 
 @Injectable({ providedIn: 'root' })
 export class MessagingStore {
   private readonly api = inject(MessagingApi);
+  private readonly auth = inject(AuthSessionStore);
+  private readonly outbox = new MessagingOutbox();
+  private readonly outboxReady = signal(false);
+  private readonly enqueueBusy = signal(false);
   private readonly scope = new FeatureStoreScope();
 
   private conversationEpoch = 0;
+
+  private sendQueueRunning = false;
+  private sendQueueVersion = 0;
+
+  readonly queueRunning = signal(false);
 
   private historyRefreshRunning = false;
   private messageReadEpoch = 0;
@@ -108,7 +121,12 @@ export class MessagingStore {
   }
 
   private invalidateConversationContext(): void {
+    this.outboxReady.set(false);
+    this.enqueueBusy.set(false);
     this.conversationEpoch++;
+    this.sendQueueVersion++;
+    this.sendQueueRunning = false;
+    this.queueRunning.set(false);
     this.messageReadEpoch++;
 
     // Preserve queue ordering while previous requests settle.
@@ -217,6 +235,23 @@ export class MessagingStore {
     this.state().pendingSend,
   );
 
+  readonly pendingMessages = computed(() => {
+    const state = this.state();
+
+    const confirmed = new Set(
+      state.messages
+        .filter(message => message.isMine)
+        .map(message => message.clientMessageId),
+    );
+
+    return [
+      ...(state.pendingSend ? [state.pendingSend] : []),
+      ...state.queuedSends,
+    ].filter(
+      item => !confirmed.has(item.request.clientMessageId),
+    );
+  });
+
   readonly busy = this.action.busy;
   readonly error = this.action.error;
 
@@ -232,6 +267,9 @@ export class MessagingStore {
 
   readonly canRetrySend = computed(() =>
     !this.busy()
+      && !this.queueRunning()
+      && this.outboxReady()
+      && !this.enqueueBusy()
       && this.pendingSend() !== null,
   );
 
@@ -248,7 +286,16 @@ export class MessagingStore {
   );
 
   readonly canSend = computed(() =>
-    this.canCompose() && !this.busy() && !this.pendingSend(),
+    this.canCompose()
+    && this.outboxReady()
+    && !this.enqueueBusy()
+    && (!this.busy() || this.queueRunning())
+    && this.pendingMessages().length < 100
+    && (!this.pendingSend() || this.queueRunning())
+    && (
+      !this.pendingSend()
+      || this.conversation.data()?.requiresMessageRequest !== true
+    ),
   );
 
   readonly canCompose = computed(() => {
@@ -484,6 +531,7 @@ export class MessagingStore {
       !this.scope.authenticated()
       || this.busy()
       || this.pendingSend()
+      || this.enqueueBusy()
     ) {
       return null;
     }
@@ -512,6 +560,7 @@ export class MessagingStore {
       || !isGuid(conversationId)
       || this.busy()
       || this.pendingSend()
+      || this.enqueueBusy()
     ) {
       return null;
     }
@@ -534,6 +583,21 @@ export class MessagingStore {
     }
 
     await this.loadHistory();
+    const owner = this.auth.userId();
+    if (owner === null || !this.isConversationContextCurrent(context)) return null;
+    try {
+      const pending = await this.outbox.load(owner, conversationId);
+      if (!this.isConversationContextCurrent(context)) return null;
+      this.internalState.update(state => ({
+        ...state,
+        pendingSend: pending[0] ?? null,
+        queuedSends: pending.slice(1),
+      }));
+      this.outboxReady.set(true);
+    } catch {
+      // Fail closed: do not accept messages that cannot be persisted.
+      return null;
+    }
 
     return this.isConversationContextCurrent(context)
       ? result
@@ -759,7 +823,7 @@ export class MessagingStore {
     return result;
   }
 
-  sendMessage(content: string) {
+  async sendMessage(content: string): Promise<boolean> {
     this.prepare();
 
     const id = this.activeConversationId();
@@ -771,7 +835,7 @@ export class MessagingStore {
       || !text
       || text.length > 1000
     ) {
-      return Promise.resolve(null);
+      return Promise.resolve(false);
     }
 
     const pending: PendingSend = {
@@ -780,31 +844,117 @@ export class MessagingStore {
         clientMessageId: createOperationId(),
         content: text,
       },
+      createdAtUtc: new Date().toISOString(),
     };
+
+    const owner = this.auth.userId();
+    const context = this.captureConversationContext();
+    if (owner === null) return false;
+    this.enqueueBusy.set(true);
+    try {
+      await this.outbox.add(owner, pending);
+    } catch {
+      return false;
+    } finally {
+      if (this.isConversationContextCurrent(context)) this.enqueueBusy.set(false);
+    }
+    if (!this.isConversationContextCurrent(context)) return false;
+    const wasEmpty = this.pendingSend() === null;
 
     this.internalState.update(state => ({
       ...state,
-      pendingSend: pending,
+      pendingSend: state.pendingSend ?? pending,
+      queuedSends: state.pendingSend
+        ? [...state.queuedSends, pending]
+        : state.queuedSends,
     }));
 
-    return this.executeSend(pending);
-  }
-
-  retryPendingSend() {
-    this.prepare();
-
-    const pending = this.pendingSend();
-
-    if (
-      !pending
-      || this.busy()
-      || pending.conversationId
-        !== this.activeConversationId()
-    ) {
-      return Promise.resolve(null);
+    if (wasEmpty) {
+      void this.drainSendQueue();
     }
 
-    return this.executeSend(pending);
+    return Promise.resolve(true);
+  }
+
+  async retryPendingSend(): Promise<boolean> {
+    this.prepare();
+
+    if (
+      !this.pendingSend()
+      || this.busy()
+      || this.sendQueueRunning
+      || this.enqueueBusy()
+      || !this.outboxReady()
+    ) {
+      return false;
+    }
+
+    return this.drainSendQueue();
+  }
+
+  private async drainSendQueue(): Promise<boolean> {
+    if (this.sendQueueRunning || this.busy()) {
+      return false;
+    }
+
+    const context = this.captureConversationContext();
+    const owner = this.auth.userId();
+    if (owner === null) return false;
+    const version = ++this.sendQueueVersion;
+
+    this.sendQueueRunning = true;
+    this.queueRunning.set(true);
+
+    let succeeded = false;
+
+    try {
+      while (
+        version === this.sendQueueVersion
+        && this.isConversationContextCurrent(context)
+      ) {
+        const pending = this.pendingSend();
+
+        if (!pending) break;
+
+        const result = await this.executeSend(pending);
+
+        if (
+          version !== this.sendQueueVersion
+          || !this.isConversationContextCurrent(context)
+        ) {
+          return false;
+        }
+
+        if (!result) {
+          return false;
+        }
+        try {
+          await this.outbox.remove(owner, pending);
+        } catch {
+          // The server acknowledged the message. Replaying its ID is safe.
+          if (this.isConversationContextCurrent(context)) this.outboxReady.set(false);
+          return false;
+        }
+        succeeded = true;
+      }
+
+      return succeeded;
+    } finally {
+      if (version === this.sendQueueVersion) {
+        this.sendQueueRunning = false;
+        this.queueRunning.set(false);
+
+        if (
+          succeeded
+          && this.isConversationContextCurrent(context)
+        ) {
+          void this.loadConversation();
+          void this.loadConversations();
+          void this.loadUnread();
+          void this.loadReceipts();
+        }
+      }
+    }
   }
 
   editMessage(messageId: string, content: string) {
@@ -954,7 +1104,7 @@ export class MessagingStore {
   clearConversation() {
     const id = this.activeConversationId();
 
-    if (!id || this.pendingSend()) {
+    if (!id || this.pendingSend() || this.enqueueBusy()) {
       return Promise.resolve(null);
     }
 
@@ -1195,7 +1345,7 @@ export class MessagingStore {
   }
 
   closeConversation(): boolean {
-    if (this.busy() || this.pendingSend()) {
+    if (this.busy() || this.pendingSend() || this.enqueueBusy()) {
       return false;
     }
 
@@ -1255,12 +1405,9 @@ export class MessagingStore {
 
         this.internalState.update(state => ({
           ...state,
-          pendingSend: null,
+          pendingSend: state.queuedSends[0] ?? null,
+          queuedSends: state.queuedSends.slice(1),
         }));
-
-        void this.loadConversation();
-        void this.loadConversations();
-        void this.loadUnread();
       },
     );
   }
@@ -1524,6 +1671,7 @@ export class MessagingStore {
       hasMoreHistory: true,
       historyLoaded: false,
       pendingSend: null,
+      queuedSends: [],
     };
   }
 }

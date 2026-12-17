@@ -571,3 +571,53 @@ button {
     pointer-events: none;
   }
 }
+
+/* Optimistic outgoing messages */
+
+.optimistic-message {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  padding: 3px 0;
+}
+
+.optimistic-message-bubble {
+  max-width: 78%;
+  min-width: 44px;
+  padding: 10px 14px;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 20px 20px 5px 20px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.optimistic-message-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.optimistic-message-status {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 17px;
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.optimistic-message-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 700;
+}

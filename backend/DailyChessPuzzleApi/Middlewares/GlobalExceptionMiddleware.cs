@@ -30,9 +30,53 @@ namespace DailyChessPuzzleApi.Middlewares
                 context.RequestAborted.IsCancellationRequested)
             {
                 _logger.LogInformation(
-                    "HTTP request was cancelled by the client.");
+                    "HTTP request cancelled by client. Method: {Method}, Path: {Path}, TraceId: {TraceId}",
+                    context.Request.Method,
+                    context.Request.Path,
+                    context.TraceIdentifier);
 
-                throw;
+                context.Abort();
+                return;
+            }
+            catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex)
+            {
+                if (context.RequestAborted.IsCancellationRequested)
+                {
+                    _logger.LogInformation(
+                        "Incomplete HTTP request cancelled by client. Method: {Method}, Path: {Path}, TraceId: {TraceId}",
+                        context.Request.Method,
+                        context.Request.Path,
+                        context.TraceIdentifier);
+
+                    context.Abort();
+                    return;
+                }
+
+                if (context.Response.HasStarted)
+                {
+                    throw;
+                }
+
+                _logger.LogWarning(
+                    "Invalid HTTP request. Method: {Method}, Path: {Path}, StatusCode: {StatusCode}, TraceId: {TraceId}",
+                    context.Request.Method,
+                    context.Request.Path,
+                    ex.StatusCode,
+                    context.TraceIdentifier);
+
+                var response = ResponseFactory.Failure<object>(
+                    context,
+                    "The HTTP request is invalid.",
+                    ex.StatusCode,
+                    "BAD_REQUEST");
+
+                context.Response.Clear();
+                context.Response.StatusCode = ex.StatusCode;
+                context.Response.ContentType = "application/json";
+
+                await context.Response.WriteAsJsonAsync(
+                    response,
+                    cancellationToken: context.RequestAborted);
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -137,7 +181,14 @@ namespace DailyChessPuzzleApi.Middlewares
                 return;
             }
 
-            _logger.LogInformation(exception, "Request rejected with {ErrorCode}", exception.ErrorCode);
+            _logger.LogInformation(
+                exception,
+                "Request rejected. ErrorCode: {ErrorCode}, Method: {Method}, Path: {Path}, StatusCode: {StatusCode}, TraceId: {TraceId}",
+                exception.ErrorCode,
+                context.Request.Method,
+                context.Request.Path,
+                exception.StatusCode,
+                context.TraceIdentifier);
             var response = ResponseFactory.Failure<object>(
                 context,
                 "The request could not be completed.",

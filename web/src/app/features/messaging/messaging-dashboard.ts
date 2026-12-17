@@ -739,7 +739,6 @@ export class MessagingDashboard {
       }
       if (result && this.contextCurrent(id, generation)) {
         this.feedback.set('');
-        void this.store.loadReceipts();
         this.focusComposer(id, generation);
       }
     } finally {

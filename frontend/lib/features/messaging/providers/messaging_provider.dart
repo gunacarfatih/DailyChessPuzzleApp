@@ -68,6 +68,14 @@ class MessagingProvider extends ChangeNotifier {
   bool _outboxReady = false;
   bool _mutating = false;
 
+  bool _queueRunning = false;
+  bool _enqueueRunning = false;
+
+  final _queuedMessageIds = <String>{};
+
+  bool isPendingMessageSending(String clientMessageId) =>
+      _queuedMessageIds.contains(clientMessageId);
+
   int _conversationRevision = 0;
 
   final _requests = <MessagingSection, CancelToken>{};
@@ -157,7 +165,16 @@ class MessagingProvider extends ChangeNotifier {
 
   ApiFailure? errorFor(MessagingSection section) => _errors[section];
 
-  bool get canSend => canCompose && !_mutating && activePendingMessages.isEmpty;
+  bool get canSend =>
+      canCompose &&
+      !_enqueueRunning &&
+      (!_mutating || _queueRunning) &&
+      _outbox.length < 100 &&
+      !activePendingMessages.any(
+        (item) => !_queuedMessageIds.contains(item.clientMessageId),
+      ) &&
+      (_conversation?.requiresMessageRequest != true ||
+          activePendingMessages.isEmpty);
 
   bool get canCompose {
     final current = _conversation;
@@ -290,6 +307,27 @@ class MessagingProvider extends ChangeNotifier {
       _outbox = items.toList();
       _outboxReady = true;
     });
+  }
+
+  Future<void> _outboxWriteTail = Future<void>.value();
+
+  Future<void> _updateOutbox(
+    List<PendingMessage> Function(List<PendingMessage>) update,
+  ) {
+    final operation = _outboxWriteTail.then<void>((_) async {
+      if (!_usable) {
+        throw StateError('AUTH_SESSION_CHANGED');
+      }
+
+      await _saveOutbox(update(List<PendingMessage>.of(_outbox)));
+    });
+
+    _outboxWriteTail = operation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
+
+    return operation;
   }
 
   Future<void> _saveOutbox(List<PendingMessage> items) async {
@@ -559,16 +597,78 @@ class MessagingProvider extends ChangeNotifier {
       createdAtUtc: DateTime.now().toUtc(),
     );
 
-    final success = await _mutate((token) async {
-      await _saveOutbox([..._outbox, pending]);
-      await _sendPending(pending, token);
-    });
+    _enqueueRunning = true;
+    _queuedMessageIds.add(pending.clientMessageId);
+    _notify();
 
-    if (success && _usable) {
-      await _refreshAfterMutation(id);
+    try {
+      await _updateOutbox((items) => [...items, pending]);
+
+      if (!_usable) return false;
+
+      unawaited(_drainMessageQueue());
+      return true;
+    } catch (error) {
+      _queuedMessageIds.remove(pending.clientMessageId);
+
+      if (_usable) {
+        _errors[MessagingSection.outbox] = _failure(error);
+      }
+
+      return false;
+    } finally {
+      _enqueueRunning = false;
+      _notify();
     }
+  }
 
-    return success;
+  Future<void> _drainMessageQueue() async {
+    if (!_usable || _queueRunning || _mutating) return;
+
+    _queueRunning = true;
+    _notify();
+
+    try {
+      while (_usable) {
+        PendingMessage? next;
+
+        final visitedConversations = <String>{};
+
+        for (final item in _outbox) {
+          if (!visitedConversations.add(item.conversationId)) {
+            continue;
+          }
+
+          if (_queuedMessageIds.contains(item.clientMessageId)) {
+            next = item;
+            break;
+          }
+        }
+
+        final pending = next;
+        if (pending == null) break;
+
+        final success = await _mutate((token) => _sendPending(pending, token));
+
+        _queuedMessageIds.remove(pending.clientMessageId);
+
+        if (!_usable) break;
+
+        if (!success) {
+          // Preserve failed and unsent messages in persistent storage.
+          // Stop the queue to avoid repeated failing requests.
+          _queuedMessageIds.clear();
+          _notify();
+          break;
+        }
+
+        await _refreshAfterMutation(pending.conversationId);
+        _notify();
+      }
+    } finally {
+      _queueRunning = false;
+      _notify();
+    }
   }
 
   Future<void> _sendPending(PendingMessage pending, CancelToken token) async {
@@ -589,8 +689,8 @@ class MessagingProvider extends ChangeNotifier {
 
     _mergeMessages([result.message]);
 
-    await _saveOutbox(
-      _outbox
+    await _updateOutbox(
+      (items) => items
           .where((item) => item.clientMessageId != pending.clientMessageId)
           .toList(),
     );
@@ -612,36 +712,48 @@ class MessagingProvider extends ChangeNotifier {
 
     if (selected == null) return false;
 
-    final success = await _mutate((token) => _sendPending(selected, token));
+    if (_queueRunning || _mutating || _enqueueRunning) return false;
 
-    if (success && _usable) {
-      await _refreshAfterMutation(selected.conversationId);
+    final conversationPending = _outbox
+        .where((item) => item.conversationId == selected.conversationId)
+        .toList();
+
+    if (conversationPending.isEmpty ||
+        conversationPending.first.clientMessageId != clientMessageId) {
+      return false;
     }
 
-    return success;
+    _queuedMessageIds.addAll(
+      conversationPending.map((item) => item.clientMessageId),
+    );
+    _notify();
+
+    await _drainMessageQueue();
+
+    return _usable &&
+        !_outbox.any(
+          (item) => item.clientMessageId == selected.clientMessageId,
+        );
   }
 
   Future<bool> discardPendingMessage(String clientMessageId) async {
-    if (!_outboxReady) return false;
+    if (!_outboxReady || _queueRunning || _enqueueRunning) return false;
 
     return _mutate((token) async {
-      await _saveOutbox(
-        _outbox
+      await _updateOutbox(
+        (items) => items
             .where((item) => item.clientMessageId != clientMessageId)
             .toList(),
       );
+
+      _queuedMessageIds.remove(clientMessageId);
     });
   }
 
   Future<void> _refreshAfterMutation(String id) async {
     if (!_usable) return;
 
-    await Future.wait([
-      loadConversations(),
-      loadUnread(),
-      if (_activeConversationId == id) loadConversation(),
-      if (_activeConversationId == id) syncMessages(),
-    ]);
+    _scheduleLiveRefresh();
   }
 
   // ========================================
@@ -1169,25 +1281,43 @@ class MessagingProvider extends ChangeNotifier {
   // TYPING INDICATOR
   // ========================================
 
-  Future<bool> updateTyping(bool isTyping) async {
+  Future<void> _typingUpdateTail = Future<void>.value();
+  int _typingUpdateVersion = 0;
+
+  Future<bool> updateTyping(bool isTyping) {
     final id = _activeConversationId;
     final revision = _conversationRevision;
+    final version = ++_typingUpdateVersion;
 
-    if (!_usable || id == null) return false;
+    if (!_usable || id == null) {
+      return Future<bool>.value(false);
+    }
 
-    return _load(MessagingSection.typingUpdate, (token, current) async {
-      _unwrap(
-        await _api.updateTyping(
-          conversationId: id,
-          isTyping: isTyping,
-          cancelToken: token,
-        ),
-      );
-
-      if (!current() || revision != _conversationRevision) {
-        return;
+    final operation = _typingUpdateTail.then<bool>((_) async {
+      if (!_usable ||
+          revision != _conversationRevision ||
+          id != _activeConversationId ||
+          version != _typingUpdateVersion) {
+        return false;
       }
+
+      return _load(MessagingSection.typingUpdate, (token, current) async {
+        _unwrap(
+          await _api.updateTyping(
+            conversationId: id,
+            isTyping: isTyping,
+            cancelToken: token,
+          ),
+        );
+      });
     });
+
+    _typingUpdateTail = operation.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
+
+    return operation;
   }
 
   // ========================================
@@ -1291,7 +1421,15 @@ class MessagingProvider extends ChangeNotifier {
         return;
       }
 
-      await refreshActiveConversation();
+      await Future.wait([loadConversation(), loadReceipts(), loadTyping()]);
+
+      if (!_usable ||
+          revision != _conversationRevision ||
+          id != _activeConversationId) {
+        return;
+      }
+
+      await syncMessages();
     } finally {
       _liveRefreshRunning = false;
 
@@ -1370,6 +1508,7 @@ class MessagingProvider extends ChangeNotifier {
     _requests.clear();
     _errors.clear();
     _messages.clear();
+    _queuedMessageIds.clear();
     _outbox.clear();
     _conversations.clear();
     _incoming.clear();
