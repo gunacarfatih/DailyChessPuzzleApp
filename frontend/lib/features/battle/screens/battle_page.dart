@@ -211,7 +211,9 @@ class _BattleViewState extends State<_BattleView> with WidgetsBindingObserver {
   // W16_D8_1_2_STABLE_MATCH
   Widget _activeMatchLayout(BattleProvider provider) {
     final theme = Theme.of(context);
-    final needsRecovery = provider.hasPendingAction || provider.recoveryBlocked;
+    final needsRecovery =
+        !provider.isBusy &&
+        (provider.hasPendingAction || provider.recoveryBlocked);
 
     return Center(
       child: ConstrainedBox(

@@ -527,6 +527,8 @@ class _BattleBoard extends StatelessWidget {
           aspectRatio: 1,
           child: GamePuzzleBoard(
             key: ValueKey(state.matchId),
+            enhancedFeedback: true,
+            puzzleIdentity: boardKey,
             feedbackVersion: state.move?.player.actionVersion,
             moveCorrect: state.move?.isCorrect,
             puzzleSolved: state.move?.puzzleSolved ?? false,

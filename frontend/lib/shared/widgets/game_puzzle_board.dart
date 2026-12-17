@@ -15,6 +15,7 @@ class GamePuzzleBoard extends StatefulWidget {
     required this.onMove,
     this.hintMove,
     this.enhancedFeedback = false,
+    this.puzzleIdentity,
     this.moveCorrect,
     this.puzzleSolved = false,
     this.keepSolved = false,
@@ -25,6 +26,7 @@ class GamePuzzleBoard extends StatefulWidget {
 
   final String? hintMove;
   final bool enhancedFeedback;
+  final String? puzzleIdentity;
   final bool? moveCorrect;
   final bool puzzleSolved;
   final bool keepSolved;
@@ -76,9 +78,20 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
   void didUpdateWidget(covariant GamePuzzleBoard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.feedbackVersion != oldWidget.feedbackVersion ||
-        widget.puzzleSolved != oldWidget.puzzleSolved ||
-        widget.moveCorrect != oldWidget.moveCorrect) {
+    // Battle feedback belongs to the submitted board, not the next puzzle.
+    final controlled = widget.puzzleIdentity != null;
+    if (controlled && _submitting) return;
+    if (controlled && widget.puzzleIdentity != oldWidget.puzzleIdentity) {
+      _feedbackTimer?.cancel();
+      _moveFeedback = null;
+      _syncPosition();
+      return;
+    }
+
+    if (!controlled &&
+        (widget.feedbackVersion != oldWidget.feedbackVersion ||
+            widget.puzzleSolved != oldWidget.puzzleSolved ||
+            widget.moveCorrect != oldWidget.moveCorrect)) {
       _updateFeedback();
     }
 
@@ -179,6 +192,8 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
     }
 
     final submittedVersion = widget.feedbackVersion;
+    final submittedIdentity = widget.puzzleIdentity;
+    var showWrong = false;
     final submittedFen = widget.fen;
     final submittedHistoryLength = widget.playedMoves.length;
     final arrival = widget.enhancedFeedback
@@ -205,7 +220,7 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
         resetPremove: true,
       );
 
-      await widget.onMove(move.uci);
+      final accepted = await widget.onMove(move.uci);
       await arrival;
 
       if (!mounted) return;
@@ -217,9 +232,21 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
 
         final responseReceived = widget.feedbackVersion != submittedVersion;
 
+        if (submittedIdentity != null && accepted && responseReceived) {
+          if (widget.puzzleSolved && widget.moveCorrect == true) {
+            setState(() => _moveFeedback = true);
+            await Future<void>.delayed(const Duration(milliseconds: 350));
+            if (!mounted) return;
+          } else if (widget.moveCorrect == false &&
+              widget.puzzleIdentity == submittedIdentity) {
+            showWrong = true;
+          }
+        }
+
         final hasOpponentReply =
             responseReceived &&
             widget.moveCorrect == true &&
+            widget.puzzleIdentity == submittedIdentity &&
             widget.fen == submittedFen &&
             widget.playedMoves.length >= submittedHistoryLength + 2;
 
@@ -234,6 +261,13 @@ class _GamePuzzleBoardState extends State<GamePuzzleBoard> {
         setState(() {
           _submitting = false;
           _syncPosition();
+          if (submittedIdentity != null) {
+            _feedbackTimer?.cancel();
+            _moveFeedback = null;
+            if (showWrong && widget.puzzleIdentity == submittedIdentity) {
+              _updateFeedback();
+            }
+          }
         });
       }
     }
