@@ -38,4 +38,14 @@ public static class EndpointExtensions
 
         return app;
     }
+
+    public static WebApplication MapAllApplicationEndpoints(
+        this WebApplication app)
+    {
+        app.MapApplicationEndpoints();
+        app.MapSocialEndpoints();
+        app.MapBattleEndpoints();
+
+        return app;
+    }
 }
