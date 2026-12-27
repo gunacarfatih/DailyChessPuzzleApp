@@ -8,6 +8,7 @@ import 'core/theme/app_theme.dart';
 import 'core/constants/api_constants.dart';
 import 'core/services/leaderboard_signalr_service.dart';
 import 'features/splash/screens/splash_page.dart';
+import 'features/practice/screens/offline_practice_page.dart';
 
 import 'l10n/generated/app_localizations.dart';
 
@@ -136,8 +137,35 @@ class _DailyChessPuzzleAppState extends State<DailyChessPuzzleApp> {
 
               localeListResolutionCallback: LocaleProvider.resolveLocale,
 
-              home: SplashPage(
-                signalRServiceFactory: widget.signalRServiceFactory,
+              routes: {
+                if (!kIsWeb)
+                  '/offline-practice': (_) => const OfflinePracticePage(),
+              },
+              home: Builder(
+                builder: (context) => Stack(
+                  children: [
+                    SplashPage(
+                      signalRServiceFactory: widget.signalRServiceFactory,
+                    ),
+                    if (!kIsWeb)
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        child: SafeArea(
+                          child: Center(
+                            child: TextButton.icon(
+                              onPressed: () =>
+                                  Navigator.of(context)
+                                      .pushNamed('/offline-practice'),
+                              icon: const Icon(Icons.cloud_off),
+                              label: Text(offlineLabel(context)),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           );

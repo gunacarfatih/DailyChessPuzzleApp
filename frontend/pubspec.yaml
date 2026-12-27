@@ -10,6 +10,7 @@ environment:
   sdk: ^3.13.7
 
 dependencies:
+  crypto: ^3.0.6
   flutter:
     sdk: flutter
 
@@ -29,6 +30,10 @@ dependencies:
   signalr_netcore: ^1.4.4
   provider: ^6.1.5+1
   flutter_svg: ^2.5.1
+  sqflite: ^2.4.8
+  path: ^1.9.1
+  sqflite_common_ffi: ^2.4.8
+  path_provider: ^2.1.7
 
 dev_dependencies:
   flutter_test:

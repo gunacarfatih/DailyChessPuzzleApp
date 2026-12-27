@@ -12,6 +12,9 @@ import '../models/practice_start_request.dart';
 import '../providers/practice_provider.dart';
 import '../widgets/practice_theme_picker.dart';
 import 'practice_dashboard_page.dart';
+import 'offline_practice_page.dart';
+
+import 'package:flutter/foundation.dart';
 
 class PracticePage extends StatelessWidget {
   const PracticePage({super.key, required this.clientId});
@@ -128,6 +131,19 @@ class _PracticeViewState extends State<_PracticeView>
       appBar: AppBar(
         title: Text(_l10n.practiceTitle),
         actions: [
+          if (!kIsWeb &&
+              !provider.isActive &&
+              !provider.isBusy &&
+              !provider.isRestoring)
+            IconButton(
+              tooltip: offlineLabel(context),
+              icon: const Icon(Icons.cloud_off),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const OfflinePracticePage(),
+                ),
+              ),
+            ),
           if (context.watch<AuthProvider>().isLoggedIn &&
               !provider.isActive &&
               !provider.isBusy &&
