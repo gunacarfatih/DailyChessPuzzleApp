@@ -149,10 +149,9 @@ class OfflinePracticeRepository {
       ..sort());
   }
 
-  Future<OfflinePracticePuzzle?> selectPuzzle({
+  Future<List<int>> candidatePuzzleIds({
     PracticeDifficulty? difficulty,
     List<String> themes = const [],
-    Set<int> excludedIds = const {},
     String? packId,
   }) async {
     final (min, max) = switch (difficulty) {
@@ -164,20 +163,64 @@ class OfflinePracticeRepository {
       PracticeDifficulty.expert => (2400, 2799),
       PracticeDifficulty.master => (2800, 3200),
     };
+
     final db = await local.database;
+
     final rows = await db.query(
       'offline_puzzles',
+      columns: ['puzzle_id', if (themes.isNotEmpty) 'themes'],
       where: packId == null ? 'rating BETWEEN ? AND ?' : 'rating BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM offline_pack_puzzles m WHERE m.puzzle_id = offline_puzzles.puzzle_id AND m.pack_id = ?)',
       whereArgs: [min, max, ?packId],
       orderBy: 'RANDOM()',
     );
-    for (final row in rows) {
-      final puzzle = OfflinePracticePuzzle.fromRow(row);
-      if (!excludedIds.contains(puzzle.puzzleId) &&
-          themes.every(puzzle.themes.contains)) {
-        return puzzle;
-      }
+
+    return rows
+        .where((row) {
+          if (themes.isEmpty) return true;
+
+          final puzzleThemes = List<String>.from(
+            jsonDecode(row['themes'] as String) as List,
+          );
+
+          return themes.every(puzzleThemes.contains);
+        })
+        .map((row) => row['puzzle_id'] as int)
+        .toList(growable: false);
+  }
+
+  Future<OfflinePracticePuzzle?> loadPuzzle(int puzzleId) async {
+    final db = await local.database;
+
+    final rows = await db.query(
+      'offline_puzzles',
+      where: 'puzzle_id = ?',
+      whereArgs: [puzzleId],
+      limit: 1,
+    );
+
+    return rows.isEmpty ? null : OfflinePracticePuzzle.fromRow(rows.single);
+  }
+
+  Future<OfflinePracticePuzzle?> selectPuzzle({
+    PracticeDifficulty? difficulty,
+    List<String> themes = const [],
+    Set<int> excludedIds = const {},
+    String? packId,
+  }) async {
+    final ids = await candidatePuzzleIds(
+      difficulty: difficulty,
+      themes: themes,
+      packId: packId,
+    );
+
+    for (final id in ids) {
+      if (excludedIds.contains(id)) continue;
+
+      final puzzle = await loadPuzzle(id);
+
+      if (puzzle != null) return puzzle;
     }
+
     return null;
   }
 

@@ -17,6 +17,8 @@ class OfflinePracticeProvider extends ChangeNotifier {
   bool busy = false, failed = false, empty = false, disposed = false;
   bool catalogFailed = false, catalogLoaded = false, catalogBusy = false;
   String? hint, packId;
+  String? installingPackId;
+  double? downloadProgress;
   bool? correct;
   int version = 0;
   List<String> solution = [], themes = [];
@@ -72,10 +74,38 @@ class OfflinePracticeProvider extends ChangeNotifier {
 
   bool get playing => engine?.puzzle != null && engine?.finished == false;
   Future<bool> install(OfflinePracticePack pack) => run(() async {
-    if (playing) throw StateError('Finish practice before changing packs');
-    await service.install(pack);
-    await reload();
+    if (playing) {
+      throw StateError('Finish practice before changing packs');
+    }
+
+    installingPackId = pack.id;
+    downloadProgress = 0;
+
+    if (!disposed) notifyListeners();
+
+    try {
+      await service.install(
+        pack,
+        onProgress: (received, total) {
+          if (disposed || total <= 0) return;
+
+          final progress = (received / total).clamp(0.0, 1.0).toDouble();
+
+          if ((progress * 100).floor() !=
+              ((downloadProgress ?? 0) * 100).floor()) {
+            downloadProgress = progress;
+            notifyListeners();
+          }
+        },
+      );
+
+      await reload();
+    } finally {
+      installingPackId = null;
+      downloadProgress = null;
+    }
   });
+
   Future<bool> delete(String id) => run(() async {
     if (playing) throw StateError('Finish practice before changing packs');
     await repository.deletePack(id);
@@ -97,6 +127,24 @@ class OfflinePracticeProvider extends ChangeNotifier {
         );
         await advance();
       });
+  Future<bool> startPack(String id) => run(() async {
+    if (playing) throw StateError('Practice is active');
+
+    if (!installed.any((pack) => pack.id == id)) {
+      throw StateError('Pack is not installed');
+    }
+
+    packId = id;
+
+    engine = OfflinePracticeEngine(repository, ownerKey: ownerKey, packId: id);
+
+    await advance();
+  });
+
+  Future<void> reloadHistory() async {
+    history = await repository.history(ownerKey);
+  }
+
   Future<void> advance() async {
     empty = !await engine!.nextPuzzle();
     hint = null;
@@ -111,7 +159,7 @@ class OfflinePracticeProvider extends ChangeNotifier {
     correct = result.isCorrect;
     hint = null;
     version++;
-    if (result.puzzleSolved) await reload();
+    if (result.puzzleSolved) await reloadHistory();
   });
   Future<bool> useHint() => run(() async {
     hint = await engine!.useHint();
@@ -119,12 +167,12 @@ class OfflinePracticeProvider extends ChangeNotifier {
   Future<bool> skip() => run(() async {
     await engine!.skip();
     hint = null;
-    await reload();
+    await reloadHistory();
   });
   Future<bool> reveal() => run(() async {
     solution = await engine!.revealSolution();
     hint = null;
-    await reload();
+    await reloadHistory();
   });
   Future<bool> finish() => run(() async {
     await engine!.finish();

@@ -22,7 +22,11 @@ class OfflinePracticeEngine {
   final String? packId;
   final List<String> themes;
   final String sessionId = const Uuid().v4();
-  final Set<int> _used = {};
+  List<int>? _pool;
+  int _cursor = 0;
+
+  int get puzzleNumber => _cursor;
+  int get totalPuzzles => _pool?.length ?? 0;
   final Set<int> _hinted = {};
   OfflinePracticePuzzle? _puzzle;
   PracticePuzzleOutcome? _outcome;
@@ -61,18 +65,26 @@ class OfflinePracticeEngine {
     if (_finished || (_puzzle != null && _outcome == null)) {
       throw StateError('Cannot advance');
     }
-    final next = await repository.selectPuzzle(
+    final pool = _pool ??= await repository.candidatePuzzleIds(
       difficulty: difficulty,
       themes: themes,
-      excludedIds: _used,
       packId: packId,
     );
+
+    OfflinePracticePuzzle? next;
+
+    while (_cursor < pool.length) {
+      next = await repository.loadPuzzle(pool[_cursor]);
+      _cursor++;
+
+      if (next != null) break;
+    }
     if (next == null) {
       _finished = true;
       return false;
     }
     _puzzle = next;
-    _used.add(next.puzzleId);
+
     _index = 1;
     _wrong = 0;
     _correct = 0;

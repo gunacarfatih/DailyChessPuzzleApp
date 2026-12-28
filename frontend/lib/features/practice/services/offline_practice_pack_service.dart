@@ -25,7 +25,11 @@ class OfflinePracticePackService {
     return _origin.resolve('/api/offline-practice/$path');
   }
 
-  Future<Uint8List> _fetch(Uri uri, int limit) async {
+  Future<Uint8List> _fetch(
+    Uri uri,
+    int limit, {
+    void Function(int received, int total)? onProgress,
+  }) async {
     if (uri.scheme != 'https' ||
         uri.host != _origin.host ||
         uri.port != _origin.port ||
@@ -50,6 +54,7 @@ class OfflinePracticePackService {
           throw const FormatException('Download size exceeds limit');
         }
         builder.add(chunk);
+        onProgress?.call(builder.length, limit);
       }
       return builder.takeBytes();
     } finally {
@@ -80,10 +85,14 @@ class OfflinePracticePackService {
     return packs;
   }
 
-  Future<int> install(OfflinePracticePack pack) async {
+  Future<int> install(
+    OfflinePracticePack pack, {
+    void Function(int received, int total)? onProgress,
+  }) async {
     final bytes = await _fetch(
       _url('packs/${pack.id}/${pack.version}'),
       pack.sizeBytes,
+      onProgress: onProgress,
     );
     if (bytes.length != pack.sizeBytes ||
         sha256.convert(bytes).toString() != pack.sha256) {

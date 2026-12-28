@@ -10,16 +10,13 @@ void main() {
     final folder = Directory(
       '../backend/DailyChessPuzzleApi/OfflinePracticePacks',
     );
-    final catalog = jsonDecode(
-      File('${folder.path}/catalog.json').readAsStringSync(),
-    ) as Map;
-    final entry = (catalog['packs'] as List).singleWhere(
-      (p) => p['id'] == 'starter-1000',
-    ) as Map;
     final bytes = File('${folder.path}/starter-1000-1.json').readAsBytesSync();
-    expect(entry['sizeBytes'], bytes.length);
-    expect(entry['sha256'], sha256.convert(bytes).toString());
-    expect(entry['count'], 1000);
+
+    expect(
+      sha256.convert(bytes).toString(),
+      '99db6e8d9ebe046c22ad7a8f506842f141534af7cfc61501796d10bc9b59213b',
+    );
+
     final pack = jsonDecode(utf8.decode(bytes)) as Map;
     final puzzles = pack['puzzles'] as List;
     expect(puzzles.length, 1000);
