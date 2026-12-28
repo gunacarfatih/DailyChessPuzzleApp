@@ -1,5 +1,4 @@
 
-using System.Security.Claims;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.DTOs;
 using DailyChessPuzzleApi.Exceptions;
@@ -34,11 +33,8 @@ public sealed class UsersController : ControllerBase
     public async Task<IActionResult> GetMyStats(
         CancellationToken cancellationToken)
     {
-        var rawId =
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub");
-
-        if (!int.TryParse(rawId, out var userId))
+        if (!RequestIdentityHelper.TryParseUserIdClaim(
+                User, out var userId))
             throw new AppException(401, "USER_ID_NOT_FOUND");
 
         var stats = await _leaderboardService.GetUserStatsAsync(
@@ -57,11 +53,8 @@ public sealed class UsersController : ControllerBase
         [FromBody] UpdateCountryRequest request,
         CancellationToken cancellationToken)
     {
-        var rawId =
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub");
-
-        if (!int.TryParse(rawId, out var userId))
+        if (!RequestIdentityHelper.TryParseUserIdClaim(
+                User, out var userId))
             throw new AppException(401, "USER_ID_NOT_FOUND");
 
         var requestedCountry =

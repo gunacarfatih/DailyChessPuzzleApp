@@ -43,15 +43,10 @@ public sealed class BattlePuzzleSelector(
 
         for (var attempt = 0; attempt < 32; attempt++)
         {
-            var candidate = await query
-                .Where(p => !excludedIds.Contains(p.Id))
-                .OrderBy(p => EF.Functions.Random())
-                .Select(p => new
-                {
-                    p.Id,
-                    p.Rating
-                })
-                .FirstOrDefaultAsync(cancellationToken);
+            var candidate = await PuzzleSelectionService.SelectAsync(
+                context,
+                query.Where(p => !excludedIds.Contains(p.Id)),
+                cancellationToken);
 
             if (candidate is null)
                 return null;

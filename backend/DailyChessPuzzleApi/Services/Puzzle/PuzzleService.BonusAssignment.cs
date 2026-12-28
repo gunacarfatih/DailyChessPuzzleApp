@@ -96,22 +96,20 @@ namespace DailyChessPuzzleApi.Services
                         s.UserId == userId &&
                         s.PuzzleId == p.Id));
 
-            var candidateCount = await candidates.CountAsync(cancellationToken);
+            var selected = await PuzzleSelectionService.SelectAsync(
+                _context,
+                candidates,
+                cancellationToken);
 
-            if (candidateCount == 0)
+            if (selected is null)
             {
                 _logger.LogWarning(
                     "No available bonus candidates. UserId: {UserId}",
                     userId);
-
                 return;
             }
 
-            var selectedId = await candidates
-                .OrderBy(p => p.Id)
-                .Skip(Random.Shared.Next(candidateCount))
-                .Select(p => p.Id)
-                .FirstAsync(cancellationToken);
+            var selectedId = selected.Id;
 
             var assignment = new BonusPuzzleAssignment
             {

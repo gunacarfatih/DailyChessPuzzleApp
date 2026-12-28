@@ -1,5 +1,5 @@
+using DailyChessPuzzleApi.Helpers;
 
-using System.Security.Claims;
 using DailyChessPuzzleApi.DTOs;
 using DailyChessPuzzleApi.Responses;
 using DailyChessPuzzleApi.Services.Interfaces;
@@ -473,7 +473,7 @@ namespace DailyChessPuzzleApi.Controllers
 
         private IActionResult? ValidateClientIdLength(string? clientId)
         {
-            if (clientId?.Length > 100)
+            if (ClientIdHelper.IsTooLong(clientId))
             {
                 return BadRequest(ResponseFactory.Failure<object>(
                     HttpContext,
@@ -487,9 +487,7 @@ namespace DailyChessPuzzleApi.Controllers
 
         private static string? NormalizeClientId(string? clientId)
         {
-            return string.IsNullOrWhiteSpace(clientId)
-                ? null
-                : clientId.Trim();
+            return ClientIdHelper.Normalize(clientId);
         }
 
         private int? GetAuthenticatedUserId()
@@ -497,11 +495,8 @@ namespace DailyChessPuzzleApi.Controllers
             if (User.Identity?.IsAuthenticated != true)
                 return null;
 
-            var userIdClaim =
-                User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? User.FindFirstValue("sub");
-
-            return int.TryParse(userIdClaim, out var userId)
+            return RequestIdentityHelper.TryParseUserIdClaim(
+                User, out var userId)
                 ? userId
                 : null;
         }

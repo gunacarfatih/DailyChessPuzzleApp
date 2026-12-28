@@ -19,72 +19,94 @@ public sealed class PracticeThemeStatisticsService(
         var query = context.PracticeAttempts
             .AsNoTracking()
             .Where(x => x.UserId == userId)
-            .Select(x => new
+            .GroupBy(x => x.Themes)
+            .Select(group => new
             {
-                x.Themes,
-                x.Outcome,
-                x.WrongMoves,
-                x.CorrectMoves,
-                x.HintCount
+                Themes = group.Key,
+
+                Attempts = group.Count(),
+
+                Solved = group.Count(x =>
+                    x.Outcome ==
+                        PracticePuzzleOutcome.Solved),
+
+                Perfect = group.Count(x =>
+                    x.Outcome ==
+                        PracticePuzzleOutcome.Solved &&
+                    x.WrongMoves == 0 &&
+                    x.HintCount == 0),
+
+                Correct = group.Sum(x =>
+                    (long)x.CorrectMoves),
+
+                Wrong = group.Sum(x =>
+                    (long)x.WrongMoves)
             });
 
-        await foreach (var attempt in query
+        await foreach (var aggregate in query
             .AsAsyncEnumerable()
             .WithCancellation(cancellationToken))
         {
-            foreach (var theme in attempt.Themes
-                .Split(
-                    ' ',
-                    StringSplitOptions.RemoveEmptyEntries)
-                .Distinct(StringComparer.Ordinal))
-            {
-                if (!PracticeThemeCatalog.TryNormalize(
-                    theme, out var normalized))
-                {
-                    continue;
-                }
+            var normalizedThemes = new HashSet<string>(
+                StringComparer.Ordinal);
 
+            foreach (var theme in aggregate.Themes.Split(
+                ' ',
+                StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (PracticeThemeCatalog.TryNormalize(
+                    theme,
+                    out var normalized))
+                {
+                    normalizedThemes.Add(normalized);
+                }
+            }
+
+            foreach (var normalized in normalizedThemes)
+            {
                 if (!counters.TryGetValue(
-                    normalized, out var counter))
+                    normalized,
+                    out var counter))
                 {
                     counter = new Counter();
-                    counters.Add(normalized, counter);
+
+                    counters.Add(
+                        normalized,
+                        counter);
                 }
 
-                counter.Attempts++;
-                counter.Correct += attempt.CorrectMoves;
-                counter.Wrong += attempt.WrongMoves;
-
-                if (attempt.Outcome ==
-                    PracticePuzzleOutcome.Solved)
-                {
-                    counter.Solved++;
-
-                    if (attempt.WrongMoves == 0 &&
-                        attempt.HintCount == 0)
-                    {
-                        counter.Perfect++;
-                    }
-                }
+                counter.Attempts += aggregate.Attempts;
+                counter.Solved += aggregate.Solved;
+                counter.Perfect += aggregate.Perfect;
+                counter.Correct += aggregate.Correct;
+                counter.Wrong += aggregate.Wrong;
             }
         }
 
-        return counters.Select(x =>
+        return counters.Select(item =>
         {
-            var c = x.Value;
-            var moves = c.Correct + c.Wrong;
+            var counter = item.Value;
+
+            var moves =
+                counter.Correct + counter.Wrong;
 
             return new PracticeThemeStatsResponse(
-                x.Key,
-                c.Attempts,
-                c.Solved,
-                c.Perfect,
-                Math.Round(
-                    100.0 * c.Solved / c.Attempts, 2),
+                item.Key,
+                counter.Attempts,
+                counter.Solved,
+                counter.Perfect,
+                counter.Attempts == 0
+                    ? 0
+                    : Math.Round(
+                        100.0 * counter.Solved /
+                        counter.Attempts,
+                        2),
                 moves == 0
                     ? 0
                     : Math.Round(
-                        100.0 * c.Correct / moves, 2));
+                        100.0 * counter.Correct /
+                        moves,
+                        2));
         })
         .OrderByDescending(x => x.Attempts)
         .ThenBy(x => x.Theme, StringComparer.Ordinal)

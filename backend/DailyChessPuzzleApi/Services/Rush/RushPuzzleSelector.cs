@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Games;
 using DailyChessPuzzleApi.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,13 +53,13 @@ public sealed class RushPuzzleSelector : IRushPuzzleSelector
                         !b.IsCompleted &&
                         b.PuzzleId == p.Id));
 
-            var selectedId = await candidates
-                .OrderBy(p => EF.Functions.Random())
-                .Select(p => (int?)p.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+            var selected = await PuzzleSelectionService.SelectAsync(
+                _context,
+                candidates,
+                cancellationToken);
 
-            if (selectedId.HasValue)
-                return selectedId;
+            if (selected is not null)
+                return selected.Id;
         }
 
         return null;

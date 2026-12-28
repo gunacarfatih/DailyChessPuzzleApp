@@ -1,203 +1,194 @@
-using System.Net;
-using System.Runtime.ExceptionServices;
-using DailyChessPuzzleApi.Responses;
 using DailyChessPuzzleApi.Exceptions;
+using DailyChessPuzzleApi.Responses;
 using StackExchange.Redis;
 
-namespace DailyChessPuzzleApi.Middlewares
+namespace DailyChessPuzzleApi.Middlewares;
+
+public class GlobalExceptionMiddleware
 {
-    public class GlobalExceptionMiddleware
+    private readonly RequestDelegate _next;
+    private readonly ILogger<GlobalExceptionMiddleware> _logger;
+
+    public GlobalExceptionMiddleware(
+        RequestDelegate next,
+        ILogger<GlobalExceptionMiddleware> logger)
     {
-        private readonly RequestDelegate _next;
-        private readonly ILogger<GlobalExceptionMiddleware> _logger;
+        _next = next;
+        _logger = logger;
+    }
 
-        public GlobalExceptionMiddleware(
-            RequestDelegate next,
-            ILogger<GlobalExceptionMiddleware> logger)
+    public async Task InvokeAsync(HttpContext context)
+    {
+        context.Response.OnStarting(() =>
         {
-            _next = next;
-            _logger = logger;
-        }
-
-        // HTTP isteği boyunca oluşabilecek hataları yakalar.
-        public async Task InvokeAsync(HttpContext context)
-        {
-            try
+            if (context.Response.StatusCode >= 400)
             {
-                await _next(context);
+                context.Response.Headers["Cache-Control"] = "no-store";
             }
-            catch (OperationCanceledException) when (
-                context.RequestAborted.IsCancellationRequested)
-            {
-                _logger.LogInformation(
-                    "HTTP request cancelled by client. Method: {Method}, Path: {Path}, TraceId: {TraceId}",
-                    context.Request.Method,
-                    context.Request.Path,
-                    context.TraceIdentifier);
 
-                context.Abort();
+            return Task.CompletedTask;
+        });
+
+        try
+        {
+            await _next(context);
+        }
+        catch (Exception exception)
+        {
+            if (context.RequestAborted.IsCancellationRequested &&
+                exception is OperationCanceledException or IOException)
+            {
+                AbortCancelledRequest(context);
                 return;
             }
-            catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex)
-            {
-                if (context.RequestAborted.IsCancellationRequested)
-                {
-                    _logger.LogInformation(
-                        "Incomplete HTTP request cancelled by client. Method: {Method}, Path: {Path}, TraceId: {TraceId}",
-                        context.Request.Method,
-                        context.Request.Path,
-                        context.TraceIdentifier);
 
-                    context.Abort();
-                    return;
-                }
-
-                if (context.Response.HasStarted)
-                {
-                    throw;
-                }
-
-                _logger.LogWarning(
-                    "Invalid HTTP request. Method: {Method}, Path: {Path}, StatusCode: {StatusCode}, TraceId: {TraceId}",
-                    context.Request.Method,
-                    context.Request.Path,
-                    ex.StatusCode,
-                    context.TraceIdentifier);
-
-                var response = ResponseFactory.Failure<object>(
-                    context,
-                    "The HTTP request is invalid.",
-                    ex.StatusCode,
-                    "BAD_REQUEST");
-
-                context.Response.Clear();
-                context.Response.StatusCode = ex.StatusCode;
-                context.Response.ContentType = "application/json";
-
-                await context.Response.WriteAsJsonAsync(
-                    response,
-                    cancellationToken: context.RequestAborted);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                await HandleExceptionAsync(
-                    context,
-                    ex,
-                    HttpStatusCode.Unauthorized);
-            }
-            catch (AppException ex)
-            {
-                await HandleAppExceptionAsync(context, ex);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                await HandleExceptionAsync(
-                    context,
-                    ex,
-                    HttpStatusCode.NotFound);
-            }
-            catch (ArgumentException ex)
-            {
-                await HandleExceptionAsync(
-                    context,
-                    ex,
-                    HttpStatusCode.BadRequest);
-            }
-            catch (Exception ex) when (context.Request.Path.StartsWithSegments("/api/puzzle") &&
-                ex is RedisException or RedisTimeoutException)
-            {
-                _logger.LogWarning(ex, "Redis is unavailable for this puzzle request.");
-                await HandleAppExceptionAsync(context, new AppException(503, "GAME_SESSION_UNAVAILABLE"));
-            }
-            catch (Exception ex)
-            {
-                await HandleExceptionAsync(
-                    context,
-                    ex,
-                    HttpStatusCode.InternalServerError);
-            }
-        }
-
-        // Yakalanan exception için standart API hata cevabı oluşturur.
-        private async Task HandleExceptionAsync(
-            HttpContext context,
-            Exception exception,
-            HttpStatusCode statusCode)
-        {
             if (context.Response.HasStarted)
             {
-                ExceptionDispatchInfo.Capture(exception).Throw();
-                return;
+                throw;
             }
 
-            _logger.LogError(
-                exception,
-                "Request failed. Method: {Method}, Path: {Path}, StatusCode: {StatusCode}",
-                context.Request.Method,
-                context.Request.Path,
-                (int)statusCode);
+            var error = ResolveException(context, exception);
 
-            var message = statusCode switch
-            {
-                HttpStatusCode.Unauthorized => "Authentication is required or invalid.",
-                HttpStatusCode.NotFound => "The requested resource was not found.",
-                HttpStatusCode.BadRequest => "The request is invalid.",
-                _ => "An unexpected error occurred."
-            };
+            LogException(context, exception, error);
 
-            var errorCode = statusCode switch
-            {
-                HttpStatusCode.BadRequest => "BAD_REQUEST",
-                HttpStatusCode.Unauthorized => "UNAUTHORIZED",
-                HttpStatusCode.NotFound => "RESOURCE_NOT_FOUND",
-                HttpStatusCode.InternalServerError =>
-                    "INTERNAL_SERVER_ERROR",
-                _ => "UNKNOWN_ERROR"
-            };
-
-            var errors = (List<string>?)null;
-
-            var response = ResponseFactory.Failure<object>(
-                context,
-                message,
-                (int)statusCode,
-                errorCode,
-                errors);
-
-            context.Response.Clear();
-            context.Response.StatusCode = (int)statusCode;
-            context.Response.ContentType = "application/json";
-
-            await context.Response.WriteAsJsonAsync(response);
-        }
-
-        private async Task HandleAppExceptionAsync(
-            HttpContext context,
-            AppException exception)
-        {
-            if (context.Response.HasStarted)
-            {
-                ExceptionDispatchInfo.Capture(exception).Throw();
-                return;
-            }
-
-            _logger.LogInformation(
-                exception,
-                "Request rejected. ErrorCode: {ErrorCode}, Method: {Method}, Path: {Path}, StatusCode: {StatusCode}, TraceId: {TraceId}",
-                exception.ErrorCode,
-                context.Request.Method,
-                context.Request.Path,
-                exception.StatusCode,
-                context.TraceIdentifier);
-            var response = ResponseFactory.Failure<object>(
-                context,
-                "The request could not be completed.",
-                exception.StatusCode,
-                exception.ErrorCode);
-            context.Response.Clear();
-            context.Response.StatusCode = exception.StatusCode;
-            context.Response.ContentType = "application/json";
-            await context.Response.WriteAsJsonAsync(response);
+            await WriteFailureAsync(context, error);
         }
     }
+
+    private static ErrorDetails ResolveException(
+        HttpContext context,
+        Exception exception)
+    {
+        return exception switch
+        {
+            AppException appException => new ErrorDetails(
+                appException.StatusCode,
+                appException.ErrorCode,
+                "The request could not be completed."),
+
+            BadHttpRequestException badRequest => new ErrorDetails(
+                badRequest.StatusCode,
+                "BAD_REQUEST",
+                "The HTTP request is invalid."),
+
+            UnauthorizedAccessException => new ErrorDetails(
+                StatusCodes.Status401Unauthorized,
+                "UNAUTHORIZED",
+                "Authentication is required or invalid."),
+
+            KeyNotFoundException => new ErrorDetails(
+                StatusCodes.Status404NotFound,
+                "RESOURCE_NOT_FOUND",
+                "The requested resource was not found."),
+
+            ArgumentException => new ErrorDetails(
+                StatusCodes.Status400BadRequest,
+                "BAD_REQUEST",
+                "The request is invalid."),
+
+            _ when context.Request.Path.StartsWithSegments("/api/puzzle")
+                && exception is RedisException or RedisTimeoutException
+                => new ErrorDetails(
+                    StatusCodes.Status503ServiceUnavailable,
+                    "GAME_SESSION_UNAVAILABLE",
+                    "The request could not be completed."),
+
+            _ => new ErrorDetails(
+                StatusCodes.Status500InternalServerError,
+                "INTERNAL_SERVER_ERROR",
+                "An unexpected error occurred.")
+        };
+    }
+
+    private void LogException(
+        HttpContext context,
+        Exception exception,
+        ErrorDetails error)
+    {
+        var correlationId =
+            CorrelationIdMiddleware.GetCorrelationId(context);
+
+        if (error.StatusCode >= 500)
+        {
+            var level = error.StatusCode ==
+                StatusCodes.Status503ServiceUnavailable
+                ? LogLevel.Warning
+                : LogLevel.Error;
+
+            _logger.Log(
+                level,
+                exception,
+                "Request failed. ErrorCode: {ErrorCode}, Method: {Method}, Path: {Path}, StatusCode: {StatusCode}, TraceId: {TraceId}",
+                error.ErrorCode,
+                context.Request.Method,
+                context.Request.Path,
+                error.StatusCode,
+                correlationId);
+
+            return;
+        }
+
+        // Expected client errors do not require exception stack traces.
+        _logger.LogInformation(
+            "Request rejected. ErrorCode: {ErrorCode}, Method: {Method}, Path: {Path}, StatusCode: {StatusCode}, TraceId: {TraceId}",
+            error.ErrorCode,
+            context.Request.Method,
+            context.Request.Path,
+            error.StatusCode,
+            correlationId);
+    }
+
+    private async Task WriteFailureAsync(
+        HttpContext context,
+        ErrorDetails error)
+    {
+        if (context.RequestAborted.IsCancellationRequested)
+        {
+            AbortCancelledRequest(context);
+            return;
+        }
+
+        context.Response.Clear();
+        context.Response.StatusCode = error.StatusCode;
+        context.Response.ContentType = "application/json";
+
+        var response = ResponseFactory.Failure<object>(
+            context,
+            error.Message,
+            error.StatusCode,
+            error.ErrorCode);
+
+        try
+        {
+            await context.Response.WriteAsJsonAsync(
+                response,
+                cancellationToken: context.RequestAborted);
+        }
+        catch (OperationCanceledException)
+            when (context.RequestAborted.IsCancellationRequested)
+        {
+            AbortCancelledRequest(context);
+        }
+        catch (IOException)
+            when (context.RequestAborted.IsCancellationRequested)
+        {
+            AbortCancelledRequest(context);
+        }
+    }
+
+    private void AbortCancelledRequest(HttpContext context)
+    {
+        _logger.LogInformation(
+            "HTTP request cancelled by client. Method: {Method}, Path: {Path}, TraceId: {TraceId}",
+            context.Request.Method,
+            context.Request.Path,
+            CorrelationIdMiddleware.GetCorrelationId(context));
+
+        context.Abort();
+    }
+
+    private readonly record struct ErrorDetails(
+        int StatusCode,
+        string ErrorCode,
+        string Message);
 }

@@ -40,6 +40,19 @@ public static class RateLimitingExtensions
                 var response = context.HttpContext.Response;
                 response.StatusCode = StatusCodes.Status429TooManyRequests;
 
+                if (context.Lease.TryGetMetadata(
+                        MetadataName.RetryAfter,
+                        out var retryAfter))
+                {
+                    var seconds = Math.Max(
+                        1,
+                        Math.Ceiling(retryAfter.TotalSeconds));
+
+                    response.Headers["Retry-After"] =
+                        seconds.ToString(
+                            System.Globalization.CultureInfo.InvariantCulture);
+                }
+
                 await response.WriteAsJsonAsync(
                     ResponseFactory.Failure<object>(
                         context.HttpContext,
@@ -84,33 +97,22 @@ public static class RateLimitingExtensions
                 "auth-sensitive",
                 permitLimit: 10,
                 window: TimeSpan.FromMinutes(1));
-            options.AddPolicy("auth-account-delete-code", context =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                    ?? context.Connection.RemoteIpAddress?.ToString()
-                    ?? "unknown",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 5,
-                    Window = TimeSpan.FromMinutes(5),
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                }));
+            AddUserOrIpPolicy(
+                options,
+                "auth-account-delete-code",
+                permitLimit: 5,
+                window: TimeSpan.FromMinutes(5));
 
-            options.AddPolicy("auth-account-delete", context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                        ?? context.Connection.RemoteIpAddress?.ToString()
-                        ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(5),
-                        QueueLimit = 0,
-                        AutoReplenishment = true
-                    }));
+            AddUserOrIpPolicy(
+                options,
+                "auth-account-delete",
+                permitLimit: 5,
+                window: TimeSpan.FromMinutes(5));
+
             AddUserOrIpPolicy(options, "puzzle-write", permitLimit: 60, window: TimeSpan.FromMinutes(1));
             AddUserOrIpPolicy(options, "puzzle-move", permitLimit: 30, window: TimeSpan.FromMinutes(1));
+            AddUserOrIpPolicy(options, "rush-move", permitLimit: 120, window: TimeSpan.FromMinutes(1));
+            AddUserOrIpPolicy(options, "practice-action", permitLimit: 60, window: TimeSpan.FromMinutes(1));
             AddUserOrIpPolicy(options, "puzzle-read", permitLimit: 60, window: TimeSpan.FromMinutes(1));
             AddUserOrIpPolicy(options, "leaderboard", permitLimit: 30, window: TimeSpan.FromMinutes(1));
 
@@ -120,31 +122,17 @@ public static class RateLimitingExtensions
         return serviceCollection;
     }
 
-    private static void AddUserOrIpPolicy(
+    internal static void AddUserOrIpPolicy(
         RateLimiterOptions options,
         string name,
         int permitLimit,
         TimeSpan window)
     {
         options.AddPolicy(name, context =>
-        {
-            var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-            var key = context.User.Identity?.IsAuthenticated == true &&
-                      int.TryParse(userId, out var id) && id > 0
-                ? $"user:{id}"
-                : $"ip:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
-
-            return RateLimitPartition.GetFixedWindowLimiter(
-                key,
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = permitLimit,
-                    Window = window,
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                });
-        });
+            CreateFixedWindow(
+                GetUserOrIpKey(context),
+                permitLimit,
+                window));
     }
 
     private static void AddIpPolicy(
@@ -154,17 +142,57 @@ public static class RateLimitingExtensions
         TimeSpan window)
     {
         options.AddPolicy(name, context =>
+            CreateFixedWindow(
+                GetIpKey(context),
+                permitLimit,
+                window));
+    }
+
+    internal static string GetUserOrIpKey(HttpContext context)
+    {
+        var claim = context.User.FindFirstValue(
+            ClaimTypes.NameIdentifier)
+            ?? context.User.FindFirstValue("sub");
+
+        if (context.User.Identity?.IsAuthenticated == true &&
+            int.TryParse(
+                claim,
+                System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var userId) &&
+            userId > 0)
         {
-            var key = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-            return RateLimitPartition.GetFixedWindowLimiter(
-                key,
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = permitLimit,
-                    Window = window,
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                });
-        });
+            return $"user:{userId}";
+        }
+
+        return GetIpKey(context);
+    }
+
+    internal static string GetIpKey(HttpContext context)
+    {
+        var address = context.Connection.RemoteIpAddress;
+
+        if (address?.IsIPv4MappedToIPv6 == true)
+        {
+            address = address.MapToIPv4();
+        }
+
+        return $"ip:{address?.ToString() ?? "unknown"}";
+    }
+
+    private static RateLimitPartition<string> CreateFixedWindow(
+        string key,
+        int permitLimit,
+        TimeSpan window)
+    {
+        return RateLimitPartition.GetFixedWindowLimiter(
+            key,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = permitLimit,
+                Window = window,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
     }
 }

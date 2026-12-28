@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Helpers;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
@@ -20,9 +21,7 @@ namespace DailyChessPuzzleApi.Services
     {
         private static string? NormalizeClientId(string? clientId)
         {
-            return string.IsNullOrWhiteSpace(clientId)
-                ? null
-                : clientId.Trim();
+            return ClientIdHelper.Normalize(clientId);
         }
 
         private static string? NormalizeCountryCode(string? countryCode)

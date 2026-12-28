@@ -36,7 +36,23 @@ public static class ControllerExtensions
         // CONTROLLERS VE VALIDATION
         // --------------------------------------------------
 
-        serviceCollection.AddControllers();
+        serviceCollection.AddControllers(options =>
+        {
+            var messages = options.ModelBindingMessageProvider;
+
+            messages.SetAttemptedValueIsInvalidAccessor(
+                (_, _) => "The supplied value is invalid.");
+
+            messages.SetNonPropertyAttemptedValueIsInvalidAccessor(
+                _ => "The supplied value is invalid.");
+
+            messages.SetValueIsInvalidAccessor(
+                _ => "The supplied value is invalid.");
+        })
+        .AddJsonOptions(options =>
+        {
+            options.AllowInputFormatterExceptionMessages = false;
+        });
 
         return serviceCollection;
     }
@@ -51,7 +67,11 @@ public static class ControllerExtensions
                 var errors = context.ModelState
                     .Where(x => x.Value?.Errors.Count > 0)
                     .SelectMany(x => x.Value!.Errors)
-                    .Select(x => x.ErrorMessage)
+                    .Select(x =>
+                        x.Exception is not null ||
+                        string.IsNullOrWhiteSpace(x.ErrorMessage)
+                            ? "The supplied value is invalid."
+                            : x.ErrorMessage)
                     .ToList();
 
                 var response = ResponseFactory.Failure<object>(

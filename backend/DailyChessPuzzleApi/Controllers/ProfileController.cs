@@ -1,5 +1,5 @@
+using DailyChessPuzzleApi.Helpers;
 using System.Data;
-using System.Security.Claims;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Exceptions;
 using DailyChessPuzzleApi.Responses;
@@ -23,11 +23,8 @@ public sealed class ProfileController(
 
     private int CurrentUserId()
     {
-        var raw =
-            User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub");
-
-        if (!int.TryParse(raw, out var id) || id <= 0)
+        if (!RequestIdentityHelper.TryParseUserIdClaim(
+                User, out var id) || id <= 0)
         {
             throw new AppException(
                 401,

@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using DailyChessPuzzleApi.Helpers;
 using DailyChessPuzzleApi.Exceptions;
 using DailyChessPuzzleApi.Responses;
 using Microsoft.AspNetCore.Mvc;
@@ -11,11 +11,8 @@ public abstract class SocialControllerBase : ControllerBase
     {
         get
         {
-            var claim = User.FindFirstValue(
-                ClaimTypes.NameIdentifier)
-                ?? User.FindFirstValue("sub");
-
-            if (!int.TryParse(claim, out var userId) ||
+            if (!RequestIdentityHelper.TryParseUserIdClaim(
+                    User, out var userId) ||
                 userId <= 0)
             {
                 throw new AppException(

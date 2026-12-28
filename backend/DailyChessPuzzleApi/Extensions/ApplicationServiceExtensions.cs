@@ -63,6 +63,9 @@ public static class ApplicationServiceExtensions
             DailyChessPuzzleApi.Services.Rush.IRushPuzzleSelector,
             DailyChessPuzzleApi.Services.Rush.RushPuzzleSelector>();
 
+        serviceCollection.AddSingleton<
+            DailyChessPuzzleApi.Services.Rush.RushLeaderboardOutboxSignal>();
+
         serviceCollection.AddScoped<
             DailyChessPuzzleApi.Services.Rush.RushResultFinalizer>();
 

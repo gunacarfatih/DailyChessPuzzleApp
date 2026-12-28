@@ -7,9 +7,16 @@ public sealed class RushLeaderboardOutboxWorker(
     IServiceScopeFactory scopeFactory,
     RushLeaderboardCache cache,
     RushLeaderboardPublisher publisher,
-    ILogger<RushLeaderboardOutboxWorker> logger)
+    ILogger<RushLeaderboardOutboxWorker> logger,
+    RushLeaderboardOutboxSignal? signal = null)
     : BackgroundService
 {
+    private static readonly TimeSpan PollingInterval =
+        TimeSpan.FromSeconds(10);
+
+    private readonly RushLeaderboardOutboxSignal _signal =
+        signal ?? new RushLeaderboardOutboxSignal();
+
     private DateTime _nextCleanupUtc = DateTime.MinValue;
 
     private async Task CleanupAsync(
@@ -59,8 +66,8 @@ public sealed class RushLeaderboardOutboxWorker(
 
                 if (!processed)
                 {
-                    await Task.Delay(
-                        TimeSpan.FromSeconds(2),
+                    await _signal.WaitAsync(
+                        PollingInterval,
                         stoppingToken);
                 }
             }

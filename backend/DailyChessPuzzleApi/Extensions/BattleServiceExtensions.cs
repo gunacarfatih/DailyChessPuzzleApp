@@ -119,6 +119,7 @@ public static class BattleServiceExtensions
             BattleReservationReconciliationService>();
 
         services.AddScoped<BattleInvitationAccessPolicy>();
+        services.AddSingleton<BattleInvitationExpirationSignal>();
         services.AddScoped<BattleInvitationExpirationService>();
         services.AddScoped<BattleInvitationMapper>();
         services.AddScoped<BattleInvitationService>();

@@ -1,4 +1,5 @@
 using DailyChessPuzzleApi.Services.Security;
+using DailyChessPuzzleApi.Services.Rush;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;
 using DailyChessPuzzleApi.Data;
@@ -30,6 +31,8 @@ namespace DailyChessPuzzleApi.Services
         private readonly IGoogleTokenValidator _googleTokenValidator;
         private readonly ILogger<AuthService> _logger;
         private readonly OtpHashService _otpHashService;
+        private readonly RushLeaderboardOutboxSignal? _rushOutboxSignal;
+        private readonly LeaderboardOutboxSignal? _leaderboardOutboxSignal;
 
         public AuthService(
             ApplicationDbContext context,
@@ -39,7 +42,9 @@ namespace DailyChessPuzzleApi.Services
             IEmailSender emailSender,
             OtpHashService otpHashService,
             IGoogleTokenValidator? googleTokenValidator = null,
-            ILogger<AuthService>? logger = null)
+            ILogger<AuthService>? logger = null,
+            RushLeaderboardOutboxSignal? rushOutboxSignal = null,
+            LeaderboardOutboxSignal? leaderboardOutboxSignal = null)
         {
             _context = context;
             _passwordHasher = passwordHasher;
@@ -47,6 +52,8 @@ namespace DailyChessPuzzleApi.Services
             _configuration = configuration;
             _emailSender = emailSender;
             _otpHashService = otpHashService;
+            _rushOutboxSignal = rushOutboxSignal;
+            _leaderboardOutboxSignal = leaderboardOutboxSignal;
             _logger = logger ?? NullLogger<AuthService>.Instance;
 
             _googleTokenValidator = googleTokenValidator

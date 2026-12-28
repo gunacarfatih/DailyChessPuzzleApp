@@ -530,6 +530,16 @@ namespace DailyChessPuzzleApi.Services
             await _context.SaveChangesAsync(cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
+
+            if (removal.Deliveries.Count > 0)
+            {
+                _leaderboardOutboxSignal?.Notify();
+            }
+
+            if (rushTargets.Count > 0)
+            {
+                _rushOutboxSignal?.Notify();
+            }
         }
     }
 }

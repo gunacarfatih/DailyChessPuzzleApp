@@ -1,35 +1,92 @@
-﻿using Microsoft.VisualBasic.FileIO;
 using System.Globalization;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualBasic.FileIO;
 using ZstdSharp;
 
 namespace DailyChessPuzzle.DataImporter.Import
 {
+    public sealed record LichessImportResult(
+        int TargetCount,
+        int InitialCount,
+        int FinalCount,
+        int ImportedCount,
+        long ScannedCount,
+        long InvalidCount,
+        long NotInsertedCount)
+    {
+        public bool TargetReached =>
+            FinalCount >= TargetCount;
+    }
+
     public class LichessPuzzleImporter
     {
-        private readonly ApplicationDbContext _context;
-
         private const int BatchSize = 500;
 
-        public LichessPuzzleImporter(ApplicationDbContext context)
+        private readonly ApplicationDbContext _context;
+
+        public LichessPuzzleImporter(
+            ApplicationDbContext context)
         {
             _context = context;
         }
 
-
-        public async Task ImportAsync(string filePath, int maxRecords = 10000)
+        public async Task<LichessImportResult> ImportAsync(
+            string filePath,
+            int maxRecords = 100_000,
+            CancellationToken cancellationToken = default)
         {
-            if (!File.Exists(filePath))
-                throw new FileNotFoundException("Lichess dosyası bulunamadı.", filePath);
+            ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
-            int importedCount = 0;
-            int skippedCount = 0;
+            if (maxRecords <= 0)
+                throw new ArgumentOutOfRangeException(
+                    nameof(maxRecords));
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var initialCount =
+                await _context.Puzzles.CountAsync(
+                    cancellationToken);
+
+            var currentCount = initialCount;
+            var importedCount = 0;
+            long scannedCount = 0;
+            long invalidCount = 0;
+            long notInsertedCount = 0;
+
+            Console.WriteLine(
+                $"Existing puzzles: {initialCount:N0}");
+
+            if (initialCount >= maxRecords)
+            {
+                Console.WriteLine(
+                    "Target already reached. No changes made.");
+
+                return new LichessImportResult(
+                    maxRecords,
+                    initialCount,
+                    initialCount,
+                    0,
+                    0,
+                    0,
+                    0);
+            }
+
+            if (!File.Exists(filePath))
+            {
+                throw new FileNotFoundException(
+                    "Lichess source file not found.",
+                    filePath);
+            }
 
             using var fileStream = File.OpenRead(filePath);
-            using var decompressionStream = new DecompressionStream(fileStream);
-            using var reader = new StreamReader(decompressionStream);
+
+            using var decompressionStream =
+                new DecompressionStream(fileStream);
+
+            using var reader =
+                new StreamReader(decompressionStream);
 
             using var csv = new TextFieldParser(reader);
 
@@ -37,116 +94,242 @@ namespace DailyChessPuzzle.DataImporter.Import
             csv.SetDelimiters(",");
             csv.HasFieldsEnclosedInQuotes = true;
 
-            // CSV başlıklarını oku.
-            var headers = csv.ReadFields();
+            var headers = csv.ReadFields()
+                ?? throw new InvalidOperationException(
+                    "CSV header is missing.");
 
-            if (headers == null)
-                throw new InvalidOperationException("CSV başlıkları okunamadı.");
+            var puzzleIdIndex =
+                Array.IndexOf(headers, "PuzzleId");
 
-            int puzzleIdIndex = Array.FindIndex(headers, h => h == "PuzzleId");
-            int fenIndex = Array.FindIndex(headers, h => h == "FEN");
-            int movesIndex = Array.FindIndex(headers, h => h == "Moves");
-            int ratingIndex = Array.FindIndex(headers, h => h == "Rating");
-            int popularityIndex = Array.FindIndex(headers, h => h == "Popularity");
-            int themesIndex = Array.FindIndex(headers, h => h == "Themes");
+            var fenIndex =
+                Array.IndexOf(headers, "FEN");
 
-            if (new[] { puzzleIdIndex, fenIndex, movesIndex, ratingIndex,
-                popularityIndex, themesIndex }.Any(i => i < 0))
+            var movesIndex =
+                Array.IndexOf(headers, "Moves");
+
+            var ratingIndex =
+                Array.IndexOf(headers, "Rating");
+
+            var popularityIndex =
+                Array.IndexOf(headers, "Popularity");
+
+            var themesIndex =
+                Array.IndexOf(headers, "Themes");
+
+            var requiredIndices = new[]
             {
-                throw new InvalidOperationException("CSV içerisinde beklenen sütunlar bulunamadı.");
+                puzzleIdIndex,
+                fenIndex,
+                movesIndex,
+                ratingIndex,
+                popularityIndex,
+                themesIndex
+            };
+
+            if (requiredIndices.Any(index => index < 0))
+            {
+                throw new InvalidOperationException(
+                    "Required CSV columns are missing.");
             }
 
-            var batch = new List<LichessPuzzleCsvRow>();
+            var requiredMaxIndex =
+                requiredIndices.Max();
 
-            while (!csv.EndOfData && importedCount + skippedCount < maxRecords)
+            var batch =
+                new List<LichessPuzzleCsvRow>(BatchSize);
+
+            while (currentCount < maxRecords &&
+                   !csv.EndOfData)
             {
-                var fields = csv.ReadFields();
+                cancellationToken
+                    .ThrowIfCancellationRequested();
 
-                if (fields == null)
-                    continue;
+                string[]? fields;
 
-                var requiredMaxIndex = new[]
+                try
                 {
-            puzzleIdIndex, fenIndex, movesIndex,
-            ratingIndex, popularityIndex, themesIndex
-        }.Max();
-
-                if (fields.Length <= requiredMaxIndex)
-                    continue;
-
-                if (!int.TryParse(fields[ratingIndex], NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out int rating) ||
-                    !int.TryParse(fields[popularityIndex], NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out int popularity))
+                    fields = csv.ReadFields();
+                    scannedCount++;
+                }
+                catch (MalformedLineException)
                 {
+                    scannedCount++;
+                    invalidCount++;
                     continue;
                 }
 
-                batch.Add(new LichessPuzzleCsvRow
+                if (fields is null ||
+                    fields.Length <= requiredMaxIndex ||
+                    string.IsNullOrWhiteSpace(
+                        fields[puzzleIdIndex]) ||
+                    string.IsNullOrWhiteSpace(
+                        fields[fenIndex]) ||
+                    string.IsNullOrWhiteSpace(
+                        fields[movesIndex]) ||
+                    !int.TryParse(
+                        fields[ratingIndex],
+                        NumberStyles.Integer,
+                        CultureInfo.InvariantCulture,
+                        out var rating) ||
+                    rating <= 0 ||
+                    !int.TryParse(
+                        fields[popularityIndex],
+                        NumberStyles.Integer,
+                        CultureInfo.InvariantCulture,
+                        out var popularity))
                 {
-                    PuzzleId = fields[puzzleIdIndex],
-                    FEN = fields[fenIndex],
-                    Moves = fields[movesIndex],
+                    invalidCount++;
+                    continue;
+                }
+
+                var row = new LichessPuzzleCsvRow
+                {
+                    PuzzleId =
+                        fields[puzzleIdIndex].Trim(),
+
+                    FEN = fields[fenIndex].Trim(),
+
+                    Moves = fields[movesIndex].Trim(),
+
                     Rating = rating,
+
                     Popularity = popularity,
-                    Themes = fields[themesIndex]
-                });
 
-                if (batch.Count >= BatchSize)
+                    Themes = fields[themesIndex].Trim()
+                };
+
+                if (!LichessPuzzleValidator.TryValidateAndNormalize(row))
                 {
-                    var result = await SaveBatchAsync(batch);
-
-                    importedCount += result.imported;
-                    skippedCount += result.skipped;
-
-                    batch.Clear();
-
-                    Console.WriteLine(
-                        $"İşlenen kayıt: {importedCount + skippedCount}");
+                    invalidCount++;
+                    continue;
                 }
+
+                batch.Add(row);
+
+                if (batch.Count < BatchSize)
+                    continue;
+
+                var result = await SaveBatchAsync(
+                    batch,
+                    maxRecords,
+                    cancellationToken);
+
+                currentCount = result.TotalCount;
+                importedCount += result.ImportedCount;
+                notInsertedCount +=
+                    batch.Count - result.ImportedCount;
+
+                batch.Clear();
+
+                Console.WriteLine(
+                    $"Scanned: {scannedCount:N0} | " +
+                    $"Inserted: {importedCount:N0} | " +
+                    $"Total: {currentCount:N0}/{maxRecords:N0}");
             }
 
-            if (batch.Count > 0)
+            if (batch.Count > 0 &&
+                currentCount < maxRecords)
             {
-                var result = await SaveBatchAsync(batch);
+                var result = await SaveBatchAsync(
+                    batch,
+                    maxRecords,
+                    cancellationToken);
 
-                importedCount += result.imported;
-                skippedCount += result.skipped;
+                importedCount += result.ImportedCount;
+
+                notInsertedCount +=
+                    batch.Count - result.ImportedCount;
             }
 
-            Console.WriteLine("Aktarım tamamlandı.");
-            Console.WriteLine($"Eklenen: {importedCount}");
-            Console.WriteLine($"Atlanan: {skippedCount}");
+            var finalCount =
+                await _context.Puzzles.CountAsync(
+                    cancellationToken);
+
+            var importResult = new LichessImportResult(
+                maxRecords,
+                initialCount,
+                finalCount,
+                importedCount,
+                scannedCount,
+                invalidCount,
+                notInsertedCount);
+
+            Console.WriteLine();
+            Console.WriteLine("========== IMPORT RESULT ==========");
+            Console.WriteLine($"Initial: {initialCount:N0}");
+            Console.WriteLine($"Target: {maxRecords:N0}");
+            Console.WriteLine($"Final: {finalCount:N0}");
+            Console.WriteLine($"Scanned: {scannedCount:N0}");
+            Console.WriteLine($"Inserted: {importedCount:N0}");
+            Console.WriteLine($"Invalid: {invalidCount:N0}");
+            Console.WriteLine($"Not inserted: {notInsertedCount:N0}");
+            Console.WriteLine($"Target reached: {importResult.TargetReached}");
+
+            return importResult;
         }
 
-
-
-        private async Task<(int imported, int skipped)> SaveBatchAsync(
-            List<LichessPuzzleCsvRow> batch)
+        private async Task<(int ImportedCount, int TotalCount)>
+            SaveBatchAsync(
+                List<LichessPuzzleCsvRow> batch,
+                int targetCount,
+                CancellationToken cancellationToken)
         {
-            // Boş PuzzleId değerlerini çıkar ve aynı ID'leri tekilleştir.
+            await using var transaction =
+                await _context.Database
+                    .BeginTransactionAsync(
+                        cancellationToken);
+
+            // Serialize puzzle writes during each short batch.
+            // Ordinary SELECT queries remain available.
+            await _context.Database.ExecuteSqlRawAsync(
+                """
+                LOCK TABLE "Puzzles"
+                IN SHARE ROW EXCLUSIVE MODE
+                """,
+                cancellationToken);
+
+            var currentCount =
+                await _context.Puzzles.CountAsync(
+                    cancellationToken);
+
+            var remaining =
+                Math.Max(0, targetCount - currentCount);
+
+            if (remaining == 0)
+            {
+                await transaction.CommitAsync(
+                    cancellationToken);
+
+                return (0, currentCount);
+            }
+
             var uniqueBatch = batch
-                .Where(x => !string.IsNullOrWhiteSpace(x.PuzzleId))
-                .GroupBy(x => x.PuzzleId)
-                .Select(g => g.First())
+                .GroupBy(
+                    x => x.PuzzleId,
+                    StringComparer.Ordinal)
+                .Select(group => group.First())
                 .ToList();
 
-            // Veritabanında zaten bulunan PuzzleId değerlerini bul.
-            var puzzleIds = uniqueBatch
+            var candidateIds = uniqueBatch
                 .Select(x => x.PuzzleId)
-                .ToList();
+                .ToArray();
 
-            var existingIds = await _context.Puzzles
-                .AsNoTracking()
-                .Where(p => puzzleIds.Contains(p.LichessPuzzleId))
-                .Select(p => p.LichessPuzzleId)
-                .ToListAsync();
+            var existingIds =
+                await _context.Puzzles
+                    .AsNoTracking()
+                    .Where(p =>
+                        candidateIds.Contains(
+                            p.LichessPuzzleId))
+                    .Select(p => p.LichessPuzzleId)
+                    .ToListAsync(cancellationToken);
 
-            var existingIdSet = existingIds.ToHashSet();
+            var existingSet = existingIds
+                .ToHashSet(StringComparer.Ordinal);
 
-            // Yalnızca yeni bulmacaları hazırla.
             var newPuzzles = uniqueBatch
-                .Where(x => !existingIdSet.Contains(x.PuzzleId))
+                .Where(x =>
+                    !existingSet.Contains(x.PuzzleId))
+                .Take(remaining)
                 .Select(x => new Puzzle
                 {
                     LichessPuzzleId = x.PuzzleId,
@@ -161,13 +344,26 @@ namespace DailyChessPuzzle.DataImporter.Import
 
             if (newPuzzles.Count > 0)
             {
-                await _context.Puzzles.AddRangeAsync(newPuzzles);
-                await _context.SaveChangesAsync();
-                _context.ChangeTracker.Clear();
+                await _context.Puzzles.AddRangeAsync(
+                    newPuzzles,
+                    cancellationToken);
+
+                await _context.SaveChangesAsync(
+                    cancellationToken);
             }
 
-            return (newPuzzles.Count, batch.Count - newPuzzles.Count);
-        }
+            await transaction.CommitAsync(
+                cancellationToken);
 
+            foreach (var puzzle in newPuzzles)
+            {
+                _context.Entry(puzzle).State =
+                    EntityState.Detached;
+            }
+
+            return (
+                newPuzzles.Count,
+                currentCount + newPuzzles.Count);
+        }
     }
 }

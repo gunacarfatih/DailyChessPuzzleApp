@@ -21,7 +21,8 @@ public sealed partial class BattleInvitationService(
     BattleSessionFactory factory,
     BattleMatchReservationService reservations,
     IBattleSessionStore sessions,
-    IOptions<BattleSettings> options)
+    IOptions<BattleSettings> options,
+    BattleInvitationExpirationSignal? expirationSignal = null)
 {
     public async Task<BattleInvitationDto> SendAsync(
         int senderId,
@@ -139,6 +140,8 @@ public sealed partial class BattleInvitationService(
 
         await transaction.CommitAsync(
             cancellationToken);
+
+        expirationSignal?.Notify();
 
         return mapper.Map(invitation);
     }

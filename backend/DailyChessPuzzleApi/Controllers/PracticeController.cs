@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using DailyChessPuzzleApi.Helpers;
 using DailyChessPuzzleApi.DTOs.Practice;
 using DailyChessPuzzleApi.Exceptions;
 using DailyChessPuzzleApi.Models.Practice;
@@ -56,7 +56,7 @@ public sealed class PracticeController(
         });
 
     [HttpPost("{sessionId:guid}/action")]
-    [EnableRateLimiting("puzzle-move")]
+    [EnableRateLimiting("practice-action")]
     public Task<IActionResult> Apply(
         Guid sessionId,
         [FromBody] PracticeActionRequest request,
@@ -140,30 +140,9 @@ public sealed class PracticeController(
     }
 
     private int? GetUserId()
-    {
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            if (Request.Headers.ContainsKey("Authorization"))
-            {
-                throw new AppException(
-                    401, "INVALID_ACCESS_TOKEN");
-            }
-
-            return null;
-        }
-
-        var value = User.FindFirstValue(
-            ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub");
-
-        if (!int.TryParse(value, out var id) || id <= 0)
-        {
-            throw new AppException(
-                401, "INVALID_ACCESS_TOKEN");
-        }
-
-        return id;
-    }
+        => RequestIdentityHelper.GetOptionalGameUserId(
+            HttpContext,
+            "INVALID_ACCESS_TOKEN");
 
     private int RequireUserId()
         => GetUserId()
@@ -176,10 +155,10 @@ public sealed class PracticeController(
         if (userId.HasValue)
             return null;
 
-        var value = clientId?.Trim();
+        var value = ClientIdHelper.Normalize(clientId);
 
-        if (string.IsNullOrWhiteSpace(value) ||
-            value.Length > 100)
+        if (value is null ||
+            ClientIdHelper.IsTooLong(value))
         {
             throw new AppException(
                 400, "PRACTICE_INVALID_CLIENT_ID");

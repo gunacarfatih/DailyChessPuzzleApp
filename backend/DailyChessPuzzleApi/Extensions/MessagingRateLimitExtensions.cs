@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace DailyChessPuzzleApi.Extensions;
@@ -28,26 +26,10 @@ public static class MessagingRateLimitExtensions
         int permits,
         int seconds)
     {
-        options.AddPolicy(name, context =>
-        {
-            var userId = context.User.FindFirstValue(
-                ClaimTypes.NameIdentifier)
-                ?? context.User.FindFirstValue("sub");
-
-            var key = context.User.Identity?.IsAuthenticated == true
-                && !string.IsNullOrWhiteSpace(userId)
-                ? $"user:{userId}"
-                : $"ip:{context.Connection.RemoteIpAddress}";
-
-            return RateLimitPartition.GetFixedWindowLimiter(
-                key,
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = permits,
-                    Window = TimeSpan.FromSeconds(seconds),
-                    QueueLimit = 0,
-                    AutoReplenishment = true
-                });
-        });
+        RateLimitingExtensions.AddUserOrIpPolicy(
+            options,
+            name,
+            permits,
+            TimeSpan.FromSeconds(seconds));
     }
 }

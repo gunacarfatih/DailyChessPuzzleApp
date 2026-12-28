@@ -1,5 +1,5 @@
-﻿
-using System.Security.Claims;
+using DailyChessPuzzleApi.Helpers;
+
 using DailyChessPuzzleApi.Services.Interfaces;
 using DailyChessPuzzleApi.Responses;
 using Microsoft.AspNetCore.Mvc;
@@ -39,11 +39,8 @@ namespace DailyChessPuzzleApi.Controllers
             // Kullanıcı giriş yapmışsa ID bilgisini JWT üzerinden al.
             if (User.Identity?.IsAuthenticated == true)
             {
-                string? userIdClaim =
-                    User.FindFirstValue(ClaimTypes.NameIdentifier)
-                    ?? User.FindFirstValue("sub");
-
-                if (!int.TryParse(userIdClaim, out int parsedUserId))
+                if (!RequestIdentityHelper.TryParseUserIdClaim(
+                        User, out int parsedUserId))
                 {
                     _logger.LogWarning(
                         "Authenticated user has an invalid UserId claim.");

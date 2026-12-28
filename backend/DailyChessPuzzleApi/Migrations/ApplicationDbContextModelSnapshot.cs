@@ -475,7 +475,8 @@ namespace DailyChessPuzzleApi.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PuzzleId");
+                    b.HasIndex("PuzzleId")
+                        .IsUnique();
 
                     b.HasIndex("PuzzleDate", "Audience")
                         .IsUnique();
@@ -1910,11 +1911,11 @@ namespace DailyChessPuzzleApi.Migrations
 
                             t.HasCheckConstraint("CK_UserStreaks_CurrentStreak", "\"CurrentStreak\" >= 0");
 
-                            t.HasCheckConstraint("CK_UserStreaks_LastSolvedOn", "(\"CurrentStreak\" = 0 AND \"LastSolvedOn\" IS NULL)\r\nOR\r\n(\"CurrentStreak\" > 0 AND \"LastSolvedOn\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_UserStreaks_LastSolvedOn", "(\"CurrentStreak\" = 0 AND \"LastSolvedOn\" IS NULL)\nOR\n(\"CurrentStreak\" > 0 AND \"LastSolvedOn\" IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_UserStreaks_SevenDayReward", "(\r\n    \"BestStreak\" < 7\r\n    AND \"SevenDayRewardedAtUtc\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"BestStreak\" >= 7\r\n    AND \"SevenDayRewardedAtUtc\" IS NOT NULL\r\n)");
+                            t.HasCheckConstraint("CK_UserStreaks_SevenDayReward", "(\n    \"BestStreak\" < 7\n    AND \"SevenDayRewardedAtUtc\" IS NULL\n)\nOR\n(\n    \"BestStreak\" >= 7\n    AND \"SevenDayRewardedAtUtc\" IS NOT NULL\n)");
 
-                            t.HasCheckConstraint("CK_UserStreaks_ThirtyDayReward", "(\r\n    \"BestStreak\" < 30\r\n    AND \"ThirtyDayRewardedAtUtc\" IS NULL\r\n)\r\nOR\r\n(\r\n    \"BestStreak\" >= 30\r\n    AND \"ThirtyDayRewardedAtUtc\" IS NOT NULL\r\n    AND \"SevenDayRewardedAtUtc\" IS NOT NULL\r\n    AND \"ThirtyDayRewardedAtUtc\" >= \"SevenDayRewardedAtUtc\"\r\n)");
+                            t.HasCheckConstraint("CK_UserStreaks_ThirtyDayReward", "(\n    \"BestStreak\" < 30\n    AND \"ThirtyDayRewardedAtUtc\" IS NULL\n)\nOR\n(\n    \"BestStreak\" >= 30\n    AND \"ThirtyDayRewardedAtUtc\" IS NOT NULL\n    AND \"SevenDayRewardedAtUtc\" IS NOT NULL\n    AND \"ThirtyDayRewardedAtUtc\" >= \"SevenDayRewardedAtUtc\"\n)");
                         });
                 });
 

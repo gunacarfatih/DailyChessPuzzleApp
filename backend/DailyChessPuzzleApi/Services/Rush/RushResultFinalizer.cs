@@ -6,7 +6,8 @@ namespace DailyChessPuzzleApi.Services.Rush;
 
 public sealed class RushResultFinalizer(
     ApplicationDbContext context,
-    IRushSessionStore store)
+    IRushSessionStore store,
+    RushLeaderboardOutboxSignal? outboxSignal = null)
 {
     public async Task FinalizeAsync(
         RushSession session,
@@ -25,7 +26,7 @@ public sealed class RushResultFinalizer(
             var playedOn =
                 DateOnly.FromDateTime(session.StartedAtUtc);
 
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            var insertedOutboxCount = await context.Database.ExecuteSqlInterpolatedAsync(
                 $"""
                 WITH inserted AS (
                 INSERT INTO "RushResults"
@@ -82,6 +83,11 @@ public sealed class RushResultFinalizer(
                 WHERE {(int)session.Status} <> {(int)RushSessionStatus.Abandoned}
                 """,
                 cancellationToken);
+
+            if (insertedOutboxCount > 0)
+            {
+                outboxSignal?.Notify();
+            }
         }
 
         session.IsFinalized = true;

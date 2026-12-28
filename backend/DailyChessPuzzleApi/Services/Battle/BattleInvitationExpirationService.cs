@@ -7,6 +7,18 @@ namespace DailyChessPuzzleApi.Services.Battle;
 public sealed class BattleInvitationExpirationService(
     ApplicationDbContext context)
 {
+    public Task<DateTime?> GetNextExpirationAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return context.BattleInvitations
+            .AsNoTracking()
+            .Where(x =>
+                x.Status == BattleInvitationStatus.Pending)
+            .OrderBy(x => x.ExpiresAtUtc)
+            .Select(x => (DateTime?)x.ExpiresAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task<int> ExpireAsync(
         DateTime nowUtc,
         int? senderId = null,

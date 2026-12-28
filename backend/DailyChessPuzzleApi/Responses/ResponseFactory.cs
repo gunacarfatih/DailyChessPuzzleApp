@@ -1,4 +1,4 @@
-﻿namespace DailyChessPuzzleApi.Responses
+namespace DailyChessPuzzleApi.Responses
 {
     public static class ResponseFactory
     {
@@ -48,8 +48,9 @@
         {
             // Correlation ID varsa kullanılır.
             // Yoksa ASP.NET Core TraceIdentifier kullanılır.
-            var traceId = context.Response.Headers["X-Correlation-ID"]
-                .FirstOrDefault() ?? context.TraceIdentifier;
+            var traceId =
+                DailyChessPuzzleApi.Middlewares.CorrelationIdMiddleware
+                    .GetCorrelationId(context);
 
             return new BaseResponse<T>
             {

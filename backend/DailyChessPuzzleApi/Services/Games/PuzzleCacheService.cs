@@ -1,4 +1,4 @@
-﻿using System.Collections.Immutable;
+using System.Collections.Immutable;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models.Games;
 using DailyChessPuzzleApi.Settings;
@@ -67,12 +67,14 @@ public sealed class PuzzleCacheService :
             return null;
         }
 
-        var cacheKey = GetCacheKey(puzzleId);
+        var cacheKey = puzzleId;
 
         if (_cache.TryGetValue<CachedPuzzle>(
                 cacheKey,
                 out var cachedPuzzle))
         {
+            PuzzleCacheMetrics.CacheHits.Add(1);
+
             return cachedPuzzle;
         }
 
@@ -87,6 +89,8 @@ public sealed class PuzzleCacheService :
                     cacheKey,
                     out cachedPuzzle))
             {
+                PuzzleCacheMetrics.CoalescedHits.Add(1);
+
                 return cachedPuzzle;
             }
 
@@ -95,6 +99,8 @@ public sealed class PuzzleCacheService :
 
             var dbContext = scope.ServiceProvider
                 .GetRequiredService<ApplicationDbContext>();
+
+            PuzzleCacheMetrics.DatabaseLoads.Add(1);
 
             var puzzle = await dbContext.Puzzles
                 .AsNoTracking()
@@ -111,6 +117,8 @@ public sealed class PuzzleCacheService :
 
             if (puzzle is null)
             {
+                PuzzleCacheMetrics.NotFound.Add(1);
+
                 return null;
             }
 
@@ -171,7 +179,9 @@ public sealed class PuzzleCacheService :
 
         try
         {
-            _cache.Remove(GetCacheKey(puzzleId));
+            _cache.Remove(puzzleId);
+
+            PuzzleCacheMetrics.Invalidations.Add(1);
 
             _logger.LogDebug(
                 "Puzzle {PuzzleId} invalidated from memory cache.",
@@ -188,10 +198,6 @@ public sealed class PuzzleCacheService :
         return _locks[puzzleId % LockCount];
     }
 
-    private static string GetCacheKey(int puzzleId)
-    {
-        return $"checkrix:puzzle:{puzzleId}";
-    }
 
     public void Dispose()
     {

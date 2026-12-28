@@ -22,16 +22,16 @@ public sealed class LichessPuzzleImporterTests
         {
             const string csv = """
                 PuzzleId,FEN,Moves,Rating,Popularity,Themes
-                fixture,board,e2e4 e7e5,1200,5,"pin,opening"
-                fixture,other,e2e4 e7e5,2000,50,duplicate
-                broken,board,e2e4 e7e5,invalid,6,ignored
+                Ab123,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,e2e4 e7e5,1200,5,"pin,opening"
+                Ab123,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,e2e4 e7e5,2000,50,duplicate
+                Bc234,rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1,e2e4 e7e5,invalid,6,ignored
                 """;
             using var compressor = new Compressor();
             await File.WriteAllBytesAsync(path, compressor.Wrap(Encoding.UTF8.GetBytes(csv)).ToArray());
             await import.ImportAsync(path);
             await import.ImportAsync(path);
             var only = await context.Puzzles.AsNoTracking().SingleAsync();
-            Assert.Equal("fixture", only.LichessPuzzleId);
+            Assert.Equal("Ab123", only.LichessPuzzleId);
             Assert.Equal("pin,opening", only.Themes);
             Assert.Equal(1200, only.Rating);
             Assert.True(only.IsActive);

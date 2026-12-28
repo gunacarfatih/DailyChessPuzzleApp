@@ -127,27 +127,26 @@ internal sealed class TestWebApplicationFactory
             // DISABLED REDIS: FAIL FAST
             // -------------------------------------------------
 
-            if (_useDisabledRedis)
+            services.RemoveAll<IConnectionMultiplexer>();
+
+            services.AddSingleton<IConnectionMultiplexer>(_ =>
             {
-                services.RemoveAll<IConnectionMultiplexer>();
+                var options = ConfigurationOptions.Parse(
+                    _redisConnectionString);
 
-                services.AddSingleton<IConnectionMultiplexer>(_ =>
+                options.AbortOnConnectFail = false;
+
+                if (_useDisabledRedis)
                 {
-                    var options = ConfigurationOptions.Parse(
-                        _redisConnectionString);
-
-                    options.AbortOnConnectFail = false;
                     options.ConnectRetry = 0;
                     options.ConnectTimeout = 500;
                     options.SyncTimeout = 500;
                     options.AsyncTimeout = 500;
+                    options.BacklogPolicy = BacklogPolicy.FailFast;
+                }
 
-                    options.BacklogPolicy =
-                        BacklogPolicy.FailFast;
-
-                    return ConnectionMultiplexer.Connect(options);
-                });
-            }
+                return ConnectionMultiplexer.Connect(options);
+            });
 
             // -------------------------------------------------
             // SIGNALR REDIS

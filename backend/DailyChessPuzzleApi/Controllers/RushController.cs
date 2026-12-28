@@ -1,4 +1,4 @@
-using System.Security.Claims;
+using DailyChessPuzzleApi.Helpers;
 using DailyChessPuzzleApi.DTOs.Rush;
 using DailyChessPuzzleApi.Exceptions;
 using DailyChessPuzzleApi.Responses;
@@ -63,7 +63,7 @@ public sealed class RushController(
     }
 
     [HttpPost("{sessionId:guid}/move")]
-    [EnableRateLimiting("puzzle-move")]
+    [EnableRateLimiting("rush-move")]
     public async Task<IActionResult> Move(
         Guid sessionId,
         [FromBody] RushMoveRequest request,
@@ -174,36 +174,18 @@ public sealed class RushController(
     }
 
     private int? GetUserId(bool required = false)
-    {
-        if (User.Identity?.IsAuthenticated != true)
-        {
-            if (Request.Headers.ContainsKey("Authorization"))
-                throw new AppException(401, "INVALID_ACCESS_TOKEN");
-
-            if (required)
-                throw new AppException(401, "AUTHENTICATION_REQUIRED");
-
-            return null;
-        }
-
-        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier)
-            ?? User.FindFirstValue("sub");
-
-        if (!int.TryParse(claim, out int id) || id <= 0)
-            throw new AppException(401, "USER_ID_NOT_FOUND");
-
-        return id;
-    }
+        => RequestIdentityHelper.GetOptionalGameUserId(
+            HttpContext,
+            "USER_ID_NOT_FOUND",
+            required ? "AUTHENTICATION_REQUIRED" : null);
 
     private static string? ValidateClientId(
         int? userId,
         string? clientId)
     {
-        clientId = string.IsNullOrWhiteSpace(clientId)
-            ? null
-            : clientId.Trim();
+        clientId = ClientIdHelper.Normalize(clientId);
 
-        if (clientId?.Length > 100)
+        if (ClientIdHelper.IsTooLong(clientId))
             throw new AppException(400, "CLIENT_ID_TOO_LONG");
 
         if (!userId.HasValue && clientId == null)

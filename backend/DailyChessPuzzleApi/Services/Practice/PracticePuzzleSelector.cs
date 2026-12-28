@@ -1,3 +1,4 @@
+using DailyChessPuzzleApi.Services.Games;
 using DailyChessPuzzleApi.Data;
 using DailyChessPuzzleApi.Models.Practice;
 using Microsoft.EntityFrameworkCore;
@@ -42,9 +43,11 @@ public sealed class PracticePuzzleSelector(
                 (" " + p.Themes + " ").Contains(token));
         }
 
-        return await query
-            .OrderBy(p => EF.Functions.Random())
-            .Select(p => (int?)p.Id)
-            .FirstOrDefaultAsync(cancellationToken);
+        var selected = await PuzzleSelectionService.SelectAsync(
+            context,
+            query,
+            cancellationToken);
+
+        return selected?.Id;
     }
 }
