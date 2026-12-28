@@ -179,6 +179,7 @@ jobs:
           python3 - <<'PY'
           import pathlib
           import xml.etree.ElementTree as ET
+          from collections import Counter
 
           report = pathlib.Path(
               "TestResults/backend-tests.trx"
@@ -194,47 +195,74 @@ jobs:
           if counters is None:
               raise SystemExit("Test counters are missing.")
 
-          total = int(counters.get("total", "0"))
-          passed = int(counters.get("passed", "0"))
-          failed = int(counters.get("failed", "0"))
-          skipped = int(counters.get("notExecuted", "0"))
+          results = root.findall(".//{*}UnitTestResult")
+
+          if not results:
+              raise SystemExit("No individual test results found.")
+
+          outcomes = Counter(
+              result.get("outcome", "Unknown")
+              for result in results
+          )
+
+          total = len(results)
+          passed = outcomes["Passed"]
+          failed = outcomes["Failed"]
+
+          skipped_results = [
+              result.get("testName", "")
+              for result in results
+              if result.get("outcome") in (
+                  "NotExecuted",
+                  "Skipped"
+              )
+          ]
+
+          skipped = len(skipped_results)
 
           print(f"Total tests: {total}")
           print(f"Passed: {passed}")
           print(f"Failed: {failed}")
           print(f"Skipped: {skipped}")
+          print(f"Outcomes: {dict(outcomes)}")
 
-          if total <= 0 or passed <= 0:
-              raise SystemExit("No successful tests were executed.")
-
-          if failed != 0:
+          if passed <= 0 or failed != 0:
               raise SystemExit("Backend tests failed.")
 
-          if passed + skipped != total:
-              raise SystemExit("Test counters are inconsistent.")
+          if passed + failed + skipped != total:
+              raise SystemExit("Unexpected test outcomes.")
 
-          skipped_results = [
-              result.get("testName", "")
-              for result in root.findall(".//{*}UnitTestResult")
-              if result.get("outcome") == "NotExecuted"
-          ]
+          if int(counters.get("total", "0")) != total:
+              raise SystemExit("TRX total counter mismatch.")
+
+          if int(counters.get("passed", "0")) != passed:
+              raise SystemExit("TRX passed counter mismatch.")
+
+          if int(counters.get("failed", "0")) != failed:
+              raise SystemExit("TRX failed counter mismatch.")
 
           allowed_test = (
               "Replicated_terminal_state_survives_"
               "sentinel_primary_promotion"
           )
 
-          if (
-              skipped != 1
-              or len(skipped_results) != 1
-              or allowed_test not in skipped_results[0]
-          ):
+          if skipped != 1:
               raise SystemExit(
-                  f"Unexpected skipped tests: {skipped_results}"
+                  f"Unexpected skipped count: {skipped_results}"
               )
 
+          skipped_name = skipped_results[0]
+
+          if not (
+              skipped_name == allowed_test
+              or skipped_name.endswith("." + allowed_test)
+          ):
+              raise SystemExit(
+                  f"Unexpected skipped test: {skipped_name}"
+              )
+
+          print(f"Allowed skipped test: {skipped_name}")
           print("All required backend tests passed.")
-          print("Only the dedicated Sentinel failover test was skipped.")
           PY
 
       - name: Upload test results
