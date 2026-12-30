@@ -42,3 +42,10 @@
 button {
   width: 100%;
 }
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  :host, .google-section, .google-button { min-width: 0; max-width: 100%; }
+  .google-section { gap: 10px; }
+  .separator { gap: 8px; }
+}

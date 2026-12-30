@@ -170,3 +170,17 @@ p {
     transform: none;
   }
 }
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .hub-page { gap: 14px; }
+  .page-heading { gap: 4px; }
+  .page-heading h1 { font-size: clamp(22px, 6vw, 28px); line-height: 1.25; }
+  .page-heading p { font-size: 13px; }
+  .hub-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .hub-card { gap: 12px; min-height: 86px; padding: 12px; }
+  .card-icon { flex-basis: 42px; width: 42px; height: 42px; font-size: 23px; }
+  .card-content { gap: 4px; }
+  .card-content h2 { font-size: 16px; }
+  .card-content p { font-size: 13px; line-height: 1.4; }
+}

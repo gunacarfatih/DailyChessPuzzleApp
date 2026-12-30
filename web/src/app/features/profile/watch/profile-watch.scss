@@ -249,3 +249,15 @@ h2, h3, p { margin: 0; }
   }
 }
 /* RESPONSIVE_V2_END */
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .watch-page, .watch-layout { gap: 10px; }
+  .watch-header, .board-heading { flex-wrap: wrap; gap: 8px; }
+  .board-card { padding: 8px; gap: 8px; }
+  .info-card, .state-card { padding: 12px; gap: 8px; }
+  .board { width: 100%; max-width: 560px; }
+  .controls { gap: 4px; }
+  .controls button { min-width: 0; min-height: 44px; padding: 4px; }
+  .move-caption { flex-wrap: wrap; }
+}

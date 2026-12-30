@@ -44,10 +44,14 @@ select:focus-visible {
   color: var(--error);
 }
 
-@media (max-width: 480px) {
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
   select {
-    max-width: 94px;
-    padding: 6px;
-    font-size: 12px;
+    width: clamp(74px, 23vw, 110px);
+    max-width: none;
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 14px;
   }
+  .language-error { width: min(180px, 80vw); }
 }

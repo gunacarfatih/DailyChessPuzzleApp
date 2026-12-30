@@ -315,3 +315,22 @@ button:disabled {
   }
 }
 /* RESPONSIVE_V2_END */
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .settings-page { min-width: 0; gap: 10px; }
+  .page-heading h1 { font-size: clamp(22px, 6vw, 28px); line-height: 1.2; margin-block: 3px; }
+  .page-heading p, .setting-row p { font-size: 13px; line-height: 1.45; }
+  .section-toggle { padding: 12px; gap: 8px; min-height: 44px; }
+  .section-toggle > *, .setting-row > * { min-width: 0; }
+  .section-toggle small { margin-top: 3px; line-height: 1.35; }
+  .section-content { padding: 0 12px 12px; }
+  .identity { gap: 10px; }
+  .setting-row { gap: 8px; }
+  .setting-row select, .account-form input:not([type='checkbox']), .account-form textarea { font-size: 16px; }
+  .account-form { margin: 8px 0; padding: 10px; gap: 10px; }
+  .form-actions { gap: 6px; }
+  .form-actions > button { min-width: 0; min-height: 44px; overflow-wrap: anywhere; }
+  .theme-options { gap: 8px; }
+  .theme-option { min-width: 0; padding: 8px; gap: 6px; }
+}

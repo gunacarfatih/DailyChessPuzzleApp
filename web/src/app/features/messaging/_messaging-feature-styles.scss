@@ -353,3 +353,12 @@
 }
 
 }
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .messaging-page .request-panel { padding: 10px; }
+  .messaging-page .request-panel > header { margin-bottom: 12px; }
+  .messaging-page .request-item { gap: 8px; padding: 10px 0; flex-wrap: wrap; }
+  .messaging-page .request-actions { gap: 6px; }
+  .messaging-page .request-actions button { min-height: 44px; }
+}

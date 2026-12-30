@@ -71,3 +71,11 @@
   }
 }
 /* RESPONSIVE_V2_END */
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .auth-card { width: 100%; max-width: 540px; padding: 14px; }
+  .form-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .verification-success { gap: 10px; }
+  .success-icon { width: 52px; height: 52px; font-size: 26px; }
+}

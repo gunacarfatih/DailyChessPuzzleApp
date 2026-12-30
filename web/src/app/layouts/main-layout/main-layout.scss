@@ -31,99 +31,12 @@
   padding: 32px;
 }
 
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      "header"
-      "sidebar"
-      "content";
-  }
-
-  .sidebar-area {
-    position: static;
-    height: auto;
-  }
-
-  .content {
-    padding: 20px 16px;
-  }
-}
-
-/* RESPONSIVE_V2_START */
 .header-area,
 .sidebar-area,
 .content {
   min-width: 0;
 }
 
-@media (max-width: 1199px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      "header"
-      "sidebar"
-      "content";
-  }
-
-  .sidebar-area {
-    position: static;
-    height: auto;
-    overflow-y: visible;
-  }
-
-  .content {
-    padding: 24px;
-  }
-}
-
-@media (max-width: 600px) {
-  .content {
-    padding: 16px 12px;
-  }
-}
-
-@media (max-width: 360px) {
-  .content {
-    padding-inline: 8px;
-  }
-}
-/* RESPONSIVE_V2_END */
-
-
-/* W10_BOTTOM_NAVIGATION_START */
-
-@media (max-width: 1199px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
-    grid-template-areas:
-      "header"
-      "content"
-      "sidebar";
-  }
-
-  .sidebar-area {
-    position: sticky;
-    top: auto;
-    bottom: 0;
-    z-index: 30;
-    height: auto;
-    overflow: visible;
-    background: var(--surface);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  .content-area {
-    min-width: 0;
-  }
-}
-
-/* W10_BOTTOM_NAVIGATION_END */
-
-/* W12_UI_POLISH_START */
 .layout,
 .content-area,
 .content,
@@ -136,9 +49,29 @@
   width: 100%;
 }
 
+/* A2_MOBILE_LAYOUT */
 @media (max-width: 1199px) {
-  .sidebar-area {
-    align-self: end;
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "header" "content" "sidebar";
   }
+
+  .sidebar-area {
+    position: sticky;
+    top: auto;
+    bottom: 0;
+    align-self: end;
+    z-index: 30;
+    height: auto;
+    overflow: visible;
+    background: var(--surface);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .content { padding: 20px; }
 }
-/* W12_UI_POLISH_END */
+
+@media (max-width: 600px) {
+  .content { padding: 12px clamp(8px, 2.5vw, 12px) 16px; }
+}

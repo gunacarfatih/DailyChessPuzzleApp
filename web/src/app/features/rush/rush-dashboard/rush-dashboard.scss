@@ -530,3 +530,19 @@ dialog {
 }
 
 /* W17_1_RUSH_RESULT_OVERLAY_END */
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .rush-dashboard { padding: 0; }
+  .rush-header { margin-bottom: 12px; text-align: start; }
+  .rush-header h1 { font-size: clamp(22px, 6vw, 28px); line-height: 1.2; margin: 3px 0 5px; }
+  .rush-header p { font-size: 13px; line-height: 1.45; }
+  .rush-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .rush-panel { padding: 8px; }
+  .side-panels { gap: 12px; }
+  .game-metrics { gap: 6px; margin-bottom: 8px; }
+  .game-metrics > div { padding: 8px 4px; gap: 3px; min-width: 0; }
+  .game-metrics span { overflow-wrap: anywhere; font-size: 11px; line-height: 1.25; }
+  .game-metrics strong { font-size: clamp(1rem, 4.6vw, 1.35rem); }
+  .board-wrapper { width: 100%; max-width: 560px; aspect-ratio: auto; }
+}

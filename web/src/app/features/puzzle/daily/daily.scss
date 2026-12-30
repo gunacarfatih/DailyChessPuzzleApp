@@ -344,3 +344,17 @@ button:disabled {
   }
 }
 /* RESPONSIVE_V2_END */
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .page-heading { gap: 6px; }
+  .page-heading h1 { font-size: clamp(22px, 6vw, 28px); line-height: 1.2; margin-block: 3px; }
+  .page-heading p { font-size: 12px; line-height: 1.45; }
+  .board-panel { padding: 8px; gap: 8px; }
+  .board-heading { gap: 6px; }
+  .feedback { font-size: 13px; min-height: 28px; }
+  .game-sidebar { gap: 10px; }
+  .score-card, .action-card, .error-card, .result-card { padding: 12px; gap: 8px; }
+  .score-value, .stat { padding: 10px; }
+  .score-value strong { font-size: 28px; }
+}

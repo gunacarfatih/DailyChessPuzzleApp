@@ -57,50 +57,6 @@
   display: none;
 }
 
-@media (max-width: 900px) {
-  .header {
-    padding: 12px 16px;
-  }
-
-  .tagline {
-    display: none;
-  }
-
-  .mobile-brand {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--primary);
-    font-size: 22px;
-    font-weight: 800;
-  }
-}
-
-@media (max-width: 480px) {
-  .header {
-    gap: 8px;
-    padding: 10px;
-  }
-
-  .header-actions {
-    gap: 6px;
-  }
-
-  .theme-label {
-    display: none;
-  }
-
-  .theme-button,
-  .account-status {
-    padding: 8px 10px;
-  }
-
-  .mobile-brand {
-    font-size: 18px;
-  }
-}
-
-/* RESPONSIVE_V2_START */
 .header-actions {
   min-width: 0;
   max-width: 100%;
@@ -116,66 +72,57 @@
   text-overflow: ellipsis;
 }
 
+/* A2_MOBILE_LAYOUT */
 @media (max-width: 1199px) {
-  .header {
-    padding: 12px 20px;
-  }
-
-  .tagline {
-    display: none;
-  }
-
+  .header { padding: 10px 20px; gap: 12px; }
+  .tagline { display: none; }
   .mobile-brand {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     color: var(--primary);
     font-size: 22px;
     font-weight: 800;
-    flex-shrink: 0;
   }
+  .mobile-brand img { flex: 0 0 32px; }
+  .mobile-brand span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 @media (max-width: 600px) {
   .header {
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 10px 12px;
-  }
-
-  .header-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 58px;
+    padding: 7px 10px;
     gap: 6px;
-    flex-wrap: wrap;
   }
-
-  .theme-label {
-    display: none;
+  .mobile-brand { gap: 5px; font-size: 18px; }
+  .mobile-brand img { width: 28px; height: 28px; flex-basis: 28px; }
+  .header-actions { justify-content: flex-end; gap: 6px; flex-wrap: nowrap; }
+  .theme-label { display: none; }
+  .theme-button, .account-status {
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
   }
-
-  .theme-button {
-    min-width: 44px;
-    padding: 8px;
+  .account-status > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-
-  .mobile-brand {
-    font-size: 18px;
-  }
-
-  .account-status {
-    max-width: 130px;
-    padding: 8px;
-    font-size: 12px;
-  }
+  .account-status > span:first-child { font-size: 24px; }
+  .header-actions app-language-selector { flex: 0 0 auto; }
 }
 
-@media (max-width: 400px) {
-  .header-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .account-status {
-    margin-right: auto;
-  }
+@media (max-width: 360px) {
+  .header { padding-inline: 8px; gap: 4px; }
+  .header-actions { gap: 4px; }
+  .mobile-brand { font-size: 16px; }
 }
-/* RESPONSIVE_V2_END */

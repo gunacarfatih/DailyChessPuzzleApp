@@ -276,3 +276,19 @@ input[aria-invalid='true'] {
   }
 }
 /* RESPONSIVE_V2_END */
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .auth-page { min-height: 0; padding: 4px 0 16px; align-items: start; }
+  .auth-card { min-width: 0; max-width: 460px; padding: 14px; }
+  .auth-heading { margin-bottom: 14px; }
+  .brand-mark { width: 46px; height: 46px; margin-bottom: 8px; }
+  .eyebrow { margin-bottom: 6px; }
+  h1 { font-size: 24px; margin-bottom: 6px; }
+  .auth-heading p { font-size: 13px; line-height: 1.45; }
+  form { gap: 12px; }
+  .form-field { min-width: 0; gap: 5px; }
+  input:not([type='checkbox']) { min-height: 48px; font-size: 16px; }
+  .password-toggle { min-height: 44px; }
+  .recovery-links { gap: 8px; flex-wrap: wrap; }
+}

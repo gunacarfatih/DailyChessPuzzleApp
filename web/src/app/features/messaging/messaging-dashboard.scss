@@ -604,3 +604,35 @@ button {
   cursor: pointer;
   font-weight: 700;
 }
+
+/* A2_MOBILE_LAYOUT */
+@media (max-width: 600px) {
+  .messaging-page { width: 100%; max-width: 100%; margin: 0; }
+  .messaging-header { gap: 8px; margin-bottom: 8px; }
+  .messaging-header h1 { font-size: clamp(22px, 6vw, 28px); line-height: 1.2; margin-block: 3px; }
+  .messaging-header p { font-size: 13px; line-height: 1.45; }
+  .unread-indicator { padding: 5px 10px; font-size: 12px; }
+  .messaging-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+  .messaging-tabs button { min-width: 0; justify-content: center; gap: 4px; padding: 6px; overflow-wrap: anywhere; }
+  .messaging-workspace { width: 100%; height: max(240px, calc(100dvh - 250px)); border-radius: 12px; }
+  .conversation-sidebar { height: 100%; min-height: 0; overflow-y: auto; }
+  .sidebar-heading { padding: 12px; }
+  .search-box { padding-inline: 10px; }
+  .conversation-item { gap: 8px; padding: 10px; }
+  .conversation-info, .conversation-top, .conversation-bottom { min-width: 0; }
+
+  /* Focus on the conversation on mobile; the existing back button restores the list and tabs. */
+  .messaging-page:has(.messaging-workspace.conversation-open) .messaging-header,
+  .messaging-page:has(.messaging-workspace.conversation-open) .messaging-tabs { display: none; }
+  .messaging-workspace.conversation-open { height: max(180px, calc(100dvh - 150px)); }
+  .conversation-open .chat-panel { height: 100%; min-height: 0; }
+  .chat-header { flex-shrink: 0; min-height: 52px; padding: 6px 8px; gap: 6px; }
+  .mobile-back { min-width: 44px; min-height: 44px; padding: 0; }
+  .chat-header > div:last-child { min-width: 0; }
+  .message-history { min-height: 0; flex: 1 1 0; gap: 6px; padding: 8px; overflow-y: auto; }
+  .message-bubble { max-width: 90%; }
+  .message-composer { flex-shrink: 0; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; padding: 6px; }
+  .message-composer textarea { min-width: 0; min-height: 44px; max-height: 96px; padding: 8px; font-size: 16px; resize: none; }
+  .composer-footer { min-width: 0; gap: 4px; }
+  .composer-footer button { min-height: 44px; padding: 6px 10px; }
+}
