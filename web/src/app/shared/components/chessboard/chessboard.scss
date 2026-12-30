@@ -4,6 +4,33 @@
   min-width: 0;
 }
 
+.board-turn-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.board-turn-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--surface-hover);
+  font-size: 13px;
+}
+
+.board-turn-dot {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #999;
+  border-radius: 50%;
+  background: #fff;
+
+  &.black { background: #222; }
+}
+
 .board-shell {
   position: relative;
   width: 100%;

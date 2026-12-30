@@ -96,6 +96,21 @@ describe('Chessboard', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
+  it('shows the turn indicator only when enabled and reflects the FEN turn', async () => {
+    const fixture = TestBed.createComponent(Chessboard);
+    fixture.componentRef.setInput('fen', DEFAULT_POSITION);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.board-turn-indicator')).toBeNull();
+    fixture.componentRef.setInput('showTurnIndicator', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.board-turn-dot.black')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.board-turn-dot')).not.toBeNull();
+    fixture.componentRef.setInput('fen', DEFAULT_POSITION.replace(' w ', ' b '));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.board-turn-dot.black')).not.toBeNull();
+  });
+
   it('should initialize the SVG renderer', async () => {
     const fixture = TestBed.createComponent(Chessboard);
     fixture.detectChanges();

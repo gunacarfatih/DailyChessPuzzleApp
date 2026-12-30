@@ -1,3 +1,11 @@
+@if (showTurnIndicator() && turnColor(); as turn) {
+  <div class="board-turn-row" role="status">
+    <span class="board-turn-indicator">
+      <span class="board-turn-dot" [class.black]="turn === 'b'" aria-hidden="true"></span>
+      {{ (turn === 'w' ? 'webBattleWhiteToMove' : 'webBattleBlackToMove') | transloco }}
+    </span>
+  </div>
+}
 <div class="board-shell">
   <div
     #container

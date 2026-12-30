@@ -82,6 +82,12 @@ export class Chessboard {
 
   readonly showLegalMoves = input(true);
   readonly showCheck = input(true);
+  readonly showTurnIndicator = input(false);
+
+  protected readonly turnColor = computed(() => {
+    const fen = this.fen();
+    return fen && ChessEngine.isValidFen(fen) ? new ChessEngine(fen).turn : null;
+  });
 
   readonly lastMove = input<string | null>(null);
   readonly hintMove = input<string | null>(null);

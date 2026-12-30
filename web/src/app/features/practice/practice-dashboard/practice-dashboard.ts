@@ -111,6 +111,7 @@ export class PracticeDashboard {
   private readonly board = viewChild(Chessboard);
 
   private readonly displayedFen = signal<string | null>(null);
+  readonly boardLastMove = signal<string | null>(null);
 
   readonly flipped = signal(false);
 
@@ -260,6 +261,7 @@ export class PracticeDashboard {
         this.working.set(false);
         this.message.set('');
         this.displayedFen.set(null);
+        this.boardLastMove.set(null);
         this.orientationKey = null;
         this.flipped.set(false);
         this.feedbackKind.set('neutral');
@@ -383,6 +385,7 @@ export class PracticeDashboard {
       }
 
       this.displayedFen.set(null);
+      this.boardLastMove.set(null);
       this.orientationKey = null;
 
       const result = await this.store.start({
@@ -674,6 +677,8 @@ export class PracticeDashboard {
     const fen = this.resolveFen(session);
 
     this.displayedFen.set(fen);
+    const moves = session?.puzzle?.playedMoves ?? [];
+    this.boardLastMove.set(fen && moves.length ? moves[moves.length - 1] : null);
 
     if (!fen || !session || !session.puzzle) {
       return;
@@ -842,6 +847,7 @@ export class PracticeDashboard {
 
         this.store.resetGame();
         this.displayedFen.set(null);
+        this.boardLastMove.set(null);
         this.orientationKey = null;
 
         return;

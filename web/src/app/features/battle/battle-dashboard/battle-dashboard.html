@@ -239,6 +239,8 @@
                   [interactive]="boardInteractive()"
                   [disabled]="!boardInteractive()"
                   [lastMove]="boardLastMove()"
+                  [showLegalMoves]="true"
+                  [showCheck]="true"
                   (moveRequested)="submitMove($event)"
                 />
               } @else {

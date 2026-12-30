@@ -8,6 +8,7 @@ import {
   untracked,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -17,6 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { FriendshipApi } from '../../../core/services/friendship-api';
 import type { SocialUser } from '../../../core/models/friendship';
 import { Chessboard } from '../../../shared/components/chessboard/chessboard';
+import { buildMoveAnimation, buildRejectedMoveAnimation } from '../../../core/chess/puzzle-animation';
 
 import {
   BattleMatchType,
@@ -80,6 +82,17 @@ export class BattleDashboard {
   ];
 
   private destroyed = false;
+  private readonly board = viewChild(Chessboard);
+  private readonly animationSnapshot = signal<{
+    fen: string;
+    flipped: boolean;
+    lastMove: string | null;
+    matchId: string;
+  } | null>(null);
+  private readonly activeAnimation = computed(() => {
+    const snapshot = this.animationSnapshot();
+    return snapshot?.matchId === this.store.matchId() ? snapshot : null;
+  });
 
   readonly now = signal(Date.now());
   readonly serverOffset = signal(0);
@@ -191,7 +204,7 @@ export class BattleDashboard {
       : null;
   });
 
-  readonly boardFen = computed(() => {
+  private readonly authoritativeBoardFen = computed(() => {
     const puzzle = this.store.puzzle();
 
     if (!puzzle) {
@@ -217,6 +230,8 @@ export class BattleDashboard {
     }
   });
 
+  readonly boardFen = computed(() => this.activeAnimation()?.fen ?? this.authoritativeBoardFen());
+
   readonly boardTurn = computed<'w' | 'b' | null>(() => {
     const fen = this.boardFen();
 
@@ -232,6 +247,8 @@ export class BattleDashboard {
   });
 
   readonly boardFlipped = computed(() => {
+    const snapshot = this.activeAnimation();
+    if (snapshot) return snapshot.flipped;
     const puzzle = this.store.puzzle();
 
     if (!puzzle) {
@@ -247,6 +264,8 @@ export class BattleDashboard {
   });
 
   readonly boardLastMove = computed(() => {
+    const snapshot = this.activeAnimation();
+    if (snapshot) return snapshot.lastMove;
     const moves = this.store.puzzle()?.playedMoves ?? [];
 
     return moves.length > 0
@@ -255,7 +274,8 @@ export class BattleDashboard {
   });
 
   readonly boardInteractive = computed(() =>
-    this.store.canMove()
+    !this.animationSnapshot()
+    && this.store.canMove()
     && !this.initializing()
     && this.remainingSeconds() > 0
     && this.boardFen() !== null,
@@ -548,13 +568,50 @@ export class BattleDashboard {
   );
 
   async submitMove(move: string): Promise<void> {
-    if (!this.boardInteractive()) {
-      return;
-    }
+    const before = this.store.session();
+    const fen = this.boardFen();
+    if (!this.boardInteractive() || !before?.puzzle || !fen) return;
 
+    const owner = this.auth.generation();
+    const snapshot = {
+      fen,
+      flipped: this.boardFlipped(),
+      lastMove: this.boardLastMove(),
+      matchId: before.matchId,
+    };
+    this.animationSnapshot.set(snapshot);
     this.gameplayFeedback.set('');
 
-    await this.store.submitMove(move);
+    try {
+      const result = await this.store.submitMove(move);
+      if (!result) return;
+
+      const current = () =>
+        !this.destroyed && this.auth.generation() === owner &&
+        this.store.matchId() === before.matchId &&
+        this.store.player()?.actionVersion === result.player.actionVersion &&
+        this.animationSnapshot() === snapshot;
+
+      if (!current()) return;
+      let frames: readonly string[] = [];
+      if (result.isCorrect === false) {
+        frames = buildRejectedMoveAnimation(fen, move);
+      } else if (result.isCorrect === true) {
+        const samePuzzle = result.puzzle?.position === before.puzzle.position;
+        const moves = samePuzzle
+          ? result.puzzle!.playedMoves.slice(before.puzzle.playedMoves.length)
+          : [move, ...(result.opponentMove ? [result.opponentMove] : [])];
+        frames = buildMoveAnimation(fen, moves);
+        if (samePuzzle && frames.at(-1) !== this.authoritativeBoardFen()) frames = [];
+      }
+
+      // Retain the original board and orientation while animating; then render the server snapshot.
+      await this.board()?.animatePositions(frames, current, () => {
+        if (current()) this.animationSnapshot.set(null);
+      });
+    } finally {
+      if (this.animationSnapshot() === snapshot) this.animationSnapshot.set(null);
+    }
   }
 
   async skipPuzzle(): Promise<void> {

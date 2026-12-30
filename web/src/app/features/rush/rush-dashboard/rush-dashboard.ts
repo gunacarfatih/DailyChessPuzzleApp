@@ -90,6 +90,7 @@ export class RushDashboard {
   readonly historyPage = signal(1);
 
   private readonly displayedFen = signal<string | null>(null);
+  readonly boardLastMove = signal<string | null>(null);
   private readonly orientation = signal(false);
 
   private destroyed = false;
@@ -297,6 +298,7 @@ export class RushDashboard {
         this.actionRevision++;
         this.working.set(false);
         this.displayedFen.set(null);
+        this.boardLastMove.set(null);
         this.feedback.set('');
         this.expiredSessionId = null;
         this.expirationRetryAt = 0;
@@ -376,6 +378,7 @@ export class RushDashboard {
       }
 
       this.displayedFen.set(null);
+      this.boardLastMove.set(null);
       this.orientationPuzzleKey = null;
       this.clockSampleKey = null;
       this.clockOffsetMs.set(0);
@@ -668,6 +671,8 @@ export class RushDashboard {
     }
 
     this.displayedFen.set(fen);
+    const moves = session?.puzzle?.playedMoves ?? [];
+    this.boardLastMove.set(fen && moves.length ? moves[moves.length - 1] : null);
 
     const puzzle = session?.puzzle;
 
@@ -732,6 +737,7 @@ export class RushDashboard {
       // Storage may be unavailable.
     }
     this.displayedFen.set(null);
+    this.boardLastMove.set(null);
     this.recoveryRequired.set(false);
     return true;
   }
